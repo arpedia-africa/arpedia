@@ -76,6 +76,28 @@ export class AccountDeleted extends Error {
 export const isAccountDeleted = (e: unknown) => e instanceof AccountDeleted;
 
 /**
+ * Right password, but the account is suspended or banned (flow 14 rule 22, spec check 14-20). The
+ * Worker checks the password before it says so; `endsAt` is the suspension's end (ISO), if any.
+ */
+export class AccountBlocked extends Error {
+  constructor(
+    readonly kind: 'suspended' | 'banned',
+    readonly endsAt: string | null,
+  ) {
+    super(`account_${kind}`);
+  }
+}
+
+/** "Your account is suspended until 12 Dec. You can appeal from the email we sent." */
+export function blockedCopy(e: AccountBlocked) {
+  if (e.kind === 'banned') return COPY.banned;
+  const d = e.endsAt ? new Date(e.endsAt) : null;
+  if (!d || Number.isNaN(d.getTime()) || d.getUTCFullYear() >= 9999) return COPY.suspendedOpen;
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' });
+  return `Your account is suspended until ${day}. You can appeal from the email we sent.`;
+}
+
+/**
  * Edge case: a plan bought on the web (flow 09, Flutterwave) skips the paywall. True when the
  * reader's subscription still runs; offline or a failed read says false, so the paywall shows.
  */
@@ -161,6 +183,9 @@ export const COPY = {
   googleFailed: 'Google sign-in didn’t work. Try again.',
   generic: 'Something went wrong. Try again.',
   deleted: 'This account was deleted.',
+  suspendedOpen: 'Your account is suspended. You can appeal from the email we sent.',
+  banned:
+    'Your account has been closed for breaking our community rules. You can appeal from the email we sent.',
 };
 
 /** Network failures from supabase-js surface as fetch TypeErrors or status 0. */

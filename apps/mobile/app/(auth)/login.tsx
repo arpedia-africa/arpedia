@@ -10,6 +10,8 @@ import { signInWithPassword } from '../../features/01/passwordSignIn';
 import {
   COPY,
   afterSignIn,
+  AccountBlocked,
+  blockedCopy,
   isAccountDeleted,
   isNetworkError,
   isRateLimited,
@@ -60,7 +62,14 @@ export default function Login() {
       await afterSignIn(data.user.id);
     } catch (e) {
       setErrors({
-        form: isAccountDeleted(e) ? COPY.deleted : isNetworkError(e) ? COPY.offline : COPY.generic,
+        form:
+          e instanceof AccountBlocked
+            ? blockedCopy(e)
+            : isAccountDeleted(e)
+              ? COPY.deleted
+              : isNetworkError(e)
+                ? COPY.offline
+                : COPY.generic,
       });
     } finally {
       running.current = false;

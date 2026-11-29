@@ -9,6 +9,7 @@ import type { AppEnv } from '../../env';
 //     401 {error: 'refused'}  wrong email or password (counted)
 //     429 {error: 'rate_limited'}  Supabase Auth's own limit (not counted)
 //     403 {error: 'deleted'}  right password, account deleted (banned) and not yet erased (not counted)
+//     403 {error: 'suspended', ends_at} / {error: 'banned'}  right password, sanctioned (not counted)
 // One lockout per email for both doors, so trying passwords on one does not reset the other.
 // The caller sets the returned session and then clears its email's failures
 // (`clear_staff_signin_failures`). Failures are noted here, after a real password check, so the
@@ -39,14 +40,18 @@ signIn.post('/', async (c) => {
     if (error?.status === 429) return c.json({ error: 'rate_limited' }, 429);
     // Only a real wrong password counts: an Auth outage must not lock readers out.
     if (error && error.status !== 400) throw new Error(`sign-in failed: ${error.status} ${error.message}`);
-    // A deleted account is banned, and Auth says so for any password: tell only the owner.
+    // A deleted, suspended or banned account is banned in Auth, which says so for any password:
+    // sign_in_block checks the password first, so only the owner hears why (flow 14 rule 22).
     if (error?.code === 'user_banned') {
-      const { data: reason, error: reasonError } = await db.rpc('banned_sign_in_reason', {
+      const { data: block, error: blockError } = await db.rpc('sign_in_block', {
         p_email: email,
         p_password: password,
       });
-      if (reasonError) throw new Error(`banned_sign_in_reason failed: ${reasonError.message}`);
-      if (reason === 'deleted') return c.json({ error: 'deleted' }, 403);
+      if (blockError) throw new Error(`sign_in_block failed: ${blockError.message}`);
+      const b = block as { reason?: string; ends_at?: string | null } | null;
+      if (b?.reason === 'deleted') return c.json({ error: 'deleted' }, 403);
+      if (b?.reason === 'suspended') return c.json({ error: 'suspended', ends_at: b.ends_at ?? null }, 403);
+      if (b?.reason === 'banned') return c.json({ error: 'banned' }, 403);
     }
     const { error: noteError } = await db.rpc('note_staff_signin_failure', { p_email: email });
     if (noteError) throw new Error(`note_staff_signin_failure failed: ${noteError.message}`);

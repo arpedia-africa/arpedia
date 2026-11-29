@@ -64,7 +64,7 @@ describe('password sign-in with the per-email lockout (spec check 01-3)', () => 
   it('a deleted account with the right password is told so and not counted (#72 row 13)', async () => {
     rpc
       .mockResolvedValueOnce({ data: false, error: null })
-      .mockResolvedValueOnce({ data: 'deleted', error: null });
+      .mockResolvedValueOnce({ data: { reason: 'deleted' }, error: null });
     signInWithPassword.mockResolvedValue({
       data: { session: null },
       error: { status: 400, code: 'user_banned' },
@@ -72,10 +72,38 @@ describe('password sign-in with the per-email lockout (spec check 01-3)', () => 
     const res = await post({ email: 'ngozi@example.com', password: 'pw' });
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: 'deleted' });
-    expect(rpc).toHaveBeenLastCalledWith('banned_sign_in_reason', {
+    expect(rpc).toHaveBeenLastCalledWith('sign_in_block', {
       p_email: 'ngozi@example.com',
       p_password: 'pw',
     });
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('a suspended account with the right password hears until when, and is not counted (14-20)', async () => {
+    rpc
+      .mockResolvedValueOnce({ data: false, error: null })
+      .mockResolvedValueOnce({ data: { reason: 'suspended', ends_at: '2026-12-12T09:00:00Z' }, error: null });
+    signInWithPassword.mockResolvedValue({
+      data: { session: null },
+      error: { status: 400, code: 'user_banned' },
+    });
+    const res = await post({ email: 'ngozi@example.com', password: 'pw' });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'suspended', ends_at: '2026-12-12T09:00:00Z' });
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('a banned account with the right password is told so, and is not counted (14-20)', async () => {
+    rpc
+      .mockResolvedValueOnce({ data: false, error: null })
+      .mockResolvedValueOnce({ data: { reason: 'banned' }, error: null });
+    signInWithPassword.mockResolvedValue({
+      data: { session: null },
+      error: { status: 400, code: 'user_banned' },
+    });
+    const res = await post({ email: 'ngozi@example.com', password: 'pw' });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'banned' });
     expect(rpc).toHaveBeenCalledTimes(2);
   });
 
