@@ -81,6 +81,11 @@ const env = () => ({ APP_ENV: 'local', SUPABASE_URL: 'http://db', UPLOAD_SIGNING
 const later = () => Math.floor(Date.now() / 1000) + 600;
 const token = (claim: Partial<Parameters<typeof signUpload>[1]> = {}) =>
   signUpload(SECRET, { k: KEY, max: 12 * 1024 * 1024, exp: later(), ...claim });
+/** A token with its signature's first character changed (all six of its bits are signature bits). */
+const forge = (t: string) => {
+  const [body, sig] = t.split('.') as [string, string];
+  return `${body}.${sig[0] === 'A' ? 'B' : 'A'}${sig.slice(1)}`;
+};
 const req = (path: string, init: RequestInit = {}) => books.request(path, init, env());
 const part = (t: string, id: string, n: number, bytes: Uint8Array) =>
   req(`/objects/${t}/multipart/${n}?upload_id=${encodeURIComponent(id)}`, {
@@ -137,7 +142,7 @@ describe('multipart upload', () => {
       await token({ use: 'get' }),
       await token({ use: 'statement' }),
       await token({ exp: Math.floor(Date.now() / 1000) - 1 }),
-      (await token()).replace(/.$/, 'x'),
+      forge(await token()),
     ])
       expect((await req(`/objects/${t}/multipart`, { method: 'POST' })).status).toBe(403);
     expect(BOOKS.createMultipartUpload).not.toHaveBeenCalled();

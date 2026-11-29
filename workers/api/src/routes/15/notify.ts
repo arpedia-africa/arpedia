@@ -523,6 +523,23 @@ async function verifyLink(env: Env, db: Db, userId: string): Promise<string | nu
   return `${env.PUBLIC_API_URL.replace(/\/+$/, '')}/v1/email-verify?t=${data}`;
 }
 
+/**
+ * Flow 09 analytics (spec check 09-12): `renewal_reminder_sent` once the reminder is handed over,
+ * through the flow 15 outbox like the other server events. Never fails the notice.
+ */
+async function reminderSent(db: Db, n: Notice) {
+  try {
+    const { error } = await db.from('analytics_outbox').insert({
+      event: 'renewal_reminder_sent',
+      distinct_id: str(n.user_id) || 'system',
+      props: { source: 'server', plan: str(n.plan) || null },
+    });
+    if (error) throw error;
+  } catch (e) {
+    console.error('[notify] renewal_reminder_sent', e instanceof Error ? e.message : e);
+  }
+}
+
 /** Where the decision email sends someone who can't sign in (a suspension or ban) to appeal. */
 export const APPEAL_FALLBACK = 'Write to support@arpedia.africa.';
 
@@ -603,6 +620,7 @@ export async function deliverNotices(
           m.vars.appeal_url = await appealLink(env, db, m.user_id, m.appeal_action);
         await sendMail(env, db, m.key, u.email, { first_name: u.first_name, ...m.vars }, m.user_id);
       }
+      if (n.kind === 'renewal_reminder') await reminderSent(db, n);
       out.push(true);
     } catch (e) {
       console.error('[notify]', n.kind, e);
