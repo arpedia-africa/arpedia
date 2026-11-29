@@ -3,7 +3,7 @@
 // short-lived links to the encrypted files. entitled_chapters runs with the reader's JWT, so the
 // database decides which chapters; the service role only reads the wrapped keys for those.
 import { keyLabel, LICENSE_DAYS, unwrapKey } from '@arpedia/core';
-import { Hono, type Context } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { requireUser } from '../../auth';
 import { serviceDb } from '../../db';
@@ -11,9 +11,20 @@ import type { AppEnv } from '../../env';
 import { keysLimitKey, overLimit } from '../../ratelimit';
 import { rpcError, userDb } from '../12/http';
 import { signUpload } from '../12/tokens';
+import { maintenance } from '../16/app-config';
 
 const reading = new Hono<AppEnv>();
 reading.use('*', requireUser);
+
+// Flow 16 rule 26 (spec check 16-13): maintenance mode blocks reading books that are not on the
+// phone. Keys and file links stop here; downloaded books keep their keys on the phone and open.
+const refuseInMaintenance: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const m = await maintenance(c.env);
+  if (m.on) return c.json({ error: 'maintenance', message: m.message }, 503);
+  await next();
+};
+reading.use('/keys', refuseInMaintenance);
+reading.use('/download', refuseInMaintenance);
 
 const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
 const unb64 = (s: string) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
