@@ -7996,6 +7996,9 @@ isOneToOne: false
 "mark_read":
 { Args: { "p_group": string,"p_up_to"?: string }; Returns: undefined
                            },
+"mark_revision_steps":
+{ Args: { "p_generation": number,"p_rev": string,"p_steps": (string)[] }; Returns: boolean
+                           },
 "mark_staff_alerts_read":
 { Args: { "p_until"?: string }; Returns: string
                            },

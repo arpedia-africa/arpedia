@@ -161,6 +161,25 @@ export function locateFlags(flags: VerifyFlag[], anchors: BookAnchors) {
   );
 }
 
+export type VerifyStep = 'file_read' | 'text_cleaned' | 'chapters_found' | 'preview_built' | 'screened';
+
+/**
+ * Spec check 11-10 (flow 11 rule 18): tell the processing screen which stage verify has passed.
+ * Progress only: a failure is logged and never stops the check.
+ */
+export async function markSteps(db: Db, rev: { id: string; generation: number }, steps: VerifyStep[]) {
+  try {
+    const { error } = await db.rpc('mark_revision_steps', {
+      p_rev: rev.id,
+      p_generation: rev.generation,
+      p_steps: steps,
+    });
+    if (error) throw error;
+  } catch (e) {
+    console.error('[verify] steps', steps, e instanceof Error ? e.message : e);
+  }
+}
+
 async function verifyStage(env: Env, db: Db, rev: Revision) {
   const fail = (reason: string, message?: string) =>
     db.rpc('complete_verify', {
@@ -178,10 +197,12 @@ async function verifyStage(env: Env, db: Db, rev: Revision) {
       return fail('unreadable', 'We could not open this file safely. Please upload it again from Word.');
     return fail('unreadable');
   }
+  await markSteps(db, rev, ['file_read']);
   // The book's own preview target (flow 03 admin rule 2, 5–25%), else the 10% default.
   const previewPercent = previewTarget(rev.books?.preview_override_percent);
   const v = verifyPackage(files, { cover: await bytesOf(env, rev.cover_key), previewPercent });
   if (!v.ok) return fail(v.reason, v.message);
+  await markSteps(db, rev, ['text_cleaned', 'chapters_found']);
   await capImages(env, v);
   await logDrift(env, db, rev.id, v.words);
 
@@ -210,6 +231,7 @@ async function verifyStage(env: Env, db: Db, rev: Revision) {
   }
   const { anchors } = work;
   await saveWork(env, rev.id, rev.work_version, work, v.images);
+  await markSteps(db, rev, ['preview_built']);
 
   // A book the desk made from a PDF says so (rule 22).
   if (rev.source_type === 'pdf')
@@ -231,6 +253,7 @@ async function verifyStage(env: Env, db: Db, rev: Revision) {
     p_checks: screen.checks as unknown as Json,
   });
   if (se) throw se;
+  await markSteps(db, rev, ['screened']);
   const { error } = await db.rpc('complete_verify', {
     p_rev: rev.id,
     p_generation: rev.generation,
