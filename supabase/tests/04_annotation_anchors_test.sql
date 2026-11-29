@@ -55,11 +55,11 @@ select is(public.upsert_annotations(pg_temp.item(jsonb_build_object(
   now() - interval '3 minutes')) -> 0 ->> 'moved', 'false', 'a new highlight is not moved');
 
 -- The app opens revision 2, finds the quote in the next paragraph and sends the row again.
-select is(public.upsert_annotations(pg_temp.item(jsonb_build_object(
+select is((public.upsert_annotations(pg_temp.item(jsonb_build_object(
   'revision_id', '40440000-0000-4000-d000-000000000002', 'chapter_uid', '40440000-0000-4000-e000-000000000000',
   'start_para_id', 'c0p1', 'start_char', 7,
   'end_para_id', 'c0p1', 'end_char', 21, 'quote', 'widow in Enugu', 'moved', true,
-  'cfi_range', 'epubcfi(/6/4!/4/4,/1:7,/1:21)'), now() - interval '2 minutes')) -> 0
+  'cfi_range', 'epubcfi(/6/4!/4/4,/1:7,/1:21)'), now() - interval '2 minutes')) -> 0)
   - array['id', 'client_id', 'book_id', 'kind', 'color', 'note_text', 'visibility', 'shared_group_id', 'deleted',
           'created_at', 'updated_at'],
   jsonb_build_object('revision_id', '40440000-0000-4000-d000-000000000002',
@@ -69,8 +69,8 @@ select is(public.upsert_annotations(pg_temp.item(jsonb_build_object(
   're-anchoring stores the new revision, anchor and moved');
 
 -- A later colour change sends no anchor keys: the anchor and moved stay.
-select is(public.upsert_annotations(pg_temp.item(jsonb_build_object('color', 'green'),
-  now() - interval '1 minute')) -> 0
+select is((public.upsert_annotations(pg_temp.item(jsonb_build_object('color', 'green'),
+  now() - interval '1 minute')) -> 0)
   - array['id', 'client_id', 'book_id', 'kind', 'note_text', 'visibility', 'shared_group_id', 'deleted',
           'created_at', 'updated_at', 'cfi_range'],
   jsonb_build_object('revision_id', '40440000-0000-4000-d000-000000000002', 'color', 'green',
