@@ -1,4 +1,5 @@
 // Flow 13 · the author's own payout account and monthly payout lines (RLS: own rows, masked columns).
+import * as DocumentPicker from 'expo-document-picker';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import type { PillTone } from '@arpedia/ui';
 import { MIN_PAYOUT_KOBO, formatKobo } from '@arpedia/core';
@@ -16,6 +17,7 @@ export interface PayoutAccount {
   status: 'needs_review' | 'verified' | 'rejected' | 'replaced';
   rejected_reason: string | null;
   document_requested_at: string | null;
+  id_document_uploaded_at: string | null;
   payouts_resume_at: string;
 }
 
@@ -31,7 +33,7 @@ export function usePayoutAccount(uid: string | undefined) {
       const { data, error } = await supabase
         .from('author_bank_accounts')
         .select(
-          'id, bank_name, account_last4, bank_account_name, status, rejected_reason, document_requested_at, payouts_resume_at',
+          'id, bank_name, account_last4, bank_account_name, status, rejected_reason, document_requested_at, id_document_uploaded_at, payouts_resume_at',
         )
         .eq('author_id', uid!)
         .neq('status', 'replaced')
@@ -157,7 +159,18 @@ export function accountStatus(a: PayoutAccount | null): { label: string; tone: P
   if (!a) return { label: 'Not set', tone: 'grey' };
   if (a.status === 'verified') return { label: 'Verified', tone: 'ok' };
   if (a.status === 'rejected') return { label: 'Rejected', tone: 'err' };
-  return { label: a.document_requested_at ? 'Document needed' : 'Checking', tone: 'warn' };
+  return { label: idDocument(a) === 'needed' ? 'Document needed' : 'Checking', tone: 'warn' };
+}
+
+/**
+ * Flow 13 rule 22 (spec check 13-14): staff asked for an ID on an account under review. `needed`
+ * until a file arrives after the ask, then `uploaded`; null when nobody asked.
+ */
+export function idDocument(a: PayoutAccount | null): 'needed' | 'uploaded' | null {
+  if (!a || a.status !== 'needs_review' || !a.document_requested_at) return null;
+  return a.id_document_uploaded_at && a.id_document_uploaded_at >= a.document_requested_at
+    ? 'uploaded'
+    : 'needed';
 }
 
 // ─── Bank change (rule 21) ──────────────────────────────────────────────────
@@ -206,6 +219,61 @@ export function useSaveAccount(uid: string | undefined) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: payoutAccountKey(uid) });
       void qc.invalidateQueries({ queryKey: ['payout-lines', uid] });
+    },
+  });
+}
+
+// ─── ID document (rule 22) ──────────────────────────────────────────────────
+export const ID_DOCUMENT_MAX = 10 * 1024 * 1024;
+const ID_TYPES: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  pdf: 'application/pdf',
+};
+
+const ID_MESSAGES: Record<string, string> = {
+  no_document_requested: 'We no longer need a document for this account.',
+  file_too_large: 'This file is over 10 MB. Try a smaller photo or PDF.',
+  unsupported_type: 'Use a JPG or PNG photo, or a PDF.',
+  empty: 'That file is empty. Choose another one.',
+  not_configured: 'Uploading isn’t available yet. Try again later.',
+};
+
+/** Pick a photo or PDF of the ID and send it (`PUT /v1/earnings/id-document`). False if cancelled. */
+export function useUploadIdDocument(uid: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: ['image/jpeg', 'image/png', 'application/pdf'],
+        copyToCacheDirectory: true,
+      });
+      const f = picked.canceled ? null : picked.assets[0];
+      if (!f) return false;
+      const type = ID_TYPES[f.name.toLowerCase().split('.').pop() ?? ''] ?? f.mimeType ?? '';
+      if (!Object.values(ID_TYPES).includes(type)) throw new BankError(ID_MESSAGES.unsupported_type!);
+      if ((f.size ?? 0) > ID_DOCUMENT_MAX) throw new BankError(ID_MESSAGES.file_too_large!);
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token || !api) throw new BankError(ID_MESSAGES.not_configured!);
+      const body = await (await fetch(f.uri)).arrayBuffer();
+      let res: Response;
+      try {
+        res = await fetch(`${api}/v1/earnings/id-document`, {
+          method: 'PUT',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': type },
+          body,
+        });
+      } catch {
+        throw new BankError('You’re offline. Connect to upload your ID.');
+      }
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new BankError(ID_MESSAGES[json.error ?? ''] ?? 'Upload didn’t finish. Try again.');
+      return true;
+    },
+    onSuccess: (done) => {
+      if (done) void qc.invalidateQueries({ queryKey: payoutAccountKey(uid) });
     },
   });
 }

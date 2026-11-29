@@ -7,7 +7,14 @@ import { STUDIO } from '../../../features/11/application';
 import { StudioPayoutView } from '../../../features/11/StudioSettingsViews';
 import { useEarningsTrack } from '../../../features/13/analytics';
 import { BankSheet } from '../../../features/13/BankSheet';
-import { accountLabel, accountStatus, usePayoutAccount } from '../../../features/13/payouts';
+import {
+  accountLabel,
+  accountStatus,
+  BankError,
+  idDocument,
+  usePayoutAccount,
+  useUploadIdDocument,
+} from '../../../features/13/payouts';
 
 /**
  * s-studio-payout: bank, masked account, verified name, payout day, method, minimum (flow 11 rule
@@ -21,6 +28,8 @@ export default function StudioPayout() {
   const q = usePayoutAccount(uid);
   const [open, setOpen] = useState(false);
   const a = q.data ?? null;
+  const upload = useUploadIdDocument(uid);
+  const doc = idDocument(a);
   useEffect(() => track('payout_account_viewed'), [track]);
 
   return (
@@ -31,6 +40,26 @@ export default function StudioPayout() {
           name: a ? a.bank_account_name : null,
           status: accountStatus(a),
         }}
+        document={
+          doc
+            ? {
+                state: doc,
+                busy: upload.isPending,
+                onUpload: () => {
+                  if (!online) return toast({ message: 'You’re offline. Connect to upload your ID.' });
+                  upload.mutate(undefined, {
+                    onSuccess: (done) => {
+                      if (done) toast({ message: 'ID uploaded. We’ll check it and let you know.' });
+                    },
+                    onError: (e) =>
+                      toast({
+                        message: e instanceof BankError ? e.message : 'Upload didn’t finish. Try again.',
+                      }),
+                  });
+                },
+              }
+            : null
+        }
         onBack={() => (router.canGoBack() ? router.back() : router.replace(STUDIO))}
         onChange={() => {
           if (!online) return toast({ message: 'You’re offline. Connect to change your bank account.' });
