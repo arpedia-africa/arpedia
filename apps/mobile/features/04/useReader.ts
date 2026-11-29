@@ -225,7 +225,8 @@ export function useReader(
       try {
         await f.refreshLinks();
       } catch (e) {
-        if (!(e instanceof WorkerError) || e.code !== 'offline') throw e;
+        // Offline, or maintenance (rule 26): a book on the phone opens from its stored keys.
+        if (!(e instanceof WorkerError) || (e.code !== 'offline' && e.code !== 'maintenance')) throw e;
         if (!(await f.loadStoredKeys())) {
           if (live) setPhase('offline');
           return;
@@ -255,7 +256,8 @@ export function useReader(
     })().catch((e) => {
       if (!live) return;
       setError(String((e as Error)?.message ?? e));
-      const offline = e instanceof WorkerError && e.code === 'offline';
+      // Maintenance shows the maintenance screen over the reader (AppGate); here it waits like offline.
+      const offline = e instanceof WorkerError && (e.code === 'offline' || e.code === 'maintenance');
       setPhase(offline ? 'offline' : 'error');
       if (!offline) track('reader_error', { code: e instanceof WorkerError ? e.code : 'prepare_failed' });
       if (!offline)

@@ -2,6 +2,7 @@
 // The caller's Supabase JWT goes along; the Worker decides with it.
 import * as Device from 'expo-device';
 import { supabase } from '@/lib/supabase';
+import { markMaintenance } from '../16/config';
 import { devicePublicKey, saveDeviceId, savedDeviceId } from './crypto';
 
 const API = process.env.EXPO_PUBLIC_API_URL ?? '';
@@ -29,7 +30,9 @@ async function call<T>(path: string, body: unknown): Promise<T> {
   } catch {
     throw new WorkerError('offline', 0);
   }
-  const json = (await res.json().catch(() => ({}))) as T & { error?: string };
+  const json = (await res.json().catch(() => ({}))) as T & { error?: string; message?: string | null };
+  // Maintenance (flow 16 rule 26): the maintenance screen, not an error; books on the phone still open.
+  if (res.status === 503 && json.error === 'maintenance') markMaintenance(json.message ?? null);
   if (!res.ok) throw new WorkerError(json.error ?? 'failed', res.status);
   return json;
 }

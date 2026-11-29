@@ -27,6 +27,18 @@ export interface PendingPolicy {
 export const inMaintenance = () =>
   queryClient.getQueryData<AppConfig>(['app-config'])?.maintenance.on === true;
 
+/**
+ * The api Worker refused a reading call with 503 `maintenance` (rule 26, spec check 16-13): the
+ * config the app holds may be up to a minute old, so turn maintenance on now (the gate shows the
+ * maintenance screen unless the book is on the phone) and read the config again.
+ */
+export function markMaintenance(message: string | null) {
+  queryClient.setQueryData<AppConfig>(['app-config'], (old) =>
+    old ? { ...old, maintenance: { on: true, message: message ?? old.maintenance.message } } : old,
+  );
+  void queryClient.invalidateQueries({ queryKey: ['app-config'] });
+}
+
 /** `major.minor` of the installed app ("26.0.0" → "26.0"), the form the console compares. */
 export const appVersion = (Application.nativeApplicationVersion ?? '0.0').split('.').slice(0, 2).join('.');
 
