@@ -21,6 +21,7 @@ import earnings from './13/earnings';
 import engage from './15/engage';
 import dataExport from './17/export';
 import emailVerify from './15/email-verify';
+import appealLink from './14/appeal-link';
 import storeEvents from './17/store-events';
 
 export const routes: [path: string, router: Hono<AppEnv>][] = [
@@ -49,4 +50,5 @@ export const routes: [path: string, router: Hono<AppEnv>][] = [
   ['/v1/engage', engage],
   ['/v1/data-export', dataExport],
   ['/v1/email-verify', emailVerify],
+  ['/v1/appeal', appealLink],
 ];
