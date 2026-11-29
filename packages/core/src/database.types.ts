@@ -8732,6 +8732,9 @@ isOneToOne: false
 "set_weekly_reading":
 { Args: { "p_book": string,"p_from"?: number,"p_group": string,"p_note"?: string,"p_to"?: number }; Returns: undefined
                            },
+"sign_in_block":
+{ Args: { "p_email": string,"p_password": string }; Returns: Json
+                           },
 "sign_out_my_sessions":
 { Args: { "p_session"?: string }; Returns: number
                            },
