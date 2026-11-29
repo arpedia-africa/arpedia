@@ -1,6 +1,9 @@
 // Flow 13 · statements (rules 26–27).
 //   GET  /v1/earnings/statements/:id/download   staff (Finance, Support, Super admin) or the author:
 //        the PDF, when statement_download_key allows it (authors: their cycle once paid, and YTD)
+//   POST /v1/earnings/statements/:id/link       same check as download: {url, expires_at}, a link valid
+//        5 minutes that needs no sign-in, so the app can open the PDF in the phone's browser
+//   GET  /v1/earnings/statements/file/:token    the PDF behind such a link
 //   POST /v1/earnings/statements/year-to-date    {author_id?}: the author (or Finance / Support for an
 //        author) gets a year-to-date PDF made now; answers {id}, then download it like any other
 // Cron: statementsAfterRelease renders one PDF per author for every cycle whose run is done, to R2
@@ -13,6 +16,7 @@ import { requireUser } from '../../auth';
 import { serviceDb } from '../../db';
 import type { AppEnv, Env } from '../../env';
 import { rpcError, userDb } from '../12/http';
+import { signUpload, verifyUpload } from '../12/tokens';
 import { buildPdf, fit, PAGE_H, type PdfLine } from './pdf';
 
 type Db = SupabaseClient<Database>;
@@ -246,6 +250,20 @@ export async function statementsAfterRelease(env: Env, db: Db = serviceDb(env)):
 
 const statements = new Hono<AppEnv>();
 
+/** Minutes a statement link works (spec check 13-9). */
+export const LINK_MINUTES = 5;
+
+const pdfResponse = (body: ReadableStream, key: string) => {
+  const name = key.includes('/ytd-') ? 'arpedia-statement-year-to-date.pdf' : 'arpedia-statement.pdf';
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${name}"`,
+      'Cache-Control': 'private, no-store',
+    },
+  });
+};
+
 statements.get('/:id/download', requireUser, async (c) => {
   const id = c.req.param('id');
   if (!z.uuid().safeParse(id).success) return c.json({ error: 'not_found' }, 404);
@@ -253,14 +271,33 @@ statements.get('/:id/download', requireUser, async (c) => {
   if (error) return error.message === 'not_found' ? c.json({ error: 'not_found' }, 404) : rpcError(c, error);
   const obj = key ? await c.env.BOOKS.get(key) : null;
   if (!obj) return c.json({ error: 'not_found' }, 404);
-  const name = key!.includes('/ytd-') ? 'arpedia-statement-year-to-date.pdf' : 'arpedia-statement.pdf';
-  return new Response(obj.body, {
-    headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="${name}"`,
-      'Cache-Control': 'private, no-store',
-    },
+  return pdfResponse(obj.body, key!);
+});
+
+// The app can't hand a bearer token to the phone's PDF viewer, so it asks for a short link instead.
+// The token names the one R2 key the caller may read, under its own `use`, so it never works as a
+// book upload or a book read link (and those never work here).
+statements.post('/:id/link', requireUser, async (c) => {
+  const id = c.req.param('id');
+  if (!z.uuid().safeParse(id).success) return c.json({ error: 'not_found' }, 404);
+  const { data: key, error } = await userDb(c).rpc('statement_download_key', { p_id: id });
+  if (error) return error.message === 'not_found' ? c.json({ error: 'not_found' }, 404) : rpcError(c, error);
+  if (!key || !(await c.env.BOOKS.head(key))) return c.json({ error: 'not_found' }, 404);
+  const exp = Math.floor(Date.now() / 1000) + LINK_MINUTES * 60;
+  const token = await signUpload(c.env.UPLOAD_SIGNING_KEY, { k: key, max: 0, exp, use: 'statement' });
+  return c.json({
+    url: `${new URL(c.req.url).origin}/v1/earnings/statements/file/${token}`,
+    expires_at: new Date(exp * 1000).toISOString(),
   });
+});
+
+statements.get('/file/:token', async (c) => {
+  const claim = await verifyUpload(c.env.UPLOAD_SIGNING_KEY, c.req.param('token'));
+  if (claim?.use !== 'statement' || !claim.k.startsWith('statements/'))
+    return c.json({ error: 'This link has expired. Open the statement again.' }, 403);
+  const obj = await c.env.BOOKS.get(claim.k);
+  if (!obj) return c.json({ error: 'not_found' }, 404);
+  return pdfResponse(obj.body, claim.k);
 });
 
 statements.post('/year-to-date', requireUser, async (c) => {
