@@ -9139,6 +9139,9 @@ isOneToOne: false
 "tip_author":
 { Args: { "p_book": string,"p_credits": number,"p_key": string,"p_note": string }; Returns: Json
                            },
+"tip_author_profile":
+{ Args: { "p_author": string,"p_credits": number,"p_key": string,"p_note": string }; Returns: Json
+                           },
 "toggle_review_like":
 { Args: { "p_review": string }; Returns: boolean
                            },
