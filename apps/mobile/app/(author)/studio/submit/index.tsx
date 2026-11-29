@@ -48,6 +48,9 @@ export default function SubmitUpload() {
   const [busy, setBusy] = useState(false);
   const books = useStudioBooks(uid);
   const newBookOk = useRef(false);
+  /** An upload stopped by the connection: it resumes by itself once the phone is back online. */
+  const paused = useRef(false);
+  const netRef = useRef<boolean | null>(null);
   // "Update it" on the duplicate-title prompt: carry on as an upload for that book.
   const [updateNext, setUpdateNext] = useState(false);
   useEffect(() => {
@@ -119,9 +122,14 @@ export default function SubmitUpload() {
       void qc.invalidateQueries({ queryKey: ['studio-home', uid] });
       router.replace(submitStep('processing', rev));
     } catch (e) {
+      const msg =
+        e instanceof SubmitError ? e.message : 'Upload didn’t finish. Check your connection and try again.';
+      // Offline: the upload pauses (parts already sent are kept) and carries on once back online.
+      const lost = msg.startsWith('Upload didn’t finish');
+      paused.current = lost;
       setErrors({
         form:
-          e instanceof SubmitError ? e.message : 'Upload didn’t finish. Check your connection and try again.',
+          lost && netRef.current === false ? 'Upload paused. It carries on when you’re back online.' : msg,
       });
     } finally {
       setBusy(false);
@@ -129,6 +137,14 @@ export default function SubmitUpload() {
   };
 
   const offline = net.isConnected === false;
+  const nextRef = useRef(next);
+  nextRef.current = next;
+  netRef.current = net.isConnected;
+  useEffect(() => {
+    if (offline || !paused.current) return;
+    paused.current = false;
+    void nextRef.current();
+  }, [offline]);
   return (
     <Screen
       top="org"

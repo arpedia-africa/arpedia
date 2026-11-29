@@ -5,6 +5,7 @@ import { convertForUpload, type ConvertHints, type ConvertStage } from '@arpedia
 import {
   finalizeRevision,
   putBytes,
+  refreshLinks,
   uploadBook,
   type ConvertSkipReason,
   type PickedFile,
@@ -14,8 +15,8 @@ import type { SubmitValues } from './SubmitViews';
 
 // On-device conversion for step 2 (flow 11 rules 18 and 23, flow 12 rules 6–8). Step 1 saves a job
 // with its own copies of the manuscript and cover before it leaves, so a closed app picks up from
-// the saved file. The signed upload link lasts 15 minutes; a job resumed later uploads again as a
-// replacement of its draft and carries on under the new revision.
+// the saved file. The signed upload link lasts 15 minutes; a job resumed later asks for fresh links
+// on the same draft (`refreshLinks`).
 
 export interface ConvertJob {
   rev: string;
@@ -112,7 +113,14 @@ export function runJob(job: ConvertJob, onStage: (s: JobStage) => void): Promise
 
 async function run(job: ConvertJob, onStage: (s: JobStage) => void): Promise<ConvertOutcome> {
   if (Date.now() > job.expiresAt - LINK_MARGIN_MS) {
-    // The links lapsed while the app was closed: upload again as a replacement of this draft.
+    // The links lapsed while the app was closed: ask for fresh ones on the same draft (its files are
+    // already up), and only if that draft is gone upload again as a replacement of it.
+    const fresh = await refreshLinks(job.rev);
+    if (fresh?.uploads.converted) {
+      const next = { ...job, convertedUrl: fresh.uploads.converted, expiresAt: Date.parse(fresh.expires_at) };
+      await AsyncStorage.setItem(key(job.rev), JSON.stringify(next));
+      return run(next, onStage);
+    }
     const rev = await startUpload(job.values, job.file, job.cover, job.bookId, true);
     await clearJob(job.rev);
     const next = await loadJob(rev);
