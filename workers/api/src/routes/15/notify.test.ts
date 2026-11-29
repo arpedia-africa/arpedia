@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Env } from '../../env';
-import { deliverNotices, drainNotify, moreUsers, needs, plan, type Lookup, type Notice } from './notify';
+import {
+  APPEAL_FALLBACK,
+  deliverNotices,
+  drainNotify,
+  moreUsers,
+  needs,
+  plan,
+  type Lookup,
+  type Notice,
+} from './notify';
 
 const READER = '11111111-1111-4111-8111-111111111111';
 const FRIEND = '22222222-2222-4222-8222-222222222222';
@@ -429,6 +438,8 @@ function fakeDb(
     rows?: Record<string, { msg_id: number; read_ct: number; message: Notice }[]>;
     failPush?: boolean;
     verifyToken?: string | null;
+    failInsert?: boolean;
+    appealToken?: string | null;
   } = {},
 ) {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
@@ -445,11 +456,20 @@ function fakeDb(
         return { data: true, error: null };
       case 'issue_email_verification':
         return { data: opts.verifyToken ?? null, error: null };
+      case 'issue_appeal_link':
+        return { data: opts.appealToken ?? null, error: null };
       default:
         throw new Error(`unexpected rpc ${fn}`);
     }
   });
-  return { db: { rpc } as never, calls };
+  const inserts: { table: string; row: Record<string, unknown> }[] = [];
+  const from = vi.fn((table: string) => ({
+    insert: async (row: Record<string, unknown>) => {
+      inserts.push({ table, row });
+      return { error: opts.failInsert ? { message: 'down' } : null };
+    },
+  }));
+  return { db: { rpc, from } as never, calls, inserts };
 }
 const env = {} as Env;
 
@@ -526,6 +546,111 @@ describe('deliverNotices', () => {
     expect(await deliverNotices(staging, db, [{ kind: 'verify_email', user_id: READER }], sendMail)).toEqual([
       false,
     ]);
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it('renewal reminder: renewal_reminder_sent goes to the analytics outbox once sent (09-12)', async () => {
+    const n = {
+      kind: 'renewal_reminder',
+      user_id: READER,
+      plan: 'reader',
+      price_kobo: 240000,
+      period_end: '2026-12-01T00:00:00Z',
+    };
+    const { db, inserts } = fakeDb();
+    expect(
+      await deliverNotices(
+        env,
+        db,
+        [n],
+        vi.fn(async () => true),
+      ),
+    ).toEqual([true]);
+    expect(inserts).toEqual([
+      {
+        table: 'analytics_outbox',
+        row: {
+          event: 'renewal_reminder_sent',
+          distinct_id: READER,
+          props: { source: 'server', plan: 'reader' },
+        },
+      },
+    ]);
+    // An outbox failure never holds the reminder back; a failed reminder logs no event.
+    const down = fakeDb({ failInsert: true });
+    expect(
+      await deliverNotices(
+        env,
+        down.db,
+        [n],
+        vi.fn(async () => true),
+      ),
+    ).toEqual([true]);
+    const failed = fakeDb({ failPush: true });
+    expect(
+      await deliverNotices(
+        env,
+        failed.db,
+        [n],
+        vi.fn(async () => true),
+      ),
+    ).toEqual([false]);
+    expect(failed.inserts).toEqual([]);
+  });
+
+  it('sanction notice: a one-time appeal link that works without signing in (14-20)', async () => {
+    const ACTION = '0b1b2c3d-0000-4000-a000-0000000000a1';
+    const live = { PUBLIC_API_URL: 'https://api.arpedia.africa/' } as Env;
+    const n = {
+      kind: 'sanction_notice',
+      user_id: READER,
+      action_id: ACTION,
+      message: 'Suspended for 30 days',
+    };
+    const { db, calls } = fakeDb({ appealToken: 'cd'.repeat(24) });
+    const sendMail = vi.fn(async () => true);
+    expect(await deliverNotices(live, db, [n], sendMail)).toEqual([true]);
+    expect(calls.find((c) => c.fn === 'issue_appeal_link')?.args).toEqual({
+      p_user: READER,
+      p_action: ACTION,
+    });
+    expect(sendMail).toHaveBeenCalledWith(
+      live,
+      db,
+      'sanction_notice',
+      expect.any(String),
+      expect.objectContaining({
+        message: 'Suspended for 30 days',
+        appeal_url: `https://api.arpedia.africa/v1/appeal?t=${'cd'.repeat(24)}`,
+      }),
+      READER,
+    );
+
+    // Window closed or undone (no token), no action id, or the local stack: the support address.
+    for (const [e, notice, token] of [
+      [live, n, null],
+      [live, { ...n, action_id: undefined }, 'cd'.repeat(24)],
+      [env, n, 'cd'.repeat(24)],
+    ] as const) {
+      const f = fakeDb({ appealToken: token });
+      const mail = vi.fn(async () => true);
+      expect(await deliverNotices(e, f.db, [notice], mail)).toEqual([true]);
+      expect(mail).toHaveBeenCalledWith(
+        e,
+        f.db,
+        'sanction_notice',
+        expect.any(String),
+        expect.objectContaining({ appeal_url: APPEAL_FALLBACK }),
+        READER,
+      );
+    }
+  });
+
+  it('sanction notice: a deployed Worker without a public URL keeps the notice for a retry', async () => {
+    const { db } = fakeDb({ appealToken: 'cd'.repeat(24) });
+    const sendMail = vi.fn(async () => true);
+    const n = { kind: 'sanction_notice', user_id: READER, action_id: '0b1b2c3d-0000-4000-a000-0000000000a1' };
+    expect(await deliverNotices({ APP_ENV: 'production' } as Env, db, [n], sendMail)).toEqual([false]);
     expect(sendMail).not.toHaveBeenCalled();
   });
 

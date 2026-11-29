@@ -42,6 +42,8 @@ export interface Mail {
   key: string;
   user_id: string;
   vars: Record<string, string>;
+  /** sanction_notice: the decision the email's appeal link is for (spec check 14-20). */
+  appeal_action?: string;
 }
 export interface Plan {
   push: Push[];
@@ -469,6 +471,7 @@ export function plan(n: Notice, l: Lookup): Plan {
     case 'sanction_notice':
       typed('moderation_notice');
       email('sanction_notice', { message: str(n.message) });
+      if (id(n.action_id) && mail.length) mail[mail.length - 1]!.appeal_action = n.action_id as string;
       break;
     case 'reporter_notice':
       for (const u of ids(n.user_ids)) typed('report_actioned', {}, undefined, u);
@@ -518,6 +521,43 @@ async function verifyLink(env: Env, db: Db, userId: string): Promise<string | nu
   if (error) throw error;
   if (typeof data !== 'string') return null;
   return `${env.PUBLIC_API_URL.replace(/\/+$/, '')}/v1/email-verify?t=${data}`;
+}
+
+/**
+ * Flow 09 analytics (spec check 09-12): `renewal_reminder_sent` once the reminder is handed over,
+ * through the flow 15 outbox like the other server events. Never fails the notice.
+ */
+async function reminderSent(db: Db, n: Notice) {
+  try {
+    const { error } = await db.from('analytics_outbox').insert({
+      event: 'renewal_reminder_sent',
+      distinct_id: str(n.user_id) || 'system',
+      props: { source: 'server', plan: str(n.plan) || null },
+    });
+    if (error) throw error;
+  } catch (e) {
+    console.error('[notify] renewal_reminder_sent', e instanceof Error ? e.message : e);
+  }
+}
+
+/** Where the decision email sends someone who can't sign in (a suspension or ban) to appeal. */
+export const APPEAL_FALLBACK = 'Write to support@arpedia.africa.';
+
+/**
+ * A one-time appeal link for the decision (flow 14 rule 22), or the fallback when it can't be
+ * appealed any more. Like the verify link, a deployed Worker without PUBLIC_API_URL fails the notice.
+ */
+async function appealLink(env: Env, db: Db, userId: string, action?: string): Promise<string> {
+  if (!action) return APPEAL_FALLBACK;
+  if (!env.PUBLIC_API_URL) {
+    if (env.APP_ENV === 'staging' || env.APP_ENV === 'production')
+      throw new Error('PUBLIC_API_URL is not set');
+    return APPEAL_FALLBACK;
+  }
+  const { data, error } = await db.rpc('issue_appeal_link', { p_user: userId, p_action: action });
+  if (error) throw error;
+  if (typeof data !== 'string') return APPEAL_FALLBACK;
+  return `${env.PUBLIC_API_URL.replace(/\/+$/, '')}/v1/appeal?t=${data}`;
 }
 
 async function lookup(db: Db, n: ReturnType<typeof needs>): Promise<Lookup> {
@@ -576,8 +616,11 @@ export async function deliverNotices(
           if (!link) continue;
           m.vars.link = link;
         }
+        if (m.key === 'sanction_notice')
+          m.vars.appeal_url = await appealLink(env, db, m.user_id, m.appeal_action);
         await sendMail(env, db, m.key, u.email, { first_name: u.first_name, ...m.vars }, m.user_id);
       }
+      if (n.kind === 'renewal_reminder') await reminderSent(db, n);
       out.push(true);
     } catch (e) {
       console.error('[notify]', n.kind, e);
