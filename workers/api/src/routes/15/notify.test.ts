@@ -48,6 +48,16 @@ describe('plan', () => {
     ]);
   });
 
+  it('tip: names the book, or the profile when the tip has no book', () => {
+    const body = (n: Notice) => plan(n, L).push[0]?.data.vars.body;
+    expect(
+      body({ kind: 'tip_received', user_id: AUTHOR, from_user_id: READER, book_id: BOOK, credits: 50 }),
+    ).toBe('50 credits for Harmattan Letters');
+    expect(body({ kind: 'tip_received', user_id: AUTHOR, from_user_id: READER, credits: 20 })).toBe(
+      '20 credits from your profile',
+    );
+  });
+
   it('renewal reminder: plan, price and date in the push and the email', () => {
     const p = plan(
       {

@@ -190,7 +190,14 @@ export function plan(n: Notice, l: Lookup): Plan {
       );
       break;
     case 'tip_received':
-      notice(`${sender} tipped you`, `${str(n.credits)} credits for ${book}`, earnings);
+      // A tip from the author profile (flow 08, `tip_author_profile`) has no book.
+      notice(
+        `${sender} tipped you`,
+        id(n.book_id)
+          ? `${str(n.credits)} credits for ${book}`
+          : `${str(n.credits)} credits from your profile`,
+        earnings,
+      );
       break;
     case 'post_liked':
       social(`${sender} liked your post`, 'Open to see it', post);
