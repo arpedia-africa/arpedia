@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { ConvertStage } from '@arpedia/convert';
-import { creditsToNaira, formatNaira } from '@arpedia/core';
+import { creditsToNaira, formatNaira, lastVerifyStepAt, verifyStepsDone } from '@arpedia/core';
 import { Screen } from '@arpedia/ui';
 import { isNetworkError } from '../../../../features/01/session';
 import { useTrack } from '../../../../features/11/analytics';
@@ -93,7 +93,8 @@ export default function SubmitProcessing() {
     };
   }, [rev, attempt, track, refetch]);
 
-  // The Worker has no stage feed: steps move on with time while it works, never past the last one.
+  // A clock tick while the Worker works: the "Still working" note after 30 s without a new step,
+  // and the timed fallback for a server that reports no steps.
   useEffect(() => {
     if (ready) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -109,7 +110,7 @@ export default function SubmitProcessing() {
   }, [ready, track]);
 
   const leave = () => router.replace(STUDIO_BOOKS);
-  const view = model(d, book.data?.source_type ?? null, ready, (now - started.current) / 1000, local);
+  const view = model(d, book.data?.source_type ?? null, ready, now, started.current, local);
   const offline = status.isError && isNetworkError(status.error);
 
   return (
@@ -161,9 +162,11 @@ function model(
   d: RevisionStatus | undefined,
   source: string | null,
   ready: boolean,
-  seconds: number,
+  now: number,
+  startedAt: number,
   local: Local | null,
 ) {
+  const seconds = (now - startedAt) / 1000;
   const note =
     'Nothing for you to do here. You can leave this screen; we’ll send a notification when your chapters are ready to check.';
   // This phone converts first (rule 18): its own steps, before the server's.
@@ -233,26 +236,41 @@ function model(
       },
     };
   }
-  // Converted here: only the server check is left. Otherwise ~15 s a step while the Worker works;
-  // the fourth step waits for the result.
+  // The Worker marks each stage as it passes it (flow 12 `steps`); the screen follows them. The
+  // step it is on stays "now" until the result, so all five are only done when chapters are ready.
+  const done = d?.status === 'processing' ? verifyStepsDone(d.steps) : null;
+  // Rule 18: "Still working" only after 30 s with no progress (no new step).
+  const lastStep = d?.status === 'processing' ? lastVerifyStepAt(d.steps) : null;
+  const stalled = (now - Math.max(startedAt, lastStep ?? 0)) / 1000 > 30;
+  const still = stalled
+    ? { tone: 'info' as const, text: 'Still working. You can leave; we will notify you.' }
+    : null;
+  // Converted here: the first four steps were done on this phone; only the server check is left.
   if (hint)
     return {
       sub: 'Checking your book. This is usually under a minute.',
       steps: steps(4),
       progress: 0.9,
       note: hint,
-      callout: null,
+      callout: still,
     };
-  const at = Math.min(3, 1 + Math.floor(seconds / 15));
+  if (done != null) {
+    const at = Math.min(4, done);
+    return {
+      sub: 'This takes 1 to 3 minutes.',
+      steps: steps(at),
+      progress: Math.min(0.9, (at + 0.5) / STEPS.length),
+      note,
+      callout: still,
+    };
+  }
+  // Before the first step (or an older server without steps): ~15 s a step, never past the fourth.
+  const at = Math.min(3, Math.floor(seconds / 15));
   return {
     sub: 'This takes 1 to 3 minutes.',
     steps: steps(at),
     progress: Math.min(0.9, (at + 0.5) / STEPS.length),
     note,
-    // States: loading (flow 11). The Worker reports no stages yet, so past 30 s say it's still going.
-    callout:
-      seconds > 30
-        ? { tone: 'info' as const, text: 'Still working. You can leave; we will notify you.' }
-        : null,
+    callout: still,
   };
 }

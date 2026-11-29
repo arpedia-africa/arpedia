@@ -30,3 +30,4 @@ export * from './signupSource';
 export * from './claims';
 export * from './claimAnswer';
 export * from './multipart';
+export * from './verifySteps';

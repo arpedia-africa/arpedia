@@ -312,6 +312,8 @@ export interface RevisionStatus {
   desk_reason: string | null;
   sent_back_note: string | null;
   chapters_confirmed: boolean;
+  /** Stage → time stamped (flow 12): `file_read` … `screened` while the Worker verifies. */
+  steps?: Record<string, string> | null;
   blocking: boolean;
   flags: {
     id: string;
