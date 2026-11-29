@@ -3,7 +3,7 @@
 // staff.ts and the desk CLI's endpoints in desk.ts.
 import type { Json } from '@arpedia/core';
 import { TEXT_CHECKS, applyEdits, checkChapters } from '@arpedia/convert';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { requireUser } from '../../auth';
 import { serviceDb } from '../../db';
@@ -11,6 +11,7 @@ import type { AppEnv } from '../../env';
 import { countsPayload, loadWork, locateFlags, phoneCountsKey, runStage, type WorkCopy } from './pipeline';
 import desk from './desk';
 import { rpcError, signedUrl, userDb } from './http';
+import multipart, { objectSha256 } from './multipart';
 import staff from './staff';
 import staffEdit from './staff-edit';
 import { verifyUpload } from './tokens';
@@ -56,6 +57,9 @@ books.get('/objects/:token/:path{.+}', async (c) => {
   });
 });
 
+// Multipart for files over 5 MB (rule 5): the same signed upload link is the credential.
+books.route('/objects/:token/multipart', multipart);
+
 books.use('*', requireUser);
 books.route('/', staff);
 books.route('/desk', desk);
@@ -95,17 +99,59 @@ books.post('/upload', async (c) => {
     cover_key: string;
     converted_key: string | null;
   };
-  const url = (k: string, max: number) => signedUrl(c, k, { max });
-  const source = await url(rev.source_key, LIMITS[body.data.meta.source_type]);
   return c.json({
     book_id: rev.book_id,
     revision_id: rev.revision_id,
+    ...(await uploadLinks(c, { ...rev, source_type: body.data.meta.source_type })),
+  });
+});
+
+async function uploadLinks(
+  c: Context<AppEnv>,
+  rev: {
+    source_key: string;
+    cover_key: string;
+    converted_key: string | null;
+    source_type: keyof typeof LIMITS;
+  },
+) {
+  const url = (k: string, max: number) => signedUrl(c, k, { max });
+  const source = await url(rev.source_key, LIMITS[rev.source_type]);
+  return {
     expires_at: source.expires_at,
     uploads: {
       source: source.url,
       cover: (await url(rev.cover_key, LIMITS.cover)).url,
       ...(rev.converted_key ? { converted: (await url(rev.converted_key, LIMITS.converted)).url } : {}),
     },
+  };
+}
+
+// Fresh links for a draft still at the upload step (spec check 11-9): a multipart upload that
+// resumes after the 15-minute links ran out keeps its parts, its revision and its keys.
+books.post('/upload-urls', async (c) => {
+  const body = z.object({ revision_id: z.uuid() }).safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: 'invalid_request' }, 400);
+  // get_revision_status lets in the book's author and staff only.
+  const { error } = await userDb(c).rpc('get_revision_status', { p_rev: body.data.revision_id });
+  if (error) return rpcError(c, error);
+  const { data: rev, error: re } = await serviceDb(c.env)
+    .from('book_revisions')
+    .select('id, status, draft_step, source_type, source_key, cover_key, converted_key')
+    .eq('id', body.data.revision_id)
+    .single();
+  if (re || !rev?.source_key || !rev.cover_key || !rev.source_type)
+    return c.json({ error: 'not_found' }, 404);
+  if (rev.status !== 'draft' || rev.draft_step !== 'upload')
+    return c.json({ error: 'This upload is already finished.' }, 409);
+  return c.json({
+    revision_id: rev.id,
+    ...(await uploadLinks(c, {
+      source_key: rev.source_key,
+      cover_key: rev.cover_key,
+      converted_key: rev.converted_key,
+      source_type: rev.source_type,
+    })),
   });
 });
 
@@ -150,18 +196,18 @@ books.post('/finalize', async (c) => {
   );
   if (!source || (body.data.converted && !converted))
     return c.json({ error: 'Your upload did not finish. Please upload the file again.' }, 409);
-  const hex = (o: R2Object | null | undefined) =>
-    o?.checksums.sha256
-      ? [...new Uint8Array(o.checksums.sha256)].map((b) => b.toString(16).padStart(2, '0')).join('')
-      : null;
+  // Multipart objects carry no SHA-256 in R2, so those are hashed here.
+  const [sourceSha, convertedSha, coverSha] = await Promise.all(
+    [source, converted, cover].map((o) => objectSha256(c.env.BOOKS, o ?? null)),
+  );
 
   const { data, error: fe } = await db.rpc('finalize_revision', {
     p_rev: rev.id,
     p_actor: c.var.user.sub,
     p_files: {
-      source_sha256: hex(source),
-      converted_sha256: hex(converted),
-      cover_sha256: hex(cover),
+      source_sha256: sourceSha,
+      converted_sha256: convertedSha,
+      cover_sha256: coverSha,
       file_bytes: source.size,
       converted: body.data.converted,
       reason: body.data.reason ?? null,

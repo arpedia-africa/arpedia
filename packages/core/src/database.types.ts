@@ -193,6 +193,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"appeal_links": {
+                  Row: {
+                    "action_id": string,"created_at": string,"expires_at": string,"token_hash": string,"used_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action_id": string,"created_at"?: string,"expires_at": string,"token_hash": string,"used_at"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "action_id"?: string,"created_at"?: string,"expires_at"?: string,"token_hash"?: string,"used_at"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "appeal_links_action_id_fkey"
+      columns: ["action_id"]
+isOneToOne: false
+      referencedRelation: "moderation_actions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "appeal_links_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "appeal_links_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"appeals": {
                   Row: {
                     "created_at": string,"decided_at": string | null,"decided_by": string | null,"decision_note": string | null,"due_at": string,"id": string,"original_decider": string | null,"reduce_to_days": number | null,"status": Database["public"]['Enums']["appeal_status"],"subject_id": string,"subject_type": Database["public"]['Enums']["appeal_subject"],"text": string,"user_id": string
@@ -414,14 +446,14 @@ isOneToOne: false
                   ]
                 },"author_bank_accounts": {
                   Row: {
-                    "account_last4": string,"account_number_enc": string,"author_id": string,"bank_account_name": string,"bank_code": string,"bank_name": string,"created_at": string,"document_requested_at": string | null,"id": string,"id_document_key": string | null,"legal_name": string,"match_score": number,"payouts_resume_at": string,"rejected_reason": string | null,"status": Database["public"]['Enums']["bank_account_status"],"verified_at": string | null,"verified_by": string | null
+                    "account_last4": string,"account_number_enc": string,"author_id": string,"bank_account_name": string,"bank_code": string,"bank_name": string,"created_at": string,"document_requested_at": string | null,"id": string,"id_document_key": string | null,"id_document_uploaded_at": string | null,"legal_name": string,"match_score": number,"payouts_resume_at": string,"rejected_reason": string | null,"status": Database["public"]['Enums']["bank_account_status"],"verified_at": string | null,"verified_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_last4": string,"account_number_enc": string,"author_id": string,"bank_account_name": string,"bank_code": string,"bank_name": string,"created_at"?: string,"document_requested_at"?: string | null,"id"?: string,"id_document_key"?: string | null,"legal_name"?: string,"match_score": number,"payouts_resume_at": string,"rejected_reason"?: string | null,"status": Database["public"]['Enums']["bank_account_status"],"verified_at"?: string | null,"verified_by"?: string | null
+                    "account_last4": string,"account_number_enc": string,"author_id": string,"bank_account_name": string,"bank_code": string,"bank_name": string,"created_at"?: string,"document_requested_at"?: string | null,"id"?: string,"id_document_key"?: string | null,"id_document_uploaded_at"?: string | null,"legal_name"?: string,"match_score": number,"payouts_resume_at": string,"rejected_reason"?: string | null,"status": Database["public"]['Enums']["bank_account_status"],"verified_at"?: string | null,"verified_by"?: string | null
                   }
                   Update: {
-                    "account_last4"?: string,"account_number_enc"?: string,"author_id"?: string,"bank_account_name"?: string,"bank_code"?: string,"bank_name"?: string,"created_at"?: string,"document_requested_at"?: string | null,"id"?: string,"id_document_key"?: string | null,"legal_name"?: string,"match_score"?: number,"payouts_resume_at"?: string,"rejected_reason"?: string | null,"status"?: Database["public"]['Enums']["bank_account_status"],"verified_at"?: string | null,"verified_by"?: string | null
+                    "account_last4"?: string,"account_number_enc"?: string,"author_id"?: string,"bank_account_name"?: string,"bank_code"?: string,"bank_name"?: string,"created_at"?: string,"document_requested_at"?: string | null,"id"?: string,"id_document_key"?: string | null,"id_document_uploaded_at"?: string | null,"legal_name"?: string,"match_score"?: number,"payouts_resume_at"?: string,"rejected_reason"?: string | null,"status"?: Database["public"]['Enums']["bank_account_status"],"verified_at"?: string | null,"verified_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -6029,6 +6061,9 @@ isOneToOne: false
 "_consume_stepup":
 { Args: { "p_id": string,"p_scope": string }; Returns: string
                            },
+"_create_appeal_for":
+{ Args: { "p_subject_id": string,"p_subject_type": Database["public"]['Enums']["appeal_subject"],"p_text": string,"p_uid": string }; Returns: string
+                           },
 "_create_club":
 { Args: { "p_name": string,"p_owner": string }; Returns: string
                            },
@@ -7044,6 +7079,12 @@ isOneToOne: false
 "analytics_rollup_recent":
 { Args: { "p_days"?: number }; Returns: number
                            },
+"appeal_by_link":
+{ Args: { "p_text": string,"p_token": string }; Returns: string
+                           },
+"appeal_link_info":
+{ Args: { "p_token": string }; Returns: Json
+                           },
 "application_similarity_corpus":
 { Args: { "p_app": string }; Returns: {
               "body": string,"id": string,"mine": boolean
@@ -7834,6 +7875,9 @@ isOneToOne: false
 "is_staff_any":
 { Args: { "p_roles": (Database["public"]['Enums']["staff_role"])[] }; Returns: boolean
                            },
+"issue_appeal_link":
+{ Args: { "p_action": string,"p_user": string }; Returns: string
+                           },
 "issue_email_verification":
 { Args: { "p_user": string }; Returns: string
                            },
@@ -7951,6 +7995,9 @@ isOneToOne: false
                            },
 "mark_read":
 { Args: { "p_group": string,"p_up_to"?: string }; Returns: undefined
+                           },
+"mark_revision_steps":
+{ Args: { "p_generation": number,"p_rev": string,"p_steps": (string)[] }; Returns: boolean
                            },
 "mark_staff_alerts_read":
 { Args: { "p_until"?: string }; Returns: string
@@ -8184,6 +8231,9 @@ isOneToOne: false
                            },
 "record_fix":
 { Args: { "p_actor": string,"p_expected_version": number,"p_flag": string,"p_inverse": Json,"p_op": Json,"p_rev": string }; Returns: Json
+                           },
+"record_id_document":
+{ Args: { "p_author": string,"p_key": string }; Returns: Json
                            },
 "record_screening":
 { Args: { "p_checks": Json,"p_generation": number,"p_rev": string }; Returns: boolean
@@ -8731,6 +8781,9 @@ isOneToOne: false
                            },
 "set_weekly_reading":
 { Args: { "p_book": string,"p_from"?: number,"p_group": string,"p_note"?: string,"p_to"?: number }; Returns: undefined
+                           },
+"sign_in_block":
+{ Args: { "p_email": string,"p_password": string }; Returns: Json
                            },
 "sign_out_my_sessions":
 { Args: { "p_session"?: string }; Returns: number
