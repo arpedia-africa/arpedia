@@ -549,6 +549,8 @@ export interface PayoutRow {
   sub: string;
   amount: string;
   pill: { label: string; tone: PillTone };
+  /** A paid month with a statement: the row opens its PDF (flow 13 rule 26). */
+  onPress?: () => void;
 }
 
 export function StudioEarningsView({
@@ -634,6 +636,7 @@ export function StudioEarningsView({
                     key={p.month}
                     title={p.month}
                     sub={p.sub}
+                    onPress={p.onPress}
                     trail={
                       <View style={{ gap: s(4) }}>
                         <Text size={15} weight={600} tabular oneLine style={{ lineHeight: s(15) * 1.3 }}>
