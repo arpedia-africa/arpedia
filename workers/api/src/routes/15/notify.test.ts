@@ -429,6 +429,7 @@ function fakeDb(
     rows?: Record<string, { msg_id: number; read_ct: number; message: Notice }[]>;
     failPush?: boolean;
     verifyToken?: string | null;
+    failInsert?: boolean;
   } = {},
 ) {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
@@ -449,7 +450,14 @@ function fakeDb(
         throw new Error(`unexpected rpc ${fn}`);
     }
   });
-  return { db: { rpc } as never, calls };
+  const inserts: { table: string; row: Record<string, unknown> }[] = [];
+  const from = vi.fn((table: string) => ({
+    insert: async (row: Record<string, unknown>) => {
+      inserts.push({ table, row });
+      return { error: opts.failInsert ? { message: 'down' } : null };
+    },
+  }));
+  return { db: { rpc, from } as never, calls, inserts };
 }
 const env = {} as Env;
 
@@ -527,6 +535,55 @@ describe('deliverNotices', () => {
       false,
     ]);
     expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it('renewal reminder: renewal_reminder_sent goes to the analytics outbox once sent (09-12)', async () => {
+    const n = {
+      kind: 'renewal_reminder',
+      user_id: READER,
+      plan: 'reader',
+      price_kobo: 240000,
+      period_end: '2026-12-01T00:00:00Z',
+    };
+    const { db, inserts } = fakeDb();
+    expect(
+      await deliverNotices(
+        env,
+        db,
+        [n],
+        vi.fn(async () => true),
+      ),
+    ).toEqual([true]);
+    expect(inserts).toEqual([
+      {
+        table: 'analytics_outbox',
+        row: {
+          event: 'renewal_reminder_sent',
+          distinct_id: READER,
+          props: { source: 'server', plan: 'reader' },
+        },
+      },
+    ]);
+    // An outbox failure never holds the reminder back; a failed reminder logs no event.
+    const down = fakeDb({ failInsert: true });
+    expect(
+      await deliverNotices(
+        env,
+        down.db,
+        [n],
+        vi.fn(async () => true),
+      ),
+    ).toEqual([true]);
+    const failed = fakeDb({ failPush: true });
+    expect(
+      await deliverNotices(
+        env,
+        failed.db,
+        [n],
+        vi.fn(async () => true),
+      ),
+    ).toEqual([false]);
+    expect(failed.inserts).toEqual([]);
   });
 
   it('a failing push leaves that notice for a retry', async () => {
