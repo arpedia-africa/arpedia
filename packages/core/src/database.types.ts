@@ -414,14 +414,14 @@ isOneToOne: false
                   ]
                 },"author_bank_accounts": {
                   Row: {
-                    "account_last4": string,"account_number_enc": string,"author_id": string,"bank_account_name": string,"bank_code": string,"bank_name": string,"created_at": string,"document_requested_at": string | null,"id": string,"id_document_key": string | null,"legal_name": string,"match_score": number,"payouts_resume_at": string,"rejected_reason": string | null,"status": Database["public"]['Enums']["bank_account_status"],"verified_at": string | null,"verified_by": string | null
+                    "account_last4": string,"account_number_enc": string,"author_id": string,"bank_account_name": string,"bank_code": string,"bank_name": string,"created_at": string,"document_requested_at": string | null,"id": string,"id_document_key": string | null,"id_document_uploaded_at": string | null,"legal_name": string,"match_score": number,"payouts_resume_at": string,"rejected_reason": string | null,"status": Database["public"]['Enums']["bank_account_status"],"verified_at": string | null,"verified_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_last4": string,"account_number_enc": string,"author_id": string,"bank_account_name": string,"bank_code": string,"bank_name": string,"created_at"?: string,"document_requested_at"?: string | null,"id"?: string,"id_document_key"?: string | null,"legal_name"?: string,"match_score": number,"payouts_resume_at": string,"rejected_reason"?: string | null,"status": Database["public"]['Enums']["bank_account_status"],"verified_at"?: string | null,"verified_by"?: string | null
+                    "account_last4": string,"account_number_enc": string,"author_id": string,"bank_account_name": string,"bank_code": string,"bank_name": string,"created_at"?: string,"document_requested_at"?: string | null,"id"?: string,"id_document_key"?: string | null,"id_document_uploaded_at"?: string | null,"legal_name"?: string,"match_score": number,"payouts_resume_at": string,"rejected_reason"?: string | null,"status": Database["public"]['Enums']["bank_account_status"],"verified_at"?: string | null,"verified_by"?: string | null
                   }
                   Update: {
-                    "account_last4"?: string,"account_number_enc"?: string,"author_id"?: string,"bank_account_name"?: string,"bank_code"?: string,"bank_name"?: string,"created_at"?: string,"document_requested_at"?: string | null,"id"?: string,"id_document_key"?: string | null,"legal_name"?: string,"match_score"?: number,"payouts_resume_at"?: string,"rejected_reason"?: string | null,"status"?: Database["public"]['Enums']["bank_account_status"],"verified_at"?: string | null,"verified_by"?: string | null
+                    "account_last4"?: string,"account_number_enc"?: string,"author_id"?: string,"bank_account_name"?: string,"bank_code"?: string,"bank_name"?: string,"created_at"?: string,"document_requested_at"?: string | null,"id"?: string,"id_document_key"?: string | null,"id_document_uploaded_at"?: string | null,"legal_name"?: string,"match_score"?: number,"payouts_resume_at"?: string,"rejected_reason"?: string | null,"status"?: Database["public"]['Enums']["bank_account_status"],"verified_at"?: string | null,"verified_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -8185,6 +8185,9 @@ isOneToOne: false
 "record_fix":
 { Args: { "p_actor": string,"p_expected_version": number,"p_flag": string,"p_inverse": Json,"p_op": Json,"p_rev": string }; Returns: Json
                            },
+"record_id_document":
+{ Args: { "p_author": string,"p_key": string }; Returns: Json
+                           },
 "record_screening":
 { Args: { "p_checks": Json,"p_generation": number,"p_rev": string }; Returns: boolean
                            },
@@ -8731,6 +8734,9 @@ isOneToOne: false
                            },
 "set_weekly_reading":
 { Args: { "p_book": string,"p_from"?: number,"p_group": string,"p_note"?: string,"p_to"?: number }; Returns: undefined
+                           },
+"sign_in_block":
+{ Args: { "p_email": string,"p_password": string }; Returns: Json
                            },
 "sign_out_my_sessions":
 { Args: { "p_session"?: string }; Returns: number
