@@ -30,7 +30,7 @@ import {
   type Scope,
   type Suggestion,
 } from '../../features/02/SearchViews';
-import { avatarTone, coverTone, useHome } from '../../features/02/home';
+import { avatarTone, coverTone, homeKey, useHome } from '../../features/02/home';
 import { listBook } from '../../features/02/explore';
 import { discoveryLinks } from '../../features/02/links';
 import { useTrack } from '../../features/02/analytics';
@@ -98,6 +98,7 @@ export default function Search() {
     onSuccess: (_d, author) => {
       askPush('follow');
       void qc.invalidateQueries({ queryKey: authorKey(author) });
+      void qc.invalidateQueries({ queryKey: homeKey });
     },
   });
 
