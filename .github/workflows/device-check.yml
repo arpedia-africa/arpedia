@@ -69,10 +69,14 @@ jobs:
           # 127.0.0.1 URLs: the app reaches the runner through adb reverse (kit builds allow http there only).
           node tools/dev-vars.mjs --phone
       - name: Workers (api :8787, chat :8788)
+        # One at a time, each with its own inspector port: started together, the second wrangler
+        # failed with "Address already in use" and the app's api calls had nothing to reach.
         run: |
-          (cd workers/api && npx wrangler dev --port 8787 --local > /tmp/api.log 2>&1 &)
-          (cd workers/chat && npx wrangler dev --port 8788 --local > /tmp/chat.log 2>&1 &)
+          (cd workers/chat && npx wrangler dev --port 8788 --inspector-port 9231 --local > /tmp/chat.log 2>&1 &)
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8788/health && break; sleep 2; done
+          (cd workers/api && npx wrangler dev --port 8787 --inspector-port 9230 --local > /tmp/api.log 2>&1 &)
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:8787/health && break; sleep 2; done
+          curl -sf http://127.0.0.1:8787/health || { echo 'api Worker did not start'; tail -40 /tmp/api.log; exit 1; }
 
       - name: Prebuild (CNG)
         working-directory: apps/mobile
