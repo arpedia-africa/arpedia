@@ -27,6 +27,7 @@ import {
   type SelectionDetail,
   type Rect,
   type StartPosition,
+  type WebToNative,
 } from '@arpedia/reader';
 import { supabase } from '@/lib/supabase';
 import { captureError } from '@/lib/telemetry';
@@ -71,6 +72,14 @@ export interface Annotation {
   quote: string | null;
   note_text: string | null;
   visibility: 'private' | 'club';
+  /** The durable anchor (rule 41); missing on rows made before it was stored. */
+  revision_id?: string | null;
+  start_char?: number;
+  end_para_id?: string | null;
+  end_char?: number;
+  shared_group_id?: string | null;
+  /** Re-anchored to the paragraph start after an update (rule 44). */
+  moved?: boolean;
   deleted?: boolean;
   updated_at?: string;
 }
@@ -319,13 +328,7 @@ export function useReader(
         send({
           type: 'annotations.set',
           payload: {
-            list: next.map((a) => ({
-              id: a.id,
-              kind: a.kind,
-              color: a.color,
-              cfi_range: a.cfi_range,
-              para_id: a.start_para_id,
-            })),
+            list: next.map((a) => toDraw(a, revisionId)),
             replace: true,
           },
         });
@@ -334,19 +337,12 @@ export function useReader(
     };
     const sub = AppState.addEventListener('change', (st) => st === 'active' && void pull());
     return () => sub.remove();
-  }, [phase, bookId, send]);
+  }, [phase, bookId, send, revisionId]);
 
   // ─── Open the book once the bundle is ready and the files are prepared ─────
   const drawList = useMemo<DrawAnnotation[]>(
-    () =>
-      annotations.map((a) => ({
-        id: a.id,
-        kind: a.kind,
-        color: a.color,
-        cfi_range: a.cfi_range,
-        para_id: a.start_para_id,
-      })),
-    [annotations],
+    () => annotations.map((a) => toDraw(a, revisionId)),
+    [annotations, revisionId],
   );
 
   const openBook = useCallback(() => {
@@ -806,6 +802,9 @@ export function useReader(
         case 'annotation.tap':
           ui.onAnnotation(m.payload.id, m.payload.rect);
           return;
+        case 'annotation.reanchored':
+          reanchored.current(m.payload);
+          return;
         case 'search.result':
           setSearch((cur) =>
             cur
@@ -855,6 +854,41 @@ export function useReader(
     const rows = uid ? await queuedAnnotations(uid) : [];
     setUnsaved(new Set(rows.filter((r) => r.book_id === bookId).map((r) => r.client_id)));
   }, [bookId]);
+
+  // ─── Re-anchoring (rule 44): the bundle found an older annotation's place in this revision ──
+  // Saved quietly (no notice: the reader did nothing), a few at a time, with the new revision.
+  const reanchorRows = useRef<AnnotationRow[]>([]);
+  const reanchorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const reanchored = useRef<(p: ReanchorPayload) => void>(() => undefined);
+  reanchored.current = (p) => {
+    const a = annotations.find((x) => x.id === p.id);
+    if (!a || !state) return;
+    const patch: Partial<Annotation> = {
+      cfi_range: p.cfi_range,
+      revision_id: state.revision.id,
+      chapter_uid: p.chapter_uid ?? a.chapter_uid,
+      start_para_id: p.start_para_id ?? a.start_para_id,
+      start_char: p.start_char,
+      end_para_id: p.end_para_id ?? p.start_para_id ?? a.end_para_id,
+      end_char: p.end_char,
+      moved: p.moved,
+    };
+    setAnnotations((l) => l.map((x) => (x.id === p.id ? { ...x, ...patch } : x)));
+    reanchorRows.current.push(rowOf({ ...a, ...patch }, bookId, state.revision.id));
+    clearTimeout(reanchorTimer.current);
+    reanchorTimer.current = setTimeout(() => {
+      const rows = reanchorRows.current.splice(0);
+      if (rows.length) void saveAnnotations(userId.current, rows).catch(() => undefined);
+    }, 500);
+  };
+  useEffect(
+    () => () => {
+      clearTimeout(reanchorTimer.current);
+      const rows = reanchorRows.current.splice(0);
+      if (rows.length) void saveAnnotations(userId.current, rows).catch(() => undefined);
+    },
+    [],
+  );
 
   const saveRows = useCallback(
     async (rows: AnnotationRow[]) => {
@@ -941,6 +975,12 @@ export function useReader(
         quote: sel.text.slice(0, 500),
         note_text: note ?? null,
         visibility: shareGroup ? 'club' : 'private',
+        revision_id: state.revision.id,
+        start_char: sel.start_char ?? 0,
+        end_para_id: sel.para_id_end ?? sel.para_id_start,
+        end_char: sel.end_char ?? 0,
+        shared_group_id: shareGroup ?? null,
+        moved: false,
       };
       setAnnotations((l) => [...l, a]);
       if (note) track('note_saved', { shared: !!shareGroup });
@@ -948,32 +988,13 @@ export function useReader(
       send({
         type: 'annotations.set',
         payload: {
-          list: [{ id: a.id, kind: a.kind, color, cfi_range: a.cfi_range, para_id: a.start_para_id }],
+          list: [toDraw(a, state.revision.id)],
           replace: false,
         },
       });
       send({ type: 'selection.clear' });
       setSelection(null);
-      await saveRows([
-        {
-          client_id: a.client_id,
-          book_id: bookId,
-          revision_id: state.revision.id,
-          kind: a.kind,
-          color,
-          cfi_range: a.cfi_range,
-          chapter_uid: a.chapter_uid,
-          start_para_id: sel.para_id_start,
-          start_char: sel.start_char ?? 0,
-          end_para_id: sel.para_id_end ?? sel.para_id_start,
-          end_char: sel.end_char ?? 0,
-          quote: a.quote,
-          note_text: a.note_text,
-          visibility: shareGroup ? 'club' : 'private',
-          shared_group_id: shareGroup ?? null,
-          updated_at: new Date().toISOString(),
-        },
-      ]);
+      await saveRows([rowOf(a, bookId, state.revision.id)]);
     },
     [selection, state, bookId, send, saveRows, track],
   );
@@ -988,36 +1009,18 @@ export function useReader(
         kind: text ? 'note' : 'highlight',
         note_text: text || null,
         visibility: shareGroup && text ? 'club' : 'private',
+        shared_group_id: shareGroup && text ? shareGroup : null,
       };
       setAnnotations((l) => l.map((x) => (x.client_id === clientId ? next : x)));
       if (text) track('note_saved', { shared: !!shareGroup });
       send({
         type: 'annotations.set',
         payload: {
-          list: [
-            { id: a.id, kind: next.kind, color: a.color, cfi_range: a.cfi_range, para_id: a.start_para_id },
-          ],
+          list: [toDraw(next, state.revision.id)],
           replace: false,
         },
       });
-      await saveRows([
-        {
-          client_id: a.client_id,
-          book_id: bookId,
-          revision_id: state.revision.id,
-          kind: next.kind,
-          color: a.color,
-          cfi_range: a.cfi_range,
-          chapter_uid: a.chapter_uid,
-          start_para_id: a.start_para_id,
-          end_para_id: a.start_para_id,
-          quote: a.quote,
-          note_text: next.note_text,
-          visibility: next.visibility,
-          shared_group_id: next.visibility === 'club' ? shareGroup : null,
-          updated_at: new Date().toISOString(),
-        },
-      ]);
+      await saveRows([rowOf(next, bookId, state.revision.id)]);
     },
     [annotations, state, bookId, send, saveRows, track],
   );
@@ -1048,6 +1051,9 @@ export function useReader(
       quote: null,
       note_text: null,
       visibility: 'private',
+      revision_id: state.revision.id,
+      end_para_id: loc.start_para ?? loc.para_id,
+      moved: false,
     };
     if (!existing && bookmarks.length >= 200) {
       setNotice('You can keep 200 bookmarks in a book. Remove one first.');
@@ -1055,46 +1061,14 @@ export function useReader(
     }
     setAnnotations((l) => (existing ? l.filter((x) => x.client_id !== a.client_id) : [...l, a]));
     setNotice(existing ? 'Bookmark removed' : 'Page bookmarked');
-    await saveRows([
-      {
-        client_id: a.client_id,
-        book_id: bookId,
-        revision_id: state.revision.id,
-        kind: 'bookmark',
-        cfi_range: a.cfi_range,
-        chapter_uid: a.chapter_uid,
-        start_para_id: a.start_para_id,
-        end_para_id: a.start_para_id,
-        quote: a.quote,
-        visibility: 'private',
-        deleted: !!existing,
-        updated_at: new Date().toISOString(),
-      },
-    ]);
+    await saveRows([rowOf(a, bookId, state.revision.id, !!existing)]);
   }, [loc, state, pageBookmark, bookmarks.length, bookId, saveRows]);
 
   // ─── Highlight menu: colour and delete (rule 36) ───────────────────────────
   const saveOne = useCallback(
     async (a: Annotation, deleted = false) => {
       if (!state) return;
-      await saveRows([
-        {
-          client_id: a.client_id,
-          book_id: bookId,
-          revision_id: state.revision.id,
-          kind: a.kind,
-          color: a.color,
-          cfi_range: a.cfi_range,
-          chapter_uid: a.chapter_uid,
-          start_para_id: a.start_para_id,
-          end_para_id: a.start_para_id,
-          quote: a.quote,
-          note_text: a.note_text,
-          visibility: a.visibility,
-          deleted,
-          updated_at: new Date().toISOString(),
-        },
-      ]);
+      await saveRows([rowOf(a, bookId, state.revision.id, deleted)]);
     },
     [state, bookId, saveRows],
   );
@@ -1103,13 +1077,11 @@ export function useReader(
       send({
         type: 'annotations.set',
         payload: {
-          list: [
-            { id: a.id, kind: a.kind, color: a.color, cfi_range: a.cfi_range, para_id: a.start_para_id },
-          ],
+          list: [toDraw(a, revisionId)],
           replace: false,
         },
       }),
-    [send],
+    [send, revisionId],
   );
 
   const recolor = useCallback(
@@ -1271,7 +1243,13 @@ function withQueued(pulled: Annotation[], waiting: AnnotationRow[]): Annotation[
       start_para_id: (r.start_para_id as string | null) ?? null,
       quote: (r.quote as string | null) ?? null,
       note_text: (r.note_text as string | null) ?? null,
-      visibility: 'private',
+      visibility: r.visibility === 'club' ? 'club' : 'private',
+      revision_id: (r.revision_id as string | null) ?? null,
+      start_char: (r.start_char as number | undefined) ?? 0,
+      end_para_id: (r.end_para_id as string | null) ?? null,
+      end_char: (r.end_char as number | undefined) ?? 0,
+      shared_group_id: (r.shared_group_id as string | null) ?? null,
+      moved: !!r.moved,
       updated_at: r.updated_at,
     });
   }
@@ -1287,3 +1265,56 @@ export function chapterNumber(
   if (!c) return 0;
   return s.chapters.filter((x) => x.kind === 'chapter' && x.ord <= c.ord).length;
 }
+
+/** What the bundle draws; an annotation from another revision carries its anchor (rule 44). */
+function toDraw(a: Annotation, revision: string | undefined): DrawAnnotation {
+  const stale = !!revision && !!a.revision_id && a.revision_id !== revision;
+  return {
+    id: a.id,
+    kind: a.kind,
+    color: a.color,
+    cfi_range: a.cfi_range,
+    para_id: a.start_para_id,
+    ...(stale
+      ? {
+          anchor: {
+            chapter_uid: a.chapter_uid,
+            start_para_id: a.start_para_id,
+            start_char: a.start_char ?? 0,
+            end_para_id: a.end_para_id ?? a.start_para_id,
+            end_char: a.end_char ?? 0,
+            quote: a.quote,
+          },
+        }
+      : null),
+  };
+}
+
+/**
+ * One `upsert_annotations` row with the whole anchor, so a queued edit can still create the row.
+ * An annotation keeps the revision its anchor belongs to until it is re-anchored (rule 44).
+ */
+function rowOf(a: Annotation, bookId: string, revision: string, deleted = false): AnnotationRow {
+  return {
+    client_id: a.client_id,
+    book_id: bookId,
+    revision_id: a.revision_id ?? revision,
+    kind: a.kind,
+    color: a.color,
+    cfi_range: a.cfi_range,
+    chapter_uid: a.chapter_uid,
+    start_para_id: a.start_para_id,
+    start_char: a.start_char ?? 0,
+    end_para_id: a.end_para_id ?? a.start_para_id,
+    end_char: a.end_char ?? 0,
+    quote: a.quote,
+    note_text: a.note_text,
+    visibility: a.visibility,
+    shared_group_id: a.visibility === 'club' ? (a.shared_group_id ?? null) : null,
+    moved: a.moved ?? false,
+    deleted,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+type ReanchorPayload = Extract<WebToNative, { type: 'annotation.reanchored' }>['payload'];

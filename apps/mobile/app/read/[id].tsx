@@ -382,7 +382,13 @@ export default function ReaderScreen() {
     if (!a) return;
     const locked = a.chapter_uid && (r.access[a.chapter_uid] ?? 'locked') === 'locked';
     // A row in a chapter that is locked now opens that chapter's first page and its card (rule 42).
-    r.goTo(locked && a.chapter_uid ? { chapter_uid: a.chapter_uid } : { cfi: a.cfi_range });
+    if (locked && a.chapter_uid) return r.goTo({ chapter_uid: a.chapter_uid });
+    // Made on an older revision and not re-anchored yet: its CFI may point elsewhere, so open its
+    // paragraph (rules 11, 44); the bundle re-anchors it once that page is drawn.
+    const stale = !!a.revision_id && !!st && a.revision_id !== st.revision.id;
+    if (stale && a.start_para_id) return r.goTo({ para_id: a.start_para_id });
+    if (stale && a.chapter_uid) return r.goTo({ chapter_uid: a.chapter_uid });
+    r.goTo({ cfi: a.cfi_range });
   };
 
   const noteAnnotation =
