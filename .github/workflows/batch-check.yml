@@ -116,6 +116,8 @@ jobs:
         run: |
           git fetch --depth=1 origin ${{ github.sha }}
           git show ${{ github.sha }}:tools/batch-check.sh > tools/batch-check.sh
+          git show ${{ github.sha }}:tools/make-test-epub.mjs > tools/make-test-epub.mjs
+          git show ${{ github.sha }}:tools/journeys/run.mjs > tools/journeys/run.mjs
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -159,6 +161,9 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          # More memory and cores: with the defaults the launcher stopped responding mid-test.
+          ram-size: 4096M
+          cores: 4
           disable-animations: true
           script: bash tools/batch-check.sh
       - name: Summary
