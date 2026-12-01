@@ -14,6 +14,9 @@ adb install -r "$RUNNER_TEMP/app-release.apk" | tee -a "$LOG"
 for p in 55321 8787 8788; do adb reverse "tcp:$p" "tcp:$p"; done
 # Pixel 6 is 1080 px wide: density 461 gives 375 dp, the prototype's width.
 adb shell wm density 461
+# Hosted emulators are slow: Android shows "Pixel Launcher isn't responding" over the app and
+# Maestro can't see the screen under it. Hide those system dialogs for the run.
+adb shell settings put global hide_error_dialogs 1
 # Warm up: the first cold start on a hosted emulator can take over a minute.
 adb shell monkey -p com.arpedia.reader -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 60

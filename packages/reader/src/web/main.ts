@@ -1,6 +1,8 @@
 // The reader bundle (flow 04 A, D–I): foliate-js over a loader that asks native for every file.
 // No network, no keys, no tokens here. Native decrypts and decides which file (free or full) a
 // chapter gets; this side draws, reports positions and selections, and holds forward moves at gates.
+// First: fallbacks for older Android WebViews (foliate-js needs Object.groupBy / Map.groupBy).
+import './polyfills';
 import { EPUB } from 'foliate-js/epub.js';
 import 'foliate-js/view.js';
 import { Overlayer } from 'foliate-js/overlayer.js';
