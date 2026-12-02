@@ -128,6 +128,10 @@ appId: com.arpedia.reader
 - tapOn: 'EPUB'
 - tapOn: 'Choose your file'
 - tapOn: 'maestro-book.epub'
+# At 320 dp the filled file card pushes the cover card below the fold (2 Dec batch check).
+- scrollUntilVisible:
+    element: 'Add cover image'
+    timeout: 30000
 - tapOn: 'Add cover image'
 # Android's photo picker shows thumbnails, not file names: the pushed cover is the newest photo.
 - tapOn:
