@@ -48,6 +48,7 @@ import {
   type Recent,
   type ServerSuggestion,
 } from '../../features/02/search';
+import { useAskPush } from '../../features/15/push';
 
 const NO_FILTER = { genre: null as string | null, bands: [] as LengthBand[] };
 
@@ -88,12 +89,16 @@ export default function Search() {
   const close = useCloseMatches(none);
   const request = useRequestBook();
   const join = useJoin();
+  const askPush = useAskPush();
   const follow = useMutation({
     mutationFn: async (author: string) => {
       const { error } = await supabase.rpc('follow_author', { p_author: author });
       if (error) throw error;
     },
-    onSuccess: (_d, author) => void qc.invalidateQueries({ queryKey: authorKey(author) }),
+    onSuccess: (_d, author) => {
+      askPush('follow');
+      void qc.invalidateQueries({ queryKey: authorKey(author) });
+    },
   });
 
   const run = (q: string) => {
@@ -113,7 +118,7 @@ export default function Search() {
   const openAuthor = (id: string, name: string, q?: string) => {
     recent.add({ kind: 'author', label: name, id });
     if (q) logSearch(q, res?.counts.all ?? 1, { type: 'author', id });
-    go.author(id);
+    go.author(id, 'search');
   };
   const clear = () => {
     setText('');
@@ -307,7 +312,13 @@ export default function Search() {
       scope === 'all' || scope === 'books'
         ? res.books
             .filter((b) => b.id !== top?.id)
-            .map((b) => ({ kind: 'book', ...listBook(b), snippet: b.snippet, promoted: b.promoted }))
+            .map((b) => ({
+              kind: 'book',
+              ...listBook(b),
+              snippet: b.snippet,
+              promoted: b.promoted,
+              comingSoon: b.coming_soon,
+            }))
         : [];
     const authors: ResultItem[] =
       scope === 'all' || scope === 'authors'
@@ -497,7 +508,11 @@ function toSuggestion(x: ServerSuggestion): Suggestion {
         kind: 'book',
         id: x.id,
         title: x.title,
-        sub: x.topic ? `Book · ${x.sub} · topic “${x.topic}”` : `Book · ${x.sub}`,
+        sub: x.coming_soon
+          ? `Coming soon · ${x.sub}`
+          : x.topic
+            ? `Book · ${x.sub} · topic “${x.topic}”`
+            : `Book · ${x.sub}`,
         tone: coverTone(x.id),
       };
     case 'author':

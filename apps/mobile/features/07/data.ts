@@ -9,10 +9,12 @@ import {
   type PostBlock,
   type RoomJoinPolicy,
   type RoomPace,
+  type RoomProgressFrame,
   type RoomState,
 } from '@arpedia/core';
 import { supabase } from '@/lib/supabase';
 import { historyKey } from '../06/chat';
+import { useAskPush } from '../15/push';
 
 // Flow 07 server data: rooms list, one room, members, annotations, chat history with spoiler stamps,
 // the library for "Choose the book", and the create / join / leave / host actions
@@ -106,6 +108,68 @@ export function useMyRooms() {
     },
     refetchInterval: 20_000,
   });
+}
+
+/** A friend in one of my rooms, for the Community Read together card (flow 06 rule 6). */
+export interface RoomsFriend {
+  user_id: string;
+  name: string;
+}
+export interface MyRoomsSummary {
+  people: RoomsFriend[];
+  readingNow: number;
+  books: { id: string; title: string }[];
+}
+
+/**
+ * Read together card (flow 06 rule 6): my live rooms' books, and the other members still reading
+ * them. Names come from the first two rooms' headers (large rooms send none, so they count only).
+ */
+export function useRoomsSummary(enabled: boolean) {
+  return useQuery({
+    queryKey: ['rooms', 'summary'],
+    enabled,
+    staleTime: 30_000,
+    queryFn: async (): Promise<MyRoomsSummary> => {
+      const { data, error } = await supabase.rpc('get_my_rooms');
+      if (error) throw error;
+      const live = (data as unknown as RoomRow[]).filter((r) => r.state !== 'ended');
+      const me = (await supabase.auth.getSession()).data.session?.user.id;
+      const heads = await Promise.all(
+        live.slice(0, 2).map(async (r) => {
+          const { data: room } = await supabase.rpc('get_room', { p_room: r.room_id });
+          return { row: r, header: ((room as unknown as Room | null)?.header ?? []) as HeaderMember[] };
+        }),
+      );
+      const people = new Map<string, RoomsFriend>();
+      let unnamed = 0;
+      for (const { row, header } of heads) {
+        if (header.length === 0) unnamed += Math.max(0, row.member_count - row.finished_count - 1);
+        for (const h of header)
+          if (h.user_id !== me && !h.finished) people.set(h.user_id, { user_id: h.user_id, name: h.name });
+      }
+      for (const row of live.slice(2)) unnamed += Math.max(0, row.member_count - row.finished_count - 1);
+      const books = new Map<string, { id: string; title: string }>();
+      for (const r of live) books.set(r.book.id, { id: r.book.id, title: r.book.title });
+      return { people: [...people.values()], readingNow: people.size + unnamed, books: [...books.values()] };
+    },
+  });
+}
+
+/** Live `progress` frames (rule 24) move that member's chip on the header at once. */
+export function useApplyRoomProgress(id: string) {
+  const qc = useQueryClient();
+  return (f: RoomProgressFrame) =>
+    qc.setQueryData<Room>(roomKey(id), (r) =>
+      r && r.header.some((h) => h.user_id === f.user_id)
+        ? {
+            ...r,
+            header: r.header.map((h) =>
+              h.user_id === f.user_id ? { ...h, percent: f.percent, finished: f.finished } : h,
+            ),
+          }
+        : r,
+    );
 }
 
 export function useRoom(id: string) {
@@ -355,6 +419,7 @@ export function createErrorOf(e: unknown): CreateError {
 
 export function useCreateRoom() {
   const qc = useQueryClient();
+  const askPush = useAskPush();
   return useMutation({
     mutationFn: async (v: { name: string; book: string; pace: RoomPace; join_policy: RoomJoinPolicy }) => {
       const { data, error } = await supabase.rpc('create_reading_room', {
@@ -366,7 +431,10 @@ export function useCreateRoom() {
       if (error) throw error;
       return data as unknown as { room_id: string; code: string };
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['rooms'] }),
+    onSuccess: () => {
+      askPush('join');
+      return qc.invalidateQueries({ queryKey: ['rooms'] });
+    },
   });
 }
 
@@ -383,6 +451,7 @@ export interface JoinResult {
 /** Without `confirm` the server answers `confirm` (the consent line) instead of joining. */
 export function useJoinRoom() {
   const qc = useQueryClient();
+  const askPush = useAskPush();
   return useMutation({
     mutationFn: async (v: { code: string; confirm: boolean }) => {
       const { data, error } = await supabase.rpc('join_reading_room', {
@@ -394,7 +463,10 @@ export function useJoinRoom() {
       if (r.room_id && (r.status === 'joined' || r.status === 'member')) await refreshRoom(r.room_id, true);
       return r;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['rooms'] }),
+    onSuccess: (r) => {
+      if (r.status === 'joined') askPush('join');
+      return qc.invalidateQueries({ queryKey: ['rooms'] });
+    },
   });
 }
 
@@ -426,6 +498,7 @@ export function useOpenRooms(enabled: boolean) {
 /** Join an "Anyone" room without the code; like `useJoinRoom`, the first call asks for consent. */
 export function useJoinOpenRoom() {
   const qc = useQueryClient();
+  const askPush = useAskPush();
   return useMutation({
     mutationFn: async (v: { room: string; confirm: boolean }) => {
       const { data, error } = await supabase.rpc('join_open_room', { p_room: v.room, p_confirm: v.confirm });
@@ -434,7 +507,10 @@ export function useJoinOpenRoom() {
       if (r.room_id && (r.status === 'joined' || r.status === 'member')) await refreshRoom(r.room_id, true);
       return r;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['rooms'] }),
+    onSuccess: (r) => {
+      if (r.status === 'joined') askPush('join');
+      return qc.invalidateQueries({ queryKey: ['rooms'] });
+    },
   });
 }
 

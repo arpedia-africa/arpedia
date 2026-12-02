@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Share, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FINISHED_PERCENT, TIP_PRESETS } from '@arpedia/core';
+import { FINISHED_PERCENT } from '@arpedia/core';
 import { Callout, EmptyState, Screen, Sheet, useTheme, useToast } from '@arpedia/ui';
 import { supabase } from '@/lib/supabase';
 import { useTrack } from '../../../features/03/analytics';
+import { useTrack as useReaderTrack } from '../../../features/04/analytics';
 import { BookPageSkeleton, BookPageView } from '../../../features/03/BookViews';
 import { bookKey, toModel, useBookPage, useOnline, type BookPageData } from '../../../features/03/book';
 import { GiftSheet, TipSheet } from '../../../features/03/GiftSheet';
@@ -13,13 +14,26 @@ import { MenuBody, ReportSheet, moreItems } from '../../../features/03/MoreSheet
 import { UnlockSheet } from '../../../features/03/UnlockSheet';
 import type { UnlockMode } from '../../../features/03/UnlockViews';
 import { DOWNLOAD_STARTED, downloadBook } from '../../../features/04/download';
+import { WorkerError } from '../../../features/04/worker';
 import { useBuyPack } from '../../../features/09/buyPack';
+import { useTipPresets } from '../../../features/09/data';
+import { useFlag } from '../../../features/16/config';
+import { useAskPush } from '../../../features/15/push';
 
 export default function BookPage() {
   const { id, source } = useLocalSearchParams<{ id: string; source?: string }>();
   const { c, s } = useTheme();
   const toast = useToast();
+  // Flow 16 rule 27 kill switches; on until the config says otherwise.
+  const flags = {
+    downloads: useFlag('offline_downloads', true),
+    gifts: useFlag('gifts', true),
+    tips: useFlag('tips', true),
+  };
   const track = useTrack();
+  const trackReader = useReaderTrack();
+  const tipMin = Math.min(...useTipPresets());
+  const askPush = useAskPush();
   const qc = useQueryClient();
   const page = useBookPage(id);
   const d = page.data;
@@ -40,6 +54,9 @@ export default function BookPage() {
     },
     onMutate: (on) => {
       qc.setQueryData<BookPageData | null>(bookKey(id), (old) => (old ? { ...old, following: on } : old));
+    },
+    onSuccess: (_d, on) => {
+      if (on) askPush('follow');
     },
     onError: (_e, on) => {
       qc.setQueryData<BookPageData | null>(bookKey(id), (old) => (old ? { ...old, following: !on } : old));
@@ -74,6 +91,37 @@ export default function BookPage() {
     onError: (_e, on) => {
       qc.setQueryData(savedKey, !on);
       toast({ message: 'Couldn’t save that. Try again.' });
+    },
+  });
+
+  // Notify me on a coming-soon book (rule 4, flow 02 `notify_me`): on also saves it to Library › Saved.
+  const notifyKey = ['book-notify', id] as const;
+  const notifyOn = useQuery({
+    queryKey: notifyKey,
+    enabled: !!id && !!d?.coming_soon,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('notify_me_on', { p_book: id });
+      if (error) throw error;
+      return data === true;
+    },
+  });
+  const notify = useMutation({
+    mutationFn: async (on: boolean) => {
+      const { error } = await supabase.rpc('notify_me', { p_book: id, p_on: on });
+      if (error) throw error;
+    },
+    onMutate: (on) => qc.setQueryData(notifyKey, on),
+    onSuccess: (_d, on) => {
+      toast({
+        message: on ? 'We’ll tell you when it’s out. It’s in your Saved books.' : 'Okay, we won’t tell you.',
+      });
+      if (on) askPush('notify');
+      qc.setQueryData(savedKey, on ? true : (saved.data ?? false));
+      void qc.invalidateQueries({ queryKey: ['library'] });
+    },
+    onError: (_e, on) => {
+      qc.setQueryData(notifyKey, !on);
+      toast({ message: 'Couldn’t update that. Try again.' });
     },
   });
 
@@ -134,6 +182,8 @@ export default function BookPage() {
   }
 
   const m = toModel(d);
+  const waiting = d.coming_soon && (notifyOn.data ?? false);
+  if (waiting) m.mainLabel = 'We’ll notify you';
   const finished = (d.progress?.max_percent ?? 0) >= FINISHED_PERCENT;
   return (
     <Screen top="org" contentStyle={{ backgroundColor: c.white }}>
@@ -166,7 +216,11 @@ export default function BookPage() {
             if (!finished) track('discussion_locked_tapped', { percent: d.progress?.max_percent ?? 0 });
             go('discussion');
           },
-          onMain: () => router.push({ pathname: '/read/[id]', params: { id } }),
+          onMain: () => {
+            if (!d.coming_soon) return router.push({ pathname: '/read/[id]', params: { id } });
+            if (!online) return toast({ message: 'Connect to continue' });
+            if (!notify.isPending) notify.mutate(!waiting);
+          },
           onUnlockAll: () => openSheet('all'),
           onPayGo: () => openSheet('paygo'),
           onPayRest: () => openSheet('all'),
@@ -205,10 +259,23 @@ export default function BookPage() {
             onDownload: () => {
               setOverlay(null);
               if (!online) return toast({ message: 'Connect to continue' });
-              track('download_requested', { book_id: id });
-              downloadBook(id, (scope) => toast({ message: DOWNLOAD_STARTED[scope] })).then(
+              downloadBook(
+                id,
+                (scope) => {
+                  track('download_requested', { book_id: id, scope });
+                  toast({ message: DOWNLOAD_STARTED[scope] });
+                },
+                trackReader,
+              ).then(
                 () => toast({ message: 'Ready offline' }),
-                () => toast({ message: 'Couldn’t download. Try again.' }),
+                (e: unknown) =>
+                  toast({
+                    // Flow 10 rule 31: downloads work on 3 devices; reading online still works here.
+                    message:
+                      e instanceof WorkerError && e.code === 'device_limit'
+                        ? 'Remove a device to download here. Settings › Security lists them.'
+                        : 'Couldn’t download. Try again.',
+                  }),
               );
             },
             onGift: () => {
@@ -219,10 +286,11 @@ export default function BookPage() {
             onTip: () => {
               if (!online) return;
               // Not even the smallest tip fits: straight to not-enough-credits / no-plan (rule 14).
-              if (d.balance < Math.min(...TIP_PRESETS)) return short(Math.min(...TIP_PRESETS));
+              if (d.balance < tipMin) return short(tipMin);
               setOverlay('tip');
             },
             onReport: () => setOverlay('report'),
+            flags,
           })}
         />
       </Sheet>

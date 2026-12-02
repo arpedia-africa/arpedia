@@ -100,7 +100,12 @@ export default function SubmitProcessing() {
     return () => clearInterval(t);
   }, [ready]);
   useEffect(() => {
-    if (ready) track('book_processing_done', { seconds: Math.round((Date.now() - started.current) / 1000) });
+    if (ready)
+      track('book_processing_done', {
+        seconds: Math.round((Date.now() - started.current) / 1000),
+        flags: d?.flags?.length ?? 0,
+      });
+    // once, when the chapters are ready (d is the status that made it ready)
   }, [ready, track]);
 
   const leave = () => router.replace(STUDIO_BOOKS);
@@ -244,6 +249,10 @@ function model(
     steps: steps(at),
     progress: Math.min(0.9, (at + 0.5) / STEPS.length),
     note,
-    callout: null,
+    // States: loading (flow 11). The Worker reports no stages yet, so past 30 s say it's still going.
+    callout:
+      seconds > 30
+        ? { tone: 'info' as const, text: 'Still working. You can leave; we will notify you.' }
+        : null,
   };
 }

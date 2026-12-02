@@ -14,6 +14,7 @@ import { placeToolbar, type HighlightColor, type Rect, type SelectionDetail } fr
 import { readerHtml } from '@arpedia/reader/html';
 import { Btn, EmptyState, useTheme, useToast } from '@arpedia/ui';
 import { bookKey, useBookPage, useOnline } from '../../features/03/book';
+import { useBookDiscussion } from '../../features/03/discussion';
 import { rpcError, UnlockSheet } from '../../features/03/UnlockSheet';
 import type { UnlockMode } from '../../features/03/UnlockViews';
 import {
@@ -30,8 +31,10 @@ import {
   readerInk,
 } from '../../features/04/ReaderViews';
 import { DiscussSheet, NoteDialog, NotesSheet, type AnnotRowModel } from '../../features/04/AnnotationSheets';
+import { useTrack } from '../../features/04/analytics';
 import { usePassageThread } from '../../features/04/passage';
-import { useShareToClub } from '../../features/04/ShareClubSheet';
+import { postQuote, quoteFor, useShareToClub } from '../../features/04/ShareClubSheet';
+import { useInbox } from '../../features/06/data';
 import { ChapterLowSheet, PayRestSheet } from '../../features/04/PaySheets';
 import {
   ChaptersSheet,
@@ -52,7 +55,8 @@ const HINT_KEY = 'reader.hint.seen';
 const OTHER_COLORS: HighlightColor[] = ['yellow', 'green', 'pink', 'blue', 'purple', 'peach'];
 
 export default function ReaderScreen() {
-  const { id, cfi } = useLocalSearchParams<{ id: string; cfi?: string }>();
+  const { id, cfi, from } = useLocalSearchParams<{ id: string; cfi?: string; from?: string }>();
+  const track = useTrack();
   const { s } = useTheme();
   const insets = useSafeAreaInsets();
   const toast = useToast();
@@ -67,7 +71,7 @@ export default function ReaderScreen() {
     const chapter = autoUnlock ? 0 : cardH.chapter + s(16);
     return { preview: payGo ? chapter : cardH.preview + s(16), chapter };
   }, [cardH, autoUnlock, payGo, s]);
-  const r = useReader(id, { gateRoom, startCfi: cfi, payGo });
+  const r = useReader(id, { gateRoom, startCfi: cfi, payGo, source: from });
   useEffect(() => setAutoUnlockLocal(r.settings.auto_unlock), [r.settings.auto_unlock]);
   useEffect(() => {
     if ((r.state?.paid_credits ?? 0) > 0) setPayGo(true);
@@ -235,6 +239,28 @@ export default function ReaderScreen() {
     });
   }, [sel, pageH, s]);
 
+  // Flow 04 analytics for what the reader sees: the preview end, a chapter card, the toolbar.
+  const seenPreview = useRef(false);
+  useEffect(() => {
+    if (!previewGate || seenPreview.current) return;
+    seenPreview.current = true;
+    track('preview_end_seen');
+  }, [previewGate, track]);
+  const cardChapter = st && gateChapter && chapterGate && !autoUnlock ? gateChapter : null;
+  const seenCard = useRef<string | null>(null);
+  useEffect(() => {
+    if (!st || !cardChapter || seenCard.current === cardChapter.chapter_uid) return;
+    seenCard.current = cardChapter.chapter_uid;
+    track('chapter_card_seen', {
+      chapter_ord: chapterNumber(st, cardChapter.chapter_uid),
+      price: cardChapter.price_credits,
+    });
+  }, [st, cardChapter, track]);
+  const placementKind = placement?.kind;
+  useEffect(() => {
+    if (sel && placementKind) track('selection_toolbar_shown', { placement: placementKind });
+  }, [sel, placementKind, track]);
+
   const menuAnnotation = menuFor ? r.annotations.find((a) => a.client_id === menuFor.clientId) : null;
   const menuPlacement = useMemo(() => {
     if (!menuFor || !pageH) return null;
@@ -262,8 +288,19 @@ export default function ReaderScreen() {
     [r.settings.highlight_color],
   );
 
-  // The book room lives in Community (flow 06).
-  const toRoom = () => router.push('/community');
+  // The book room is the chat of the club reading this book (s-channel, flow 06); with no club it
+  // lives in Community.
+  const room = useBookDiscussion(id);
+  // Rule 39: the Note switch names the book's club, only when the reader is a member of it.
+  const myGroups = useInbox('groups');
+  const bookClub = room.data?.club;
+  const noteClub =
+    bookClub && (myGroups.data ?? []).some((g) => g.group_id === bookClub.id) ? bookClub : null;
+  const toRoom = () => {
+    const club = room.data?.club;
+    if (club) router.push({ pathname: '/chat/[id]', params: { id: club.id } });
+    else router.push('/community');
+  };
   const shareBook = () => {
     if (!st) return;
     const by = st.book.author.name ? ` by ${st.book.author.name}` : '';
@@ -355,6 +392,16 @@ export default function ReaderScreen() {
     st && threadData?.chapter_ord != null ? st.chapters.find((c) => c.ord === threadData.chapter_ord) : null;
   const threadChapterNo = st && threadChapter ? chapterNumber(st, threadChapter.chapter_uid) : null;
   const threadCount = (threadData?.count ?? 0) + thread.pending.length;
+  // One discussion_opened per opening, once the thread's count is known.
+  const seenThread = useRef<string | null>(null);
+  useEffect(() => {
+    if (panel !== 'discuss' || !discussFor || !threadData || seenThread.current === discussFor.para) return;
+    seenThread.current = discussFor.para;
+    track('discussion_opened', { count: threadData.count });
+  }, [panel, discussFor, threadData, track]);
+  useEffect(() => {
+    if (panel !== 'discuss') seenThread.current = null;
+  }, [panel]);
 
   // ─── States ───────────────────────────────────────────────────────────────
   const body = () => {
@@ -380,6 +427,25 @@ export default function ReaderScreen() {
             title="Connect to open this book"
             body="It isn’t downloaded on this phone yet. Connect once and it opens offline after."
             action={{ label: 'Try again', onPress: r.retry }}
+          />
+        </View>
+      );
+    }
+    if (r.phase === 'expired') {
+      // Rule 71: the download's 7 days ran out; the free preview still opens.
+      return (
+        <View style={{ flex: 1, justifyContent: 'center', backgroundColor: ink.page }}>
+          <EmptyState
+            title="Connect to refresh"
+            body="This download needs a quick check online. Connect and it opens again."
+            action={{ label: 'Try again', onPress: r.retry }}
+          />
+          <Btn
+            label="Read the preview"
+            variant="g"
+            size="md"
+            style={{ alignSelf: 'center' }}
+            onPress={r.readPreview}
           />
         </View>
       );
@@ -496,7 +562,11 @@ export default function ReaderScreen() {
             offline={!online}
             autoUnlock={autoUnlock}
             onUnlock={() => void r.unlockChapter(gateChapter.chapter_uid, 'tap')}
-            onPayRest={() => (st.paid_credits > 0 ? setPanel('payrest') : setSheet('all'))}
+            onPayRest={() => {
+              track('pay_rest', { left: st.remaining });
+              if (st.paid_credits > 0) setPanel('payrest');
+              else setSheet('all');
+            }}
             onAuto={(v) => {
               setAutoUnlockLocal(v);
               void r.changeSetting('auto_unlock', v);
@@ -776,12 +846,25 @@ export default function ReaderScreen() {
             quote={(noteSel?.text ?? noteAnnotation?.quote ?? '').slice(0, 500)}
             color={noteAnnotation?.color ?? r.settings.highlight_color}
             initial={noteAnnotation?.note_text ?? ''}
-            // Sharing to a club arrives with flow 06 groups; until then the switch stays hidden.
-            club={null}
-            onSave={(text) => {
+            club={noteClub?.name ?? null}
+            onSave={(text, share) => {
               setPanel(null);
-              if (noteAnnotation) void r.editNote(noteAnnotation.client_id, text);
-              else if (noteSel) void r.highlight(r.settings.highlight_color, text, noteSel);
+              const group = share && noteClub ? noteClub.id : null;
+              if (noteAnnotation) void r.editNote(noteAnnotation.client_id, text, group);
+              else if (noteSel) void r.highlight(r.settings.highlight_color, text, noteSel, group);
+              // Rule 39: a shared note posts to the club as a quote card (rule 56), the note as its message.
+              const q =
+                group &&
+                (noteSel
+                  ? quoteFor(st, noteSel.chapter_uid, noteSel.cfi_range, noteSel.text)
+                  : noteAnnotation &&
+                    quoteFor(
+                      st,
+                      noteAnnotation.chapter_uid,
+                      noteAnnotation.cfi_range,
+                      noteAnnotation.quote ?? '',
+                    ));
+              if (group && q) postQuote(group, q, text);
             }}
           />
           <DiscussSheet
