@@ -8,11 +8,15 @@
 # All widths: node tools/maestro-widths.mjs apps/mobile/.maestro/09-credits.yaml
 appId: com.arpedia.reader
 ---
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: 'Welcome back'
-    timeout: 90000
+# The first cold start on a slow hosted emulator sometimes never draws (2 Dec run): launch again once.
+- retry:
+    maxRetries: 1
+    commands:
+      - launchApp:
+          clearState: true
+      - extendedWaitUntil:
+          visible: 'Welcome back'
+          timeout: 90000
 - tapOn: 'you@example.com'
 - eraseText: 40
 - inputText: 'ngozi@example.com'
