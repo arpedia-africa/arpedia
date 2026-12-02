@@ -12,11 +12,15 @@
 appId: com.arpedia.reader
 ---
 # ─── Apply (seeded reader Ngozi) ─────────────────────────────────────────────
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: 'Welcome back'
-    timeout: 90000
+# The first cold start on a slow hosted emulator sometimes never draws (2 Dec run): launch again once.
+- retry:
+    maxRetries: 1
+    commands:
+      - launchApp:
+          clearState: true
+      - extendedWaitUntil:
+          visible: 'Welcome back'
+          timeout: 90000
 - tapOn: 'you@example.com'
 - eraseText: 40
 - inputText: 'ngozi@example.com'
@@ -124,6 +128,10 @@ appId: com.arpedia.reader
 - tapOn: 'EPUB'
 - tapOn: 'Choose your file'
 - tapOn: 'maestro-book.epub'
+# At 320 dp the filled file card pushes the cover card below the fold (2 Dec batch check).
+- scrollUntilVisible:
+    element: 'Add cover image'
+    timeout: 30000
 - tapOn: 'Add cover image'
 # Android's photo picker shows thumbnails, not file names: the pushed cover is the newest photo.
 - tapOn:

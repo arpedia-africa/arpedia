@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { REASON_LABELS, reasonsFor, type ReportReason } from '@arpedia/core';
 import { Btn, Callout, Cell, Group, Sheet, useTheme, useToast } from '@arpedia/ui';
-import { createReport, REPORT_SAVED, REPORT_SENT, reportErrorCopy } from '../14/report';
+import { REPORT_SAVED, REPORT_SENT, reportErrorCopy, useReport } from '../14/report';
 
 // s-book-more (rule 11) and its report sheet. Views stay pure for tools/parity.
 
@@ -28,7 +28,10 @@ export function MenuBody({ items }: { items: MoreItem[] }) {
   );
 }
 
-/** The ⋯ menu items for a book (Gift hidden for coming-soon books, Tip hidden on your own book). */
+/**
+ * The ⋯ menu items for a book (Gift hidden for coming-soon books, Tip hidden on your own book).
+ * Download, Gift and Tip also hide while their feature flag is off (flow 16 rule 27).
+ */
 export function moreItems({
   author,
   comingSoon,
@@ -38,6 +41,7 @@ export function moreItems({
   onGift,
   onTip,
   onReport,
+  flags = { downloads: true, gifts: true, tips: true },
 }: {
   author: string;
   comingSoon: boolean;
@@ -47,6 +51,7 @@ export function moreItems({
   onGift: () => void;
   onTip: () => void;
   onReport: () => void;
+  flags?: { downloads: boolean; gifts: boolean; tips: boolean };
 }): MoreItem[] {
   const off = 'Connect to continue';
   const first = author.split(' ')[0] || 'the author';
@@ -54,28 +59,40 @@ export function moreItems({
     ...(comingSoon
       ? []
       : [
-          {
-            key: 'download',
-            title: 'Download for offline',
-            sub: 'Whole book with Unlock all; paid chapters with pay as you read',
-            onPress: onDownload,
-          },
-          {
-            key: 'gift',
-            title: 'Gift this book',
-            sub: online ? 'Send it to a friend with your credits' : off,
-            onPress: onGift,
-          },
+          ...(flags.downloads
+            ? [
+                {
+                  key: 'download',
+                  title: 'Download for offline',
+                  sub: 'Whole book with Unlock all; paid chapters with pay as you read',
+                  onPress: onDownload,
+                },
+              ]
+            : []),
+          ...(flags.gifts
+            ? [
+                {
+                  key: 'gift',
+                  title: 'Gift this book',
+                  sub: online ? 'Send it to a friend with your credits' : off,
+                  onPress: onGift,
+                },
+              ]
+            : []),
         ]),
     ...(isAuthor
       ? []
       : [
-          {
-            key: 'tip',
-            title: 'Tip the author',
-            sub: online ? `Credits go straight to ${first}` : off,
-            onPress: onTip,
-          },
+          ...(flags.tips
+            ? [
+                {
+                  key: 'tip',
+                  title: 'Tip the author',
+                  sub: online ? `Credits go straight to ${first}` : off,
+                  onPress: onTip,
+                },
+              ]
+            : []),
           {
             key: 'report',
             title: 'Report this book',
@@ -110,8 +127,9 @@ export function ReportSheet({
   const { s } = useTheme();
   const toast = useToast();
   const [reason, setReason] = useState<ReportReason | null>(null);
+  const reportFlow = useReport();
   const send = useMutation({
-    mutationFn: () => createReport({ content_type: 'book', content_id: bookId, reason: reason! }, !online),
+    mutationFn: () => reportFlow.send({ content_type: 'book', content_id: bookId, reason: reason! }, !online),
     onSuccess: (ref) => {
       onClose();
       toast({ message: ref === null ? REPORT_SAVED : REPORT_SENT, duration: 6000 });
@@ -122,7 +140,8 @@ export function ReportSheet({
     if (!open) return;
     setReason(null);
     reset();
-  }, [open, reset]);
+    reportFlow.started('book');
+  }, [open, reset, reportFlow]);
   const refused = send.error ? reportErrorCopy(String(send.error.message)) : null;
   return (
     <Sheet open={open} onClose={onClose} locked={send.isPending} title="Report this book">

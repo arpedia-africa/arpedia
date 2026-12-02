@@ -43,6 +43,8 @@ import {
   useMarkRead,
   useMergedMessages,
 } from '../../../features/06/chat';
+import { useTrack as useCommunityTrack } from '../../../features/06/analytics';
+import { canShareInvite, useShareInvite } from '../../../features/06/invite';
 import { toneFor } from '../../../features/06/data';
 import { createReport, REPORT_SAVED, REPORT_SENT, reportErrorCopy } from '../../../features/14/report';
 import { useTrackAuthorReply } from '../../../features/08/analytics';
@@ -71,6 +73,7 @@ export default function Chat() {
   } = useLocalSearchParams<{ id: string; quote?: string; msg?: string }>();
   const { c, s } = useTheme();
   const toast = useToast();
+  const track06 = useCommunityTrack();
   const session = useSession();
   const me = session?.user.id;
   const net = useNetInfo();
@@ -85,6 +88,7 @@ export default function Chat() {
   });
   const action = useChatAction(gid);
   const membership = useGroupMembership(gid);
+  const shareInvite = useShareInvite(gid, group.data?.name);
   const { list, pending } = useMergedMessages(history.data, chat.pending);
   const g = group.data;
   const trackAuthorReply = useTrackAuthorReply(g, history.data, me);
@@ -274,6 +278,7 @@ export default function Chat() {
               {
                 key: 'pin',
                 title: selected.pinned ? 'Unpin' : 'Pin',
+                ...(offline ? { sub: 'Connect to do this', disabled: true } : null),
                 onPress: () => {
                   run({ type: selected.pinned ? 'unpin' : 'pin', message_id: selected.id });
                   setSelected(null);
@@ -296,6 +301,7 @@ export default function Chat() {
                 key: 'delete',
                 title: 'Delete',
                 danger: true,
+                ...(offline ? { sub: 'Connect to do this', disabled: true } : null),
                 onPress: () => {
                   run({ type: 'delete', message_id: selected.id });
                   setSelected(null);
@@ -310,6 +316,7 @@ export default function Chat() {
                 danger: true,
                 onPress: () => {
                   setReporting(selected);
+                  track06('report_started', { content_type: 'message' });
                   setReason(null);
                   setDetails('');
                   setAlsoBlock(false);
@@ -564,6 +571,22 @@ export default function Chat() {
                     toast({ message: 'Notifications muted. Messages still arrive.' });
                   },
                 }))),
+            // Rule 9: a private club is joined by its invitation link, shared by owners and moderators.
+            ...(canShareInvite(g)
+              ? [
+                  {
+                    key: 'invite',
+                    title: 'Share invite link',
+                    ...(offline ? { sub: 'Connect to do this', disabled: true } : null),
+                    onPress: () => {
+                      setMenu(false);
+                      shareInvite.mutate(undefined, {
+                        onError: () => toast({ message: "Couldn't get the link. Try again." }),
+                      });
+                    },
+                  },
+                ]
+              : []),
             ...(g?.is_member && g.role !== 'owner'
               ? [
                   {

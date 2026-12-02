@@ -5,8 +5,16 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
-import { useQueryClient } from '@tanstack/react-query';
-import { chargeKey, confirmCharge, type ChapterAccess, type PendingStore } from '@arpedia/core';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
+import {
+  chargeKey,
+  confirmCharge,
+  pagesTurned,
+  PAYG_OFF_COPY,
+  pendingCharges,
+  type ChapterAccess,
+  type PendingStore,
+} from '@arpedia/core';
 import {
   BRIDGE_VERSION,
   parseFromWeb,
@@ -19,12 +27,15 @@ import {
   type SelectionDetail,
   type Rect,
   type StartPosition,
+  type WebToNative,
 } from '@arpedia/reader';
 import { supabase } from '@/lib/supabase';
 import { captureError } from '@/lib/telemetry';
 import { useOnline } from '../03/book';
 import { rpcError } from '../03/UnlockSheet';
 import { applyProgress } from '../05/library';
+import { syncRoomProgress } from '../07/data';
+import { flushProgress, sendProgress, sendSession } from './progressQueue';
 import { b64 } from './crypto';
 import { BookFiles, type BookManifest } from './bookfiles';
 import {
@@ -35,8 +46,10 @@ import {
   useReaderState,
   type ReaderState,
 } from './state';
+import { useTrack } from './analytics';
 import { deviceId, WorkerError } from './worker';
 import { flushAnnotations, queuedAnnotations, saveAnnotations, type AnnotationRow } from './annotationQueue';
+import { useAskPush } from '../15/push';
 
 export type ReaderPhase = 'loading' | 'ready' | 'error' | 'offline' | 'expired';
 
@@ -59,6 +72,14 @@ export interface Annotation {
   quote: string | null;
   note_text: string | null;
   visibility: 'private' | 'club';
+  /** The durable anchor (rule 41); missing on rows made before it was stored. */
+  revision_id?: string | null;
+  start_char?: number;
+  end_para_id?: string | null;
+  end_char?: number;
+  shared_group_id?: string | null;
+  /** Re-anchored to the paragraph start after an update (rule 44). */
+  moved?: boolean;
   deleted?: boolean;
   updated_at?: string;
 }
@@ -66,6 +87,27 @@ export interface Annotation {
 const PROGRESS_EVERY = 10_000;
 const IDLE_MS = 60_000;
 const SESSION_EVERY = 60_000;
+
+interface Session {
+  id: string;
+  started: number;
+  active: number;
+  tick: number;
+  /** Standard pages read forward, and the percent the last move ended on. */
+  pages: number;
+  from: number | null;
+  /** Read without a connection (flow 15 rule 27). */
+  offline: boolean;
+}
+const newSession = (now: number, from: number | null): Session => ({
+  id: Crypto.randomUUID(),
+  started: now,
+  active: 0,
+  tick: now,
+  pages: 0,
+  from,
+  offline: !onlineManager.isOnline(),
+});
 
 /** The newest position on this phone (rule 66), kept per book. */
 interface LocalPosition {
@@ -108,8 +150,22 @@ function accessMap(
   return out;
 }
 
-export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?: string; payGo?: boolean }) {
+export function useReader(
+  bookId: string,
+  opts: {
+    gateRoom: GateRoom;
+    startCfi?: string;
+    payGo?: boolean;
+    source?: string;
+    /** `paragraph_discussions` flag (flow 16 rule 27): off hides the passage markers. */
+    discussions?: boolean;
+  },
+) {
   const qc = useQueryClient();
+  const track = useTrack();
+  const askPush = useAskPush();
+  const openedAt = useRef(Date.now());
+  const readyTracked = useRef(false);
   const q = useReaderState(bookId);
   const state = q.data;
   const [phase, setPhase] = useState<ReaderPhase>('loading');
@@ -125,6 +181,7 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
   const [notice, setNotice] = useState<string | null>(null);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [attempt, setAttempt] = useState(0);
+  const previewOnly = useRef(false);
   const [elsewhere, setElsewhere] = useState<ElsewhereOffer | null>(null);
   const [search, setSearch] = useState<{
     query: string;
@@ -146,6 +203,7 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
   const ready = useRef(false);
   const lastSync = useRef(0);
   const syncTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const session = useRef<Session | null>(null);
   const lastChapter = useRef<string | null>(null);
   const gateRoom = useRef(opts.gateRoom);
   gateRoom.current = opts.gateRoom;
@@ -172,24 +230,34 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
       localPos.current = raw ? (JSON.parse(raw) as LocalPosition) : null;
       myDevice.current = await deviceId().catch(() => null);
       userId.current = (await supabase.auth.getSession()).data.session?.user.id ?? null;
+      let fromStore = false;
       try {
         await f.refreshLinks();
       } catch (e) {
-        if (!(e instanceof WorkerError) || e.code !== 'offline') throw e;
+        // Offline, or maintenance (rule 26): a book on the phone opens from its stored keys.
+        if (!(e instanceof WorkerError) || (e.code !== 'offline' && e.code !== 'maintenance')) throw e;
         if (!(await f.loadStoredKeys())) {
           if (live) setPhase('offline');
           return;
         }
+        fromStore = true;
       }
       const m = await f.loadManifest();
       const ok = await f.licenceValid();
       if (!live) return;
+      if (!ok && f.licenceUntil() != null) track('license_expired_open_attempt');
+      // Rule 71: an expired download asks for a connection; only the preview opens without one.
+      if (!ok && fromStore && f.licenceUntil() != null && !previewOnly.current) {
+        setPhase('expired');
+        return;
+      }
       setManifest(m);
       setAccess(accessMap(state, f, ok));
       // Offline writes go up first, so the pull already has them; any still waiting are drawn on top.
       const uid = userId.current;
       if (uid) await flushAnnotations(uid).catch(() => 0);
       const { data } = await supabase.rpc('pull_annotations', { p_book: bookId });
+      annCursor.current = (data as { cursor?: string | null } | null)?.cursor ?? null;
       const pulled = ((data as { items?: Annotation[] } | null)?.items ?? []).filter((a) => !a.deleted);
       const waiting = uid ? (await queuedAnnotations(uid)).filter((r) => r.book_id === bookId) : [];
       if (live) setAnnotations(withQueued(pulled, waiting));
@@ -197,8 +265,10 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
     })().catch((e) => {
       if (!live) return;
       setError(String((e as Error)?.message ?? e));
-      const offline = e instanceof WorkerError && e.code === 'offline';
+      // Maintenance shows the maintenance screen over the reader (AppGate); here it waits like offline.
+      const offline = e instanceof WorkerError && (e.code === 'offline' || e.code === 'maintenance');
       setPhase(offline ? 'offline' : 'error');
+      if (!offline) track('reader_error', { code: e instanceof WorkerError ? e.code : 'prepare_failed' });
       if (!offline)
         captureError(e, { book_id: bookId, revision_id: revisionId, bundle_version: BRIDGE_VERSION });
     });
@@ -232,17 +302,47 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
     });
   }, [state, phase, send]);
 
+  // ─── Another device's changes (rule 43): deltas since the cursor when the app comes back ──
+  const annCursor = useRef<string | null>(null);
+  useEffect(() => {
+    if (phase !== 'ready') return;
+    const pull = async () => {
+      if (!onlineManager.isOnline()) return;
+      const { data, error: e } = await supabase.rpc('pull_annotations', {
+        p_book: bookId,
+        p_since: annCursor.current ?? undefined,
+      });
+      if (e || !data) return;
+      const d = data as { items?: Annotation[]; cursor?: string | null };
+      const items = d.items ?? [];
+      if (!items.length) return;
+      if (d.cursor) annCursor.current = d.cursor;
+      setAnnotations((cur) => {
+        const byId = new Map(cur.map((a) => [a.client_id, a]));
+        // Tombstones remove; newer rows replace (last write wins, as on the server).
+        for (const a of items) {
+          if (a.deleted) byId.delete(a.client_id);
+          else byId.set(a.client_id, a);
+        }
+        const next = [...byId.values()];
+        send({
+          type: 'annotations.set',
+          payload: {
+            list: next.map((a) => toDraw(a, revisionId)),
+            replace: true,
+          },
+        });
+        return next;
+      });
+    };
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && void pull());
+    return () => sub.remove();
+  }, [phase, bookId, send, revisionId]);
+
   // ─── Open the book once the bundle is ready and the files are prepared ─────
   const drawList = useMemo<DrawAnnotation[]>(
-    () =>
-      annotations.map((a) => ({
-        id: a.id,
-        kind: a.kind,
-        color: a.color,
-        cfi_range: a.cfi_range,
-        para_id: a.start_para_id,
-      })),
-    [annotations],
+    () => annotations.map((a) => toDraw(a, revisionId)),
+    [annotations, revisionId],
   );
 
   const openBook = useCallback(() => {
@@ -311,7 +411,13 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
         gate_room: gateRoom.current,
       },
     });
-  }, [manifest, state, access, settings, drawList, send, opts.startCfi]);
+    track('reader_opened', {
+      book_id: bookId,
+      source: opts.source ?? (opts.startCfi ? 'link' : 'direct'),
+      owned: state.owns_book,
+      percent: Math.floor(p?.percent ?? 0),
+    });
+  }, [manifest, state, access, settings, drawList, send, opts.startCfi, opts.source, track, bookId]);
 
   useEffect(() => {
     if (phase === 'ready') openBook();
@@ -332,8 +438,9 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
       lastSync.current = Date.now();
       // The Library shows the new place when the reader goes back, online or not (flow 05 rule 34).
       applyProgress(qc, bookId, { percent: d.percent, chapter_uid: d.chapter_uid });
+      // Offline, a failed call or maintenance (flow 16 rule 26): the newest place waits on the phone.
       const device = await deviceId().catch(() => null);
-      await supabase.rpc('sync_reading_progress', {
+      const sent = await sendProgress({
         p_book: bookId,
         p_revision: state.revision.id,
         p_cfi: d.cfi,
@@ -344,7 +451,11 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
         p_device_id: device ?? undefined,
         p_device_name: Device.modelName ?? undefined,
         p_at: new Date().toISOString(),
-      } as never);
+      });
+      if (!sent) return;
+      // Flow 07 rule 24: rooms reading this book see the new place live (capped by the row above).
+      const ord = files.current?.manifest?.chapters.find((c) => c.chapter_uid === d.chapter_uid)?.ord;
+      if (ord != null) syncRoomProgress(bookId, d.percent, ord);
     },
     [bookId, loc, state, qc],
   );
@@ -367,6 +478,12 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
         localPos.current = lp;
         void AsyncStorage.setItem(posKey(bookId), JSON.stringify(lp)).catch(() => undefined);
       }
+      // Pages per session (flow 15 rule 27): standard pages read forward in this session.
+      const sess = session.current;
+      if (sess) {
+        sess.pages += pagesTurned(sess.from, d.percent, files.current?.manifest?.total_words ?? 0);
+        sess.from = d.percent;
+      }
       const chapterChanged = d.chapter_uid !== lastChapter.current;
       lastChapter.current = d.chapter_uid;
       clearTimeout(syncTimer.current);
@@ -377,30 +494,36 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
   );
 
   // ─── Reading sessions (rule 69): idle over 60 s pauses the clock ──────────
-  const session = useRef<{ id: string; started: number; active: number; tick: number } | null>(null);
+  // Each session is wholly online or offline (flow 15 rule 27, offline share): a change of
+  // connection ends it and starts the next. One that can't go up waits on the phone.
   const logSession = useCallback(
     async (end: boolean) => {
       const sess = session.current;
       if (!sess) return;
       if (end) session.current = null;
       if (sess.active < 1) return;
+      const seconds = Math.round(sess.active);
+      const pages = Math.round(sess.pages * 100) / 100;
+      if (end) track('reading_session', { seconds, offline: sess.offline, pages });
       const device = await deviceId().catch(() => null);
-      await supabase.rpc('log_reading_session', {
+      await sendSession({
         p_client_id: sess.id,
         p_book: bookId,
         p_device_id: device ?? undefined,
         p_started_at: new Date(sess.started).toISOString(),
         p_ended_at: new Date().toISOString(),
-        p_active_seconds: Math.round(sess.active),
-      } as never);
+        p_active_seconds: seconds,
+        p_pages: pages,
+        p_offline: sess.offline,
+      }).catch(() => undefined);
     },
-    [bookId],
+    [bookId, track],
   );
   const reading = phase === 'ready' && loc != null;
   useEffect(() => {
     if (!reading) return;
     const now = Date.now();
-    session.current ??= { id: Crypto.randomUUID(), started: now, active: 0, tick: now };
+    session.current ??= newSession(now, localPos.current?.percent ?? null);
     let sinceLog = 0;
     const t = setInterval(() => {
       const sess = session.current;
@@ -430,7 +553,7 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
         lastActive.current = Date.now();
         if (phase === 'ready') {
           const now = Date.now();
-          session.current ??= { id: Crypto.randomUUID(), started: now, active: 0, tick: now };
+          session.current ??= newSession(now, localPos.current?.percent ?? null);
         }
         void qc.invalidateQueries({ queryKey: readerKey(bookId) });
       }
@@ -499,6 +622,12 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
           payload: { access: a, reload_section: true, gate_room: gateRoom.current },
         });
         if (r.status === 'ok' && r.spent > 0) {
+          askPush('unlock');
+          track('chapter_unlocked', {
+            chapter_ord: chapterNumber(fresh, chapterUid),
+            price: r.spent,
+            source,
+          });
           setToast({
             chapter_uid: chapterUid,
             ord: chapterNumber(fresh, chapterUid),
@@ -510,19 +639,27 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
         return { ok: a[chapterUid] === 'unlocked' || a[chapterUid] === 'open' };
       } catch (err) {
         const { code } = rpcError(err);
+        track('chapter_unlock_failed', { reason: code === 'network' ? 'offline' : code });
         if (code === 'insufficient_credits') {
           confirmCharge(pending.current, userId.current, chapterUid);
+          const price = state.chapters.find((c) => c.chapter_uid === chapterUid)?.price_credits ?? 0;
+          track('low_balance_in_reader', { missing: Math.max(0, price - state.balance) });
           setLowFor(chapterUid);
           return { ok: false, reason: 'insufficient_credits' };
         }
         if (code === 'network') return { ok: false, reason: 'offline' };
+        if (code === 'payg_off') {
+          setNotice(PAYG_OFF_COPY);
+          void refresh(); // `pay_as_you_read` false: the reader goes back to the preview gate
+          return { ok: false, reason: code };
+        }
         if (code === 'auto_off') confirmCharge(pending.current, userId.current, chapterUid);
         return { ok: false, reason: code };
       } finally {
         setCharging(null);
       }
     },
-    [state, bookId, refresh, send],
+    [state, bookId, refresh, send, track, askPush],
   );
 
   const undo = useCallback(async () => {
@@ -549,7 +686,10 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
       );
       return;
     }
-    files.current.forgetKey(t.chapter_uid);
+    track('chapter_undo', {
+      seconds_since: Math.max(0, Math.round((Date.now() - (t.undo_until - 600_000)) / 1000)),
+    });
+    await files.current.forgetKey(t.chapter_uid);
     const fresh = await refresh();
     const a = accessMap(fresh, files.current, await files.current.licenceValid());
     setAccess(a);
@@ -564,7 +704,7 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
       if (last) send({ type: 'goTo', payload: { para_id: last.id } });
     }
     setNotice(`Chapter ${t.ord} returned · ${t.spent} credits back`);
-  }, [toast, refresh, send, loc?.chapter_uid, manifest]);
+  }, [toast, refresh, send, loc?.chapter_uid, manifest, track]);
 
   // ─── Bridge (rule D) ───────────────────────────────────────────────────────
   const onMessage = useCallback(
@@ -610,6 +750,10 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
           return;
         }
         case 'relocate':
+          if (!readyTracked.current) {
+            readyTracked.current = true;
+            track('reader_ready_ms', { ms: Date.now() - openedAt.current });
+          }
           onRelocate(m.payload);
           return;
         case 'start.moved':
@@ -627,10 +771,12 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
           // The preview cut holds until the reader picks a way to pay; with Pay as you read it charges
           // the rest of that chapter like any locked chapter (rules 52, 54).
           if (gate_kind === 'preview' && !payGo.current) {
+            track('page_turn_held', { gate_kind });
             send({ type: 'advance.decision', reply_to: id, payload: { allow: false, reason: 'preview' } });
             return;
           }
           if (!settings.auto_unlock) {
+            track('page_turn_held', { gate_kind });
             send({ type: 'advance.decision', reply_to: id, payload: { allow: false, reason: 'auto_off' } });
             return;
           }
@@ -639,6 +785,7 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
           const r = await unlockChapter(from_chapter_uid, 'auto');
           clearTimeout(slow);
           if (r.reason === 'offline') setNotice('Connect to unlock this chapter');
+          if (!r.ok) track('page_turn_held', { gate_kind });
           send({ type: 'advance.decision', reply_to: id, payload: { allow: r.ok, reason: r.reason } });
           return;
         }
@@ -655,6 +802,9 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
         case 'annotation.tap':
           ui.onAnnotation(m.payload.id, m.payload.rect);
           return;
+        case 'annotation.reanchored':
+          reanchored.current(m.payload);
+          return;
         case 'search.result':
           setSearch((cur) =>
             cur
@@ -666,6 +816,7 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
           // Missing or undecryptable files were already fetched again once in BookFiles.read (rule 19).
           setPhase('error');
           setError(m.payload.detail);
+          track('reader_error', { code: m.payload.code });
           captureError(new Error(`reader ${m.payload.code}: ${m.payload.detail}`), {
             book_id: bookId,
             revision_id: files.current?.revisionId,
@@ -677,7 +828,7 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
           return;
       }
     },
-    [openBook, onRelocate, send, settings.auto_unlock, unlockChapter, bookId],
+    [openBook, onRelocate, send, settings.auto_unlock, unlockChapter, bookId, track],
   );
 
   // ─── Settings (rule 63) ────────────────────────────────────────────────────
@@ -686,13 +837,14 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
       const next = { ...settings, [key]: value };
       setSettings(next);
       send({ type: 'settings.apply', payload: next });
+      track('settings_changed', { key });
       const { error: e } = await supabase.rpc('set_reader_setting', {
         p_key: key,
         p_value: settingValue(key, value) as never,
       });
       if (e) setNotice('Couldn’t save that setting. It still applies on this phone.');
     },
-    [settings, send],
+    [settings, send, track],
   );
 
   // ─── Annotation sync (rule 43): offline writes wait on the phone ──────────
@@ -702,6 +854,41 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
     const rows = uid ? await queuedAnnotations(uid) : [];
     setUnsaved(new Set(rows.filter((r) => r.book_id === bookId).map((r) => r.client_id)));
   }, [bookId]);
+
+  // ─── Re-anchoring (rule 44): the bundle found an older annotation's place in this revision ──
+  // Saved quietly (no notice: the reader did nothing), a few at a time, with the new revision.
+  const reanchorRows = useRef<AnnotationRow[]>([]);
+  const reanchorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const reanchored = useRef<(p: ReanchorPayload) => void>(() => undefined);
+  reanchored.current = (p) => {
+    const a = annotations.find((x) => x.id === p.id);
+    if (!a || !state) return;
+    const patch: Partial<Annotation> = {
+      cfi_range: p.cfi_range,
+      revision_id: state.revision.id,
+      chapter_uid: p.chapter_uid ?? a.chapter_uid,
+      start_para_id: p.start_para_id ?? a.start_para_id,
+      start_char: p.start_char,
+      end_para_id: p.end_para_id ?? p.start_para_id ?? a.end_para_id,
+      end_char: p.end_char,
+      moved: p.moved,
+    };
+    setAnnotations((l) => l.map((x) => (x.id === p.id ? { ...x, ...patch } : x)));
+    reanchorRows.current.push(rowOf({ ...a, ...patch }, bookId, state.revision.id));
+    clearTimeout(reanchorTimer.current);
+    reanchorTimer.current = setTimeout(() => {
+      const rows = reanchorRows.current.splice(0);
+      if (rows.length) void saveAnnotations(userId.current, rows).catch(() => undefined);
+    }, 500);
+  };
+  useEffect(
+    () => () => {
+      clearTimeout(reanchorTimer.current);
+      const rows = reanchorRows.current.splice(0);
+      if (rows.length) void saveAnnotations(userId.current, rows).catch(() => undefined);
+    },
+    [],
+  );
 
   const saveRows = useCallback(
     async (rows: AnnotationRow[]) => {
@@ -718,16 +905,63 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
   useEffect(() => {
     const uid = userId.current;
     if (!uid || phase !== 'ready') return;
+    if (online) void flushProgress();
+    // A reading session never mixes online and offline time (flow 15 rule 27).
+    const sess = session.current;
+    if (sess && sess.offline === online) {
+      void logSession(true);
+      session.current = newSession(Date.now(), sess.from);
+    }
     if (online)
       void flushAnnotations(uid)
         .catch(() => 0)
         .then(loadUnsaved);
     else void loadUnsaved();
-  }, [online, phase, loadUnsaved]);
+  }, [online, phase, loadUnsaved, logSession]);
+
+  // Edge case "app killed mid-charge" (rule 56): a charge that never got its answer is sent again
+  // with its first key once the book is open and online, so it lands at most once. Sent as `auto`:
+  // with Auto-unlock off the server refuses it and the reader taps again.
+  const replayed = useRef(false);
+  useEffect(() => {
+    if (phase !== 'ready' || !online || replayed.current || !pending.current || !userId.current) return;
+    replayed.current = true;
+    const mine = pendingCharges(pending.current, userId.current).filter((p) => p.book_id === bookId);
+    void (async () => {
+      for (const p of mine) await unlockChapter(p.chapter_uid, 'auto');
+    })();
+  }, [phase, online, bookId, unlockChapter]);
+
+  // ─── Passage markers (rule 46): counts per chapter, only up to the furthest place ──
+  const markerCounts = useRef(new Map<string, { para_id: string; count: number }[]>());
+  const markerChapter = loc?.chapter_uid ?? null;
+  useEffect(() => {
+    markerCounts.current.clear();
+  }, [bookId, revisionId]);
+  useEffect(() => {
+    // Fetched again on each chapter visit: further reading reveals more markers.
+    if (phase === 'ready' && opts.discussions === false) {
+      markerCounts.current.clear();
+      send({ type: 'markers.set', payload: { list: [] } });
+      return;
+    }
+    if (!markerChapter || phase !== 'ready' || !online) return;
+    let live = true;
+    void supabase
+      .rpc('get_passage_counts', { p_book: bookId, p_chapter_uids: [markerChapter] })
+      .then(({ data, error }) => {
+        if (!live || error) return;
+        markerCounts.current.set(markerChapter, (data ?? []) as { para_id: string; count: number }[]);
+        send({ type: 'markers.set', payload: { list: [...markerCounts.current.values()].flat() } });
+      });
+    return () => {
+      live = false;
+    };
+  }, [markerChapter, phase, online, bookId, send, opts.discussions]);
 
   // ─── Highlights (rules 35, 41) ─────────────────────────────────────────────
   const highlight = useCallback(
-    async (color: HighlightColor, note?: string, from?: SelectionDetail) => {
+    async (color: HighlightColor, note?: string, from?: SelectionDetail, shareGroup?: string | null) => {
       const sel = from ?? selection;
       if (!sel || !state) return;
       const a: Annotation = {
@@ -740,76 +974,55 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
         start_para_id: sel.para_id_start,
         quote: sel.text.slice(0, 500),
         note_text: note ?? null,
-        visibility: 'private',
+        visibility: shareGroup ? 'club' : 'private',
+        revision_id: state.revision.id,
+        start_char: sel.start_char ?? 0,
+        end_para_id: sel.para_id_end ?? sel.para_id_start,
+        end_char: sel.end_char ?? 0,
+        shared_group_id: shareGroup ?? null,
+        moved: false,
       };
       setAnnotations((l) => [...l, a]);
+      if (note) track('note_saved', { shared: !!shareGroup });
+      else track('highlight_created', { color });
       send({
         type: 'annotations.set',
         payload: {
-          list: [{ id: a.id, kind: a.kind, color, cfi_range: a.cfi_range, para_id: a.start_para_id }],
+          list: [toDraw(a, state.revision.id)],
           replace: false,
         },
       });
       send({ type: 'selection.clear' });
       setSelection(null);
-      await saveRows([
-        {
-          client_id: a.client_id,
-          book_id: bookId,
-          revision_id: state.revision.id,
-          kind: a.kind,
-          color,
-          cfi_range: a.cfi_range,
-          chapter_uid: a.chapter_uid,
-          start_para_id: sel.para_id_start,
-          start_char: 0,
-          end_para_id: sel.para_id_end ?? sel.para_id_start,
-          end_char: 0,
-          quote: a.quote,
-          note_text: a.note_text,
-          visibility: 'private',
-          updated_at: new Date().toISOString(),
-        },
-      ]);
+      await saveRows([rowOf(a, bookId, state.revision.id)]);
     },
-    [selection, state, bookId, send, saveRows],
+    [selection, state, bookId, send, saveRows, track],
   );
 
   /** Add, edit or clear the note on an existing highlight (rule 36). Last write wins (rule 43). */
   const editNote = useCallback(
-    async (clientId: string, text: string) => {
+    async (clientId: string, text: string, shareGroup?: string | null) => {
       const a = annotations.find((x) => x.client_id === clientId);
       if (!a || !state) return;
-      const next: Annotation = { ...a, kind: text ? 'note' : 'highlight', note_text: text || null };
+      const next: Annotation = {
+        ...a,
+        kind: text ? 'note' : 'highlight',
+        note_text: text || null,
+        visibility: shareGroup && text ? 'club' : 'private',
+        shared_group_id: shareGroup && text ? shareGroup : null,
+      };
       setAnnotations((l) => l.map((x) => (x.client_id === clientId ? next : x)));
+      if (text) track('note_saved', { shared: !!shareGroup });
       send({
         type: 'annotations.set',
         payload: {
-          list: [
-            { id: a.id, kind: next.kind, color: a.color, cfi_range: a.cfi_range, para_id: a.start_para_id },
-          ],
+          list: [toDraw(next, state.revision.id)],
           replace: false,
         },
       });
-      await saveRows([
-        {
-          client_id: a.client_id,
-          book_id: bookId,
-          revision_id: state.revision.id,
-          kind: next.kind,
-          color: a.color,
-          cfi_range: a.cfi_range,
-          chapter_uid: a.chapter_uid,
-          start_para_id: a.start_para_id,
-          end_para_id: a.start_para_id,
-          quote: a.quote,
-          note_text: next.note_text,
-          visibility: 'private',
-          updated_at: new Date().toISOString(),
-        },
-      ]);
+      await saveRows([rowOf(next, bookId, state.revision.id)]);
     },
-    [annotations, state, bookId, send, saveRows],
+    [annotations, state, bookId, send, saveRows, track],
   );
 
   // ─── Bookmarks (rule 40) ───────────────────────────────────────────────────
@@ -838,6 +1051,9 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
       quote: null,
       note_text: null,
       visibility: 'private',
+      revision_id: state.revision.id,
+      end_para_id: loc.start_para ?? loc.para_id,
+      moved: false,
     };
     if (!existing && bookmarks.length >= 200) {
       setNotice('You can keep 200 bookmarks in a book. Remove one first.');
@@ -845,46 +1061,14 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
     }
     setAnnotations((l) => (existing ? l.filter((x) => x.client_id !== a.client_id) : [...l, a]));
     setNotice(existing ? 'Bookmark removed' : 'Page bookmarked');
-    await saveRows([
-      {
-        client_id: a.client_id,
-        book_id: bookId,
-        revision_id: state.revision.id,
-        kind: 'bookmark',
-        cfi_range: a.cfi_range,
-        chapter_uid: a.chapter_uid,
-        start_para_id: a.start_para_id,
-        end_para_id: a.start_para_id,
-        quote: a.quote,
-        visibility: 'private',
-        deleted: !!existing,
-        updated_at: new Date().toISOString(),
-      },
-    ]);
+    await saveRows([rowOf(a, bookId, state.revision.id, !!existing)]);
   }, [loc, state, pageBookmark, bookmarks.length, bookId, saveRows]);
 
   // ─── Highlight menu: colour and delete (rule 36) ───────────────────────────
   const saveOne = useCallback(
     async (a: Annotation, deleted = false) => {
       if (!state) return;
-      await saveRows([
-        {
-          client_id: a.client_id,
-          book_id: bookId,
-          revision_id: state.revision.id,
-          kind: a.kind,
-          color: a.color,
-          cfi_range: a.cfi_range,
-          chapter_uid: a.chapter_uid,
-          start_para_id: a.start_para_id,
-          end_para_id: a.start_para_id,
-          quote: a.quote,
-          note_text: a.note_text,
-          visibility: a.visibility,
-          deleted,
-          updated_at: new Date().toISOString(),
-        },
-      ]);
+      await saveRows([rowOf(a, bookId, state.revision.id, deleted)]);
     },
     [state, bookId, saveRows],
   );
@@ -893,13 +1077,11 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
       send({
         type: 'annotations.set',
         payload: {
-          list: [
-            { id: a.id, kind: a.kind, color: a.color, cfi_range: a.cfi_range, para_id: a.start_para_id },
-          ],
+          list: [toDraw(a, revisionId)],
           replace: false,
         },
       }),
-    [send],
+    [send, revisionId],
   );
 
   const recolor = useCallback(
@@ -972,6 +1154,7 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
         p_note: note.trim() || undefined,
       } as never);
       if (e) throw e;
+      // ticket_created comes from the support_tickets trigger on the server (flow 14).
     },
     [state, bookId, loc],
   );
@@ -1023,7 +1206,15 @@ export function useReader(bookId: string, opts: { gateRoom: GateRoom; startCfi?:
       send({ type: 'selection.clear' });
       setSelection(null);
     },
+    /** Expired licence offline (rule 71): open the free preview with `K_free`. */
+    readPreview: () => {
+      previewOnly.current = true;
+      files.current = null;
+      setPhase('loading');
+      setAttempt((n) => n + 1);
+    },
     retry: () => {
+      previewOnly.current = false;
       files.current = null;
       opened.current = false;
       ready.current = false;
@@ -1052,7 +1243,13 @@ function withQueued(pulled: Annotation[], waiting: AnnotationRow[]): Annotation[
       start_para_id: (r.start_para_id as string | null) ?? null,
       quote: (r.quote as string | null) ?? null,
       note_text: (r.note_text as string | null) ?? null,
-      visibility: 'private',
+      visibility: r.visibility === 'club' ? 'club' : 'private',
+      revision_id: (r.revision_id as string | null) ?? null,
+      start_char: (r.start_char as number | undefined) ?? 0,
+      end_para_id: (r.end_para_id as string | null) ?? null,
+      end_char: (r.end_char as number | undefined) ?? 0,
+      shared_group_id: (r.shared_group_id as string | null) ?? null,
+      moved: !!r.moved,
       updated_at: r.updated_at,
     });
   }
@@ -1068,3 +1265,56 @@ export function chapterNumber(
   if (!c) return 0;
   return s.chapters.filter((x) => x.kind === 'chapter' && x.ord <= c.ord).length;
 }
+
+/** What the bundle draws; an annotation from another revision carries its anchor (rule 44). */
+function toDraw(a: Annotation, revision: string | undefined): DrawAnnotation {
+  const stale = !!revision && !!a.revision_id && a.revision_id !== revision;
+  return {
+    id: a.id,
+    kind: a.kind,
+    color: a.color,
+    cfi_range: a.cfi_range,
+    para_id: a.start_para_id,
+    ...(stale
+      ? {
+          anchor: {
+            chapter_uid: a.chapter_uid,
+            start_para_id: a.start_para_id,
+            start_char: a.start_char ?? 0,
+            end_para_id: a.end_para_id ?? a.start_para_id,
+            end_char: a.end_char ?? 0,
+            quote: a.quote,
+          },
+        }
+      : null),
+  };
+}
+
+/**
+ * One `upsert_annotations` row with the whole anchor, so a queued edit can still create the row.
+ * An annotation keeps the revision its anchor belongs to until it is re-anchored (rule 44).
+ */
+function rowOf(a: Annotation, bookId: string, revision: string, deleted = false): AnnotationRow {
+  return {
+    client_id: a.client_id,
+    book_id: bookId,
+    revision_id: a.revision_id ?? revision,
+    kind: a.kind,
+    color: a.color,
+    cfi_range: a.cfi_range,
+    chapter_uid: a.chapter_uid,
+    start_para_id: a.start_para_id,
+    start_char: a.start_char ?? 0,
+    end_para_id: a.end_para_id ?? a.start_para_id,
+    end_char: a.end_char ?? 0,
+    quote: a.quote,
+    note_text: a.note_text,
+    visibility: a.visibility,
+    shared_group_id: a.visibility === 'club' ? (a.shared_group_id ?? null) : null,
+    moved: a.moved ?? false,
+    deleted,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+type ReanchorPayload = Extract<WebToNative, { type: 'annotation.reanchored' }>['payload'];

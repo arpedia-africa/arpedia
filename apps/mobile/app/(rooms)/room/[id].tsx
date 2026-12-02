@@ -28,6 +28,7 @@ import {
   type PostBlock,
   type Reaction,
 } from '@arpedia/core';
+import { coverUri } from '@/lib/cover';
 import { useSession } from '../../../features/01/session';
 import {
   Bubble,
@@ -44,6 +45,7 @@ import {
   type ReportReason,
 } from '../../../features/06/SheetViews';
 import { useChat, useChatAction, useMarkRead, useMergedMessages } from '../../../features/06/chat';
+import { useTrack as useCommunityTrack } from '../../../features/06/analytics';
 import { toneFor } from '../../../features/06/data';
 import { useTrack as useRoomsTrack } from '../../../features/07/analytics';
 import {
@@ -68,6 +70,7 @@ import {
   finishedLabel,
   roomDayLabel,
   roomShareMessage,
+  useApplyRoomProgress,
   useRoom,
   useRoomActions,
   useRoomAnnotations,
@@ -91,6 +94,21 @@ type Item =
       };
     };
 
+// A live message has no spoiler stamp until Postgres saves it. Its text waits that long (rule 18), and
+// shows after this if the stamp never comes (unknown sender chapter counts as 0: Spoiler edge cases).
+const STAMP_WAIT_MS = 30_000;
+
+/** Someone else's live message whose stamp hasn't arrived (history always carries one). */
+function awaitingStamp(m: RoomMessage, me: string | undefined, now: number): boolean {
+  return (
+    m.sender_id !== me &&
+    m.spoiler_chapter == null &&
+    m.state === 'visible' &&
+    m.kind !== 'system' &&
+    now - Date.parse(m.created_at) < STAMP_WAIT_MS
+  );
+}
+
 const MUTE_OPTIONS = [
   { label: 'For 1 hour', until: () => new Date(Date.now() + 3_600_000).toISOString() },
   { label: 'For 24 hours', until: () => new Date(Date.now() + 86_400_000).toISOString() },
@@ -107,6 +125,7 @@ export default function RoomScreen() {
   const { id: gid, share } = useLocalSearchParams<{ id: string; share?: string }>();
   const { c, s } = useTheme();
   const toast = useToast();
+  const track06 = useCommunityTrack();
   const session = useSession();
   const me = session?.user.id;
   const net = useNetInfo();
@@ -131,10 +150,15 @@ export default function RoomScreen() {
   const roomQ = useRoom(gid);
   const room = roomQ.data;
   const history = useRoomHistory(gid);
-  const chat = useChat(gid, (e, wait) => {
-    if (e === 'slow_mode') return toast({ message: postBlockCopy('slow_mode', { waitSeconds: wait }) });
-    toast({ message: sendErrorCopy(e) });
-  });
+  const applyProgress = useApplyRoomProgress(gid);
+  const chat = useChat(
+    gid,
+    (e, wait) => {
+      if (e === 'slow_mode') return toast({ message: postBlockCopy('slow_mode', { waitSeconds: wait }) });
+      toast({ message: sendErrorCopy(e) });
+    },
+    applyProgress,
+  );
   const action = useChatAction(gid);
   const acts = useRoomActions(gid);
   const track = useRoomsTrack();
@@ -171,6 +195,17 @@ export default function RoomScreen() {
   useEffect(() => {
     if (newestId && !newestStamped) stampRefresh();
   }, [newestId, newestStamped, stampRefresh]);
+  // Until every live message is stamped, ask again every 3 s (the save can lag the socket).
+  const [now, setNow] = useState(() => Date.now());
+  const waiting = list.some((m) => awaitingStamp(m, me, now));
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => {
+      stampRefresh();
+      setNow(Date.now());
+    }, 3000);
+    return () => clearInterval(t);
+  }, [waiting, stampRefresh]);
 
   const count = list.length + pending.length;
   const prevCount = useRef(count);
@@ -218,8 +253,13 @@ export default function RoomScreen() {
       out.push(item);
     };
     const viewerChapter = room?.my_chapter ?? 0;
+    // A sender the header shows at or behind the viewer can't be ahead, so their text shows at once.
+    const behindMe = new Set(
+      (room?.header ?? []).filter((h) => h.percent <= (room?.my_percent ?? 0)).map((h) => h.user_id),
+    );
     for (const m of list) {
       const mine = m.sender_id === me;
+      const hold = awaitingStamp(m, me, now) && !revealed.has(m.id) && !behindMe.has(m.sender_id ?? '');
       const chapter = messageSpoilerChapter({ spoiler_chapter: m.spoiler_chapter, quote: m.quote });
       if (
         !mine &&
@@ -250,10 +290,20 @@ export default function RoomScreen() {
           senderTone: toneFor(m.sender_id ?? m.id),
           senderAvatar: m.sender_avatar,
           author: m.sender_is_author,
-          body: m.state === 'visible' ? (m.kind === 'quote' && !m.body && m.quote ? '' : m.body) : null,
-          muted: m.state === 'removed' ? 'Removed by a moderator' : 'This message was deleted',
+          body: hold
+            ? null
+            : m.state === 'visible'
+              ? m.kind === 'quote' && !m.body && m.quote
+                ? ''
+                : m.body
+              : null,
+          muted: hold
+            ? 'Checking for spoilers…'
+            : m.state === 'removed'
+              ? 'Removed by a moderator'
+              : 'This message was deleted',
           quote:
-            m.state === 'visible' && m.quote
+            !hold && m.state === 'visible' && m.quote
               ? {
                   text: `“${m.quote.text}”`,
                   source: [m.quote.book_title, `Ch. ${m.quote.chapter}`].filter(Boolean).join(' · '),
@@ -287,7 +337,7 @@ export default function RoomScreen() {
         },
       });
     return out;
-  }, [list, pending, me, room?.my_chapter, revealed]);
+  }, [list, pending, me, room?.my_chapter, room?.my_percent, room?.header, revealed, now]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/rooms'));
 
@@ -433,6 +483,7 @@ export default function RoomScreen() {
                 danger: true,
                 onPress: () => {
                   setReporting(selected);
+                  track06('report_started', { content_type: 'message' });
                   setReason(null);
                   setDetails('');
                   setAlsoBlock(false);
@@ -478,6 +529,7 @@ export default function RoomScreen() {
           book={bookTitle}
           code={room?.code ?? ''}
           tone={coverToneFor(room?.book.id ?? gid)}
+          coverUrl={coverUri(room?.book.cover_key)}
           members={chips}
           loading={roomQ.isPending}
           largeLine={room?.large ? `${room.finished_count} of ${room.member_count} finished` : null}

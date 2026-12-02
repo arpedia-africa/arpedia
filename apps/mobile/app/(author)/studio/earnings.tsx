@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { router } from 'expo-router';
-import { Screen, type KeyValueRow } from '@arpedia/ui';
+import { Screen, useToast, type KeyValueRow } from '@arpedia/ui';
 import { formatKobo, payoutRules, type PayoutRules } from '@arpedia/core';
 import { isNetworkError, useSession } from '../../../features/01/session';
 import { useTrack } from '../../../features/11/analytics';
@@ -16,6 +16,7 @@ import {
   type PayoutAccount,
   type PayoutLine,
 } from '../../../features/13/payouts';
+import { openStatement, StatementError, useMyStatements } from '../../../features/13/statements';
 
 /** s-studio-royalties: this month split into Unlock all and Pay as you read, payout history (rule 27). */
 export default function StudioEarnings() {
@@ -25,7 +26,9 @@ export default function StudioEarnings() {
   const q = useStudioEarnings(uid);
   const lines = usePayoutLines(uid);
   const account = usePayoutAccount(uid);
+  const statements = useMyStatements(uid);
   const online = useOnline();
+  const toast = useToast();
   useEffect(() => {
     track('studio_earnings_viewed');
     trackEarnings('earnings_viewed');
@@ -34,7 +37,21 @@ export default function StudioEarnings() {
   const rules = payoutRules(d);
   const toRow = (m: AuthorMonth) => {
     const line = lines.data?.get(m.month.slice(0, 7));
-    return line ? lineRow(m, line, account.data ?? null, rules) : payoutRow(m, account.data ?? null, rules);
+    const row = line
+      ? lineRow(m, line, account.data ?? null, rules)
+      : payoutRow(m, account.data ?? null, rules);
+    const statement = statements.data?.get(m.month.slice(0, 7));
+    if (!statement) return row;
+    return {
+      ...row,
+      sub: `${row.sub} · Statement (PDF)`,
+      onPress: () =>
+        void openStatement(statement).catch((e: unknown) =>
+          toast({
+            message: e instanceof StatementError ? e.message : 'Couldn’t open your statement. Try again.',
+          }),
+        ),
+    };
   };
   const hold = `${rules.holdDays}-day hold`;
   // Offline: the last cached figures with when they were fetched (flow 13 Offline). With nothing

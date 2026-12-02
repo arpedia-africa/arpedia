@@ -219,12 +219,15 @@ export interface PayoutAccountModel {
 export function StudioPayoutView({
   account,
   rules = payoutRules(),
+  document,
   onBack,
   onChange,
 }: {
   account: PayoutAccountModel;
   /** Payout day and minimum from the server's earning settings (13-13). */
   rules?: PayoutRules;
+  /** Staff asked for an ID (flow 13 rule 22): what to show and the Upload ID action. */
+  document?: { state: 'needed' | 'uploaded'; busy: boolean; onUpload: () => void } | null;
   onBack: () => void;
   onChange: () => void;
 }) {
@@ -248,6 +251,23 @@ export function StudioPayoutView({
             { k: 'Minimum', v: formatKobo(rules.minPayoutKobo) },
           ]}
         />
+        {document ? (
+          <View style={{ gap: s(8) }}>
+            <Callout tone={document.state === 'needed' ? 'warn' : 'ok'}>
+              {document.state === 'needed'
+                ? 'We need a photo of your ID to check this account. A clear photo or a PDF, up to 10 MB.'
+                : 'ID uploaded. We’ll check it and let you know.'}
+            </Callout>
+            <Btn
+              label={document.state === 'needed' ? 'Upload ID' : 'Upload a different ID'}
+              variant={document.state === 'needed' ? 'p' : 's'}
+              size="md"
+              block
+              loading={document.busy}
+              onPress={document.onUpload}
+            />
+          </View>
+        ) : null}
         <Callout tone="info">Changing account pauses payouts for 48 hours for safety.</Callout>
         <Btn
           label={account.bank ? 'Change account' : 'Add bank account'}

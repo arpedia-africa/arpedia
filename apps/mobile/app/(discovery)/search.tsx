@@ -30,7 +30,7 @@ import {
   type Scope,
   type Suggestion,
 } from '../../features/02/SearchViews';
-import { avatarTone, coverTone, useHome } from '../../features/02/home';
+import { avatarTone, coverTone, homeKey, useHome } from '../../features/02/home';
 import { listBook } from '../../features/02/explore';
 import { discoveryLinks } from '../../features/02/links';
 import { useTrack } from '../../features/02/analytics';
@@ -48,6 +48,7 @@ import {
   type Recent,
   type ServerSuggestion,
 } from '../../features/02/search';
+import { useAskPush } from '../../features/15/push';
 
 const NO_FILTER = { genre: null as string | null, bands: [] as LengthBand[] };
 
@@ -85,15 +86,20 @@ export default function Search() {
   const draftResult = useSearch(filterOpen ? submitted : null, draftQ);
   const res = result.data;
   const none = !!res && res.counts.all === 0;
-  const close = useCloseMatches(none);
+  const close = useCloseMatches(submitted, none);
   const request = useRequestBook();
   const join = useJoin();
+  const askPush = useAskPush();
   const follow = useMutation({
     mutationFn: async (author: string) => {
       const { error } = await supabase.rpc('follow_author', { p_author: author });
       if (error) throw error;
     },
-    onSuccess: (_d, author) => void qc.invalidateQueries({ queryKey: authorKey(author) }),
+    onSuccess: (_d, author) => {
+      askPush('follow');
+      void qc.invalidateQueries({ queryKey: authorKey(author) });
+      void qc.invalidateQueries({ queryKey: homeKey });
+    },
   });
 
   const run = (q: string) => {
@@ -113,7 +119,7 @@ export default function Search() {
   const openAuthor = (id: string, name: string, q?: string) => {
     recent.add({ kind: 'author', label: name, id });
     if (q) logSearch(q, res?.counts.all ?? 1, { type: 'author', id });
-    go.author(id);
+    go.author(id, 'search');
   };
   const clear = () => {
     setText('');
@@ -185,6 +191,7 @@ export default function Search() {
                   onPick={(i) => {
                     const t = d.trending[i]!;
                     if (t.book_id) openBook(t.book_id, t.query, t.query);
+                    else if (t.author_id) openAuthor(t.author_id, t.query, t.query);
                     else run(t.query);
                   }}
                 />
@@ -307,7 +314,13 @@ export default function Search() {
       scope === 'all' || scope === 'books'
         ? res.books
             .filter((b) => b.id !== top?.id)
-            .map((b) => ({ kind: 'book', ...listBook(b), snippet: b.snippet, promoted: b.promoted }))
+            .map((b) => ({
+              kind: 'book',
+              ...listBook(b),
+              snippet: b.snippet,
+              promoted: b.promoted,
+              comingSoon: b.coming_soon,
+            }))
         : [];
     const authors: ResultItem[] =
       scope === 'all' || scope === 'authors'
@@ -497,7 +510,11 @@ function toSuggestion(x: ServerSuggestion): Suggestion {
         kind: 'book',
         id: x.id,
         title: x.title,
-        sub: x.topic ? `Book · ${x.sub} · topic “${x.topic}”` : `Book · ${x.sub}`,
+        sub: x.coming_soon
+          ? `Coming soon · ${x.sub}`
+          : x.topic
+            ? `Book · ${x.sub} · topic “${x.topic}”`
+            : `Book · ${x.sub}`,
         tone: coverTone(x.id),
       };
     case 'author':
