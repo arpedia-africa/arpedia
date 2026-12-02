@@ -2,6 +2,7 @@
 import type { Hono } from 'hono';
 import type { AppEnv } from '../env';
 import health from './00/health';
+import covers from './03/covers';
 import avatars from './01/avatars';
 import staffInvites from './01/staff-invites';
 import staffSignIn from './01/staff-sign-in';
@@ -20,6 +21,7 @@ import earnings from './13/earnings';
 import engage from './15/engage';
 import dataExport from './17/export';
 import emailVerify from './15/email-verify';
+import appealLink from './14/appeal-link';
 import storeEvents from './17/store-events';
 
 export const routes: [path: string, router: Hono<AppEnv>][] = [
@@ -29,6 +31,7 @@ export const routes: [path: string, router: Hono<AppEnv>][] = [
   ['/v1/staff-sign-in', staffSignIn],
   // Spec check 01-3: readers sign in through the same lockout.
   ['/v1/sign-in', staffSignIn],
+  ['/v1/covers', covers],
   ['/v1/rooms', rooms],
   ['/v1/author-applications', authorApplications],
   ['/v1/books', books],
@@ -47,4 +50,5 @@ export const routes: [path: string, router: Hono<AppEnv>][] = [
   ['/v1/engage', engage],
   ['/v1/data-export', dataExport],
   ['/v1/email-verify', emailVerify],
+  ['/v1/appeal', appealLink],
 ];

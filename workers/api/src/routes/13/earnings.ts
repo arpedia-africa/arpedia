@@ -3,10 +3,16 @@
 //   POST /v1/earnings/bank-account/resolve     author {bank_code, account_number} → the bank's account name
 //   POST /v1/earnings/bank-account             author {bank_code, account_number}: resolve the name at
 //        Flutterwave, encrypt the number, score the name against the legal name, submit_bank_account
+//   PUT  /v1/earnings/id-document              author, after Ask for document (rule 22): the body is a JPEG,
+//        PNG or PDF up to 10 MB; sealed with the payout account key into R2 id-documents/<author>/
+//   GET  /v1/earnings/bank-accounts/:id/document  Finance / Super admin: that ID document, opened
 //   GET  /v1/earnings/flutterwave/balance      Finance / Super admin: NGN balance, feeds prepare_cycle
 //   POST /v1/earnings/flutterwave/webhook      transfer events (verif-hash), re-queried by transfer id
+//   /v1/earnings/statements/…                  statement PDFs (./statements.ts)
 // Cron: drainPayouts (every minute) sends queued transfers with the payout reference as idempotency
-// key; pollPendingPayouts (hourly) re-queries transfers pending over 48 hours.
+// key; pollPendingPayouts (hourly) re-queries transfers pending over 48 hours and raises the ones
+// still unsettled to Finance; payoutReminder (daily) tells Finance 3 days before payout day about
+// unverified accounts and the Flutterwave balance. Finance alerts go through the flow 15 dispatcher.
 // Flutterwave has one webhook URL per account, so flow 09's /v1/payments/flutterwave hands
 // `transfer.completed` events to handleTransferWebhook as well.
 import {
@@ -27,7 +33,17 @@ import { requireUser } from '../../auth';
 import { serviceDb } from '../../db';
 import type { AppEnv, Env } from '../../env';
 import { rpcError, userDb } from '../12/http';
+import { deliverNotices } from '../15/notify';
+import {
+  failedAlert,
+  reminderAlert,
+  retryAlert,
+  stuckAlert,
+  type PayoutAlert,
+  type ReminderDue,
+} from './alerts';
 import { FlwError, payoutClient, type PayoutClient } from './flutterwave';
+import statements from './statements';
 
 type Db = SupabaseClient<Database>;
 
@@ -135,6 +151,79 @@ earnings.post('/bank-account', requireUser, async (c) => {
   return c.json({ ...(data as object), account_name: r.name, match_score: score });
 });
 
+// ─── ID document (rule 22, spec check 13-14) ───────────────────────────────
+export const ID_DOCUMENT_MAX = 10 * 1024 * 1024;
+const ID_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' } as const;
+type IdType = keyof typeof ID_TYPES;
+const CONTENT_TYPE = Object.fromEntries(Object.entries(ID_TYPES).map(([t, e]) => [e, t])) as Record<
+  string,
+  IdType
+>;
+const idDocumentAad = (authorId: string) => `id-document:${authorId}`;
+
+/** What the bytes really are (author uploads are untrusted; the declared type must match). */
+export function sniffIdDocument(b: Uint8Array): IdType | null {
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((x, i) => b[i] === x))
+    return 'image/png';
+  if (b.length >= 5 && String.fromCharCode(...b.slice(0, 5)) === '%PDF-') return 'application/pdf';
+  return null;
+}
+
+earnings.put('/id-document', requireUser, async (c) => {
+  const key = accountKey(c.env);
+  if (!key) return c.json({ error: 'not_configured' }, 503);
+  const declared = (c.req.header('Content-Type') ?? '').split(';')[0]!.trim().toLowerCase();
+  if (!(declared in ID_TYPES)) return c.json({ error: 'unsupported_type' }, 415);
+  const size = Number(c.req.header('Content-Length') ?? NaN);
+  if (Number.isFinite(size) && size > ID_DOCUMENT_MAX) return c.json({ error: 'file_too_large' }, 413);
+  const body = new Uint8Array(await c.req.arrayBuffer());
+  if (body.length === 0) return c.json({ error: 'empty' }, 400);
+  if (body.length > ID_DOCUMENT_MAX) return c.json({ error: 'file_too_large' }, 413);
+  if (sniffIdDocument(body) !== declared) return c.json({ error: 'unsupported_type' }, 415);
+
+  const author = c.var.user.sub;
+  const objectKey = `id-documents/${author}/${crypto.randomUUID()}.${ID_TYPES[declared as IdType]}`;
+  await c.env.BOOKS.put(objectKey, await sealFile(key, body, idDocumentAad(author)), {
+    httpMetadata: { contentType: 'application/octet-stream' },
+  });
+  const db = serviceDb(c.env);
+  const { data, error } = await db.rpc('record_id_document', { p_author: author, p_key: objectKey });
+  if (error) {
+    await c.env.BOOKS.delete(objectKey);
+    if (error.message === 'no_document_requested') return c.json({ error: 'no_document_requested' }, 409);
+    return rpcError(c, error);
+  }
+  const r = data as { previous_key: string | null; uploaded_at: string };
+  if (r.previous_key) await c.env.BOOKS.delete(r.previous_key);
+  return c.json({ uploaded_at: r.uploaded_at });
+});
+
+earnings.get('/bank-accounts/:id/document', requireUser, async (c) => {
+  const id = c.req.param('id');
+  if (!z.uuid().safeParse(id).success) return c.json({ error: 'not_found' }, 404);
+  const key = accountKey(c.env);
+  if (!key) return c.json({ error: 'not_configured' }, 503);
+  // As the caller: admin_bank_account lets in Finance and Super admins only.
+  const { data, error } = await userDb(c).rpc('admin_bank_account', { p_account: id });
+  if (error) return error.message === 'not_found' ? c.json({ error: 'not_found' }, 404) : rpcError(c, error);
+  const a = data as { author_id: string; id_document_key: string | null };
+  const objectKey = a.id_document_key;
+  if (!objectKey?.startsWith(`id-documents/${a.author_id}/`)) return c.json({ error: 'not_found' }, 404);
+  const obj = await c.env.BOOKS.get(objectKey);
+  if (!obj) return c.json({ error: 'not_found' }, 404);
+  const plain = await openFile(key, new Uint8Array(await obj.arrayBuffer()), idDocumentAad(a.author_id));
+  const ext = objectKey.slice(objectKey.lastIndexOf('.') + 1);
+  return new Response(plain, {
+    headers: {
+      'Content-Type': CONTENT_TYPE[ext] ?? 'application/octet-stream',
+      'Content-Disposition': `inline; filename="id-document.${ext}"`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+});
+
 // ─── Staff: Flutterwave balance (prepare_cycle) ─────────────────────────────
 earnings.get('/flutterwave/balance', requireUser, async (c) => {
   const { data: allowed, error } = await userDb(c).rpc('has_permission', { p_permission: 'release_payouts' });
@@ -166,7 +255,10 @@ export async function applyTransfer(db: Db, client: PayoutClient, transferId: st
     p_transient: mapped.transient,
   });
   if (error) throw new Error(`payout_apply_event: ${error.message}`);
-  return data as { applied: boolean; replayed?: boolean; retry_id?: string | null };
+  return {
+    ...(data as { applied: boolean; replayed?: boolean; retry_id?: string | null }),
+    status: mapped.status,
+  };
 }
 
 interface TransferWebhook {
@@ -210,8 +302,24 @@ interface Sendable {
   account_number_enc: string;
 }
 
+type Alert = (a: PayoutAlert) => Promise<unknown>;
+
+/** Hands a Finance alert to the dispatcher; a failed send is logged, never blocks the payout. */
+const alertFinance =
+  (env: Env, db: Db): Alert =>
+  async (a) => {
+    const [ok] = await deliverNotices(env, db, [a]).catch(() => [false]);
+    if (!ok) console.error('payout_alert not sent', a.alert, a.subject);
+  };
+
 /** Returns true when the message is done (ack it). */
-export async function sendPayout(db: Db, client: PayoutClient, key: Uint8Array, payoutId: string) {
+export async function sendPayout(
+  db: Db,
+  client: PayoutClient,
+  key: Uint8Array,
+  payoutId: string,
+  alert: Alert = async () => undefined,
+) {
   const { data, error } = await db.rpc('payout_for_transfer', { p_payout: payoutId });
   if (error) throw new Error(`payout_for_transfer: ${error.message}`);
   const p = data as unknown as Sendable;
@@ -231,11 +339,20 @@ export async function sendPayout(db: Db, client: PayoutClient, key: Uint8Array, 
   } catch (e) {
     // No transfer exists: the same reference goes again after 1 h, then 6 h, then fails (rule 20).
     console.error('createTransfer', p.reference, e);
-    const { error: eErr } = await db.rpc('payout_transfer_error', {
+    const reason = e instanceof FlwError ? e.message.slice(0, 300) : 'Flutterwave could not be reached';
+    const { data: delay, error: eErr } = await db.rpc('payout_transfer_error', {
       p_payout: p.payout_id,
-      p_message: e instanceof FlwError ? e.message.slice(0, 300) : 'Flutterwave could not be reached',
+      p_message: reason,
     });
     if (eErr) throw new Error(`payout_transfer_error: ${eErr.message}`, { cause: e });
+    // No delay back: that was the third error and the payout is now failed (rule 20).
+    if (delay == null) await alert(failedAlert(p.reference, p.amount_kobo, reason));
+    else {
+      // The run is paused, retrying: Finance hears once per outage (13-11).
+      const { data: tell, error: aErr } = await db.rpc('payout_retry_alert', { p_payout: p.payout_id });
+      if (aErr) console.error('payout_retry_alert', p.reference, aErr.message);
+      else if (tell) await alert(retryAlert(p.reference, reason, delay));
+    }
     return false;
   }
 
@@ -265,7 +382,9 @@ export async function drainPayouts(env: Env, client = payoutClient(env)): Promis
   }
   for (const m of (data ?? []) as { msg_id: number; message: { payout_id?: string } }[]) {
     try {
-      const done = m.message.payout_id ? await sendPayout(db, client, key, m.message.payout_id) : true;
+      const done = m.message.payout_id
+        ? await sendPayout(db, client, key, m.message.payout_id, alertFinance(env, db))
+        : true;
       if (done) await db.rpc('payout_queue_ack', { p_msg_id: m.msg_id });
     } catch (e) {
       console.error('payout_transfer', m.msg_id, e);
@@ -273,23 +392,65 @@ export async function drainPayouts(env: Env, client = payoutClient(env)): Promis
   }
 }
 
-/** Hourly: transfers pending over 48 hours are re-queried; never retried until Flutterwave says failed. */
-export async function pollPendingPayouts(env: Env, client = payoutClient(env)): Promise<void> {
+interface PendingOver {
+  reference: string;
+  transfer_id: string | null;
+  amount_kobo: number;
+  newly_raised?: boolean;
+}
+
+/**
+ * Hourly: transfers pending over 48 hours are re-queried; never retried until Flutterwave says failed.
+ * Those still not settled are raised to Finance once (rule 19).
+ */
+export async function pollPendingPayouts(
+  env: Env,
+  client = payoutClient(env),
+  db: Db = serviceDb(env),
+  alert: Alert = alertFinance(env, db),
+): Promise<void> {
   if (!client) return;
-  const db = serviceDb(env);
   const { data, error } = await db.rpc('payouts_pending_over', { p_hours: 48 });
   if (error) {
     console.error('payouts_pending_over', error.message);
     return;
   }
-  for (const p of (data ?? []) as { reference: string; transfer_id: string | null }[]) {
-    if (!p.transfer_id) continue;
-    try {
-      await applyTransfer(db, client, p.transfer_id);
-    } catch (e) {
-      console.error('poll transfer', p.reference, e);
+  const stuck: PendingOver[] = [];
+  for (const p of (data ?? []) as unknown as PendingOver[]) {
+    let settled = false;
+    if (p.transfer_id) {
+      try {
+        const res = await applyTransfer(db, client, p.transfer_id);
+        settled = 'status' in res && res.status !== 'pending';
+      } catch (e) {
+        console.error('poll transfer', p.reference, e);
+      }
     }
+    if (p.newly_raised && !settled) stuck.push(p);
   }
+  if (stuck.length) await alert(stuckAlert(stuck));
 }
+
+/**
+ * Daily (09:00 Lagos): 3 days before payout day, once per cycle. payout_reminder_due marks the cycle
+ * first, so a dispatcher failure loses this one email (logged) rather than sending it twice.
+ */
+export async function payoutReminder(
+  env: Env,
+  client = payoutClient(env),
+  db: Db = serviceDb(env),
+  alert: Alert = alertFinance(env, db),
+): Promise<void> {
+  const { data, error } = await db.rpc('payout_reminder_due');
+  if (error) {
+    console.error('payout_reminder_due', error.message);
+    return;
+  }
+  if (!data) return;
+  const balance = client ? await client.balanceKobo().catch(() => null) : null;
+  await alert(reminderAlert(data as unknown as ReminderDue, balance));
+}
+
+earnings.route('/statements', statements);
 
 export default earnings;
