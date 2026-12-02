@@ -9,6 +9,7 @@ import { useTrack } from '../../../features/03/analytics';
 import { useTrack as useReaderTrack } from '../../../features/04/analytics';
 import { BookPageSkeleton, BookPageView } from '../../../features/03/BookViews';
 import { bookKey, toModel, useBookPage, useOnline, type BookPageData } from '../../../features/03/book';
+import { homeKey } from '../../../features/02/home';
 import { GiftSheet, TipSheet } from '../../../features/03/GiftSheet';
 import { MenuBody, ReportSheet, moreItems } from '../../../features/03/MoreSheet';
 import { UnlockSheet } from '../../../features/03/UnlockSheet';
@@ -57,6 +58,8 @@ export default function BookPage() {
     },
     onSuccess: (_d, on) => {
       if (on) askPush('follow');
+      // "From authors you follow" on Home (flow 08 rule 6) changes with every follow.
+      void qc.invalidateQueries({ queryKey: homeKey });
     },
     onError: (_e, on) => {
       qc.setQueryData<BookPageData | null>(bookKey(id), (old) => (old ? { ...old, following: !on } : old));

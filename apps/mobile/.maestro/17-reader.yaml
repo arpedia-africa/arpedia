@@ -5,19 +5,26 @@
 appId: com.arpedia.reader
 ---
 # ─── Sign up and onboarding ──────────────────────────────────────────────────
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: 'Welcome back'
-    timeout: 90000
+# The first cold start on a slow hosted emulator sometimes never draws (2 Dec run): launch again once.
+- retry:
+    maxRetries: 1
+    commands:
+      - launchApp:
+          clearState: true
+      - extendedWaitUntil:
+          visible: 'Welcome back'
+          timeout: 90000
 - tapOn: 'Create an account'
 - assertVisible: 'Create your account'
 - tapOn: 'Ada Writer'
 - eraseText: 40
 - inputText: 'Kemi Journey'
+- hideKeyboard
 - tapOn: 'you@example.com'
 - eraseText: 40
 - inputText: 'journey.reader@example.com'
+# 320 dp: the keyboard covers the next field, so a tap would land on a key. Close it first.
+- hideKeyboard
 - tapOn: 'At least 8 characters'
 - eraseText: 40
 - inputText: 'arpedia-e2e'
@@ -213,10 +220,12 @@ appId: com.arpedia.reader
 - extendedWaitUntil:
     visible: 'Offline downloads'
     timeout: 30000
-# The offline copy keeps its title after signing in again (found by this journey: it read "Downloaded book").
+# Flow 04 rule 72 (spec check 04-8): Log out wipes every downloaded file and key, so the Offline
+# shelf is empty after signing in again. (Flow 10 rule 17 says downloads stay: flagged for the owner in #89.)
 - extendedWaitUntil:
-    visible: 'Harmattan Letters.*'
+    visible: 'Nothing downloaded yet'
     timeout: 30000
+- assertNotVisible: 'Ready offline.*'
 - takeScreenshot: reader-${WIDTH}-back-in-offline
 - tapOn: 'Reading \d+'
 - extendedWaitUntil:

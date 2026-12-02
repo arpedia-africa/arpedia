@@ -72,6 +72,7 @@ interface Renderer extends HTMLElement {
   start: number;
   end: number;
   viewSize: number;
+  size: number;
   atEnd: boolean;
   scrolled: boolean;
   getContents(): { index: number; doc: Document; overlayer?: Overlayer }[];
@@ -140,6 +141,8 @@ let access: Record<string, ChapterAccess> = {};
 let settings: ReaderSettings | null = null;
 let gateRoom: GateRoom = { preview: 0, chapter: 0 };
 const annotations = new Map<string, DrawAnnotation>(); // by cfi_range
+/** Annotations from another revision, by id: re-anchored when their section opens (rule 44). */
+const pending = new Map<string, DrawAnnotation>();
 let markers: { para_id: string; count: number }[] = [];
 let currentIndex = -1;
 let advanceInFlight = false;
@@ -239,12 +242,61 @@ function gateTop(doc: Document): number | null {
   return v.x >= 0 && v.x < window.innerWidth && v.y < window.innerHeight ? v.y : null;
 }
 
+const PEEK_HIDDEN = 'data-arp-peek-hidden';
+/**
+ * A locked chapter's gate is its first page (rules 51, 53, 54): the peek file can run to several
+ * pages with a large font, so the blocks after the first page (and, with Auto-unlock off, after the
+ * room for the card) are hidden, so the gate's one page is the first page. Headings are never
+ * hidden. The section reloads with its full file on unlock, which shows them again (rule 8).
+ */
+function fitPeek(doc: Document): void {
+  if (!view) return;
+  const r = view.renderer;
+  const g = doc.querySelector<HTMLElement>('[data-arp-gate]');
+  if (!g) return;
+  doc.querySelectorAll(`[${PEEK_HIDDEN}]`).forEach((el) => {
+    (el as HTMLElement).style.removeProperty('display');
+    el.removeAttribute(PEEK_HIDDEN);
+  });
+  const first = doc.body.firstElementChild;
+  if (!first || first === g) return;
+  const size = r.size;
+  if (!(size > 0)) return;
+  const fits = () => {
+    const a = first.getBoundingClientRect();
+    const b = g.getBoundingClientRect();
+    return r.scrolled ? b.bottom - a.top <= size : b.left - a.left < size / 2;
+  };
+  const blocks = Array.from(doc.body.children).filter(
+    (el) => el !== g && el !== first && !/^H[1-6]$/.test(el.tagName),
+  );
+  while (!fits() && blocks.length > 0) {
+    const el = blocks.pop() as HTMLElement;
+    el.style.setProperty('display', 'none', 'important');
+    el.setAttribute(PEEK_HIDDEN, '');
+  }
+}
+/** The first paragraph the peek hid, if it starts on the page now shown (after an unlock). */
+function hiddenStartsHere(doc: Document, id: string | null): boolean {
+  if (!id || !view) return false;
+  const el = doc.getElementById(id);
+  if (!el) return false;
+  const v = toViewport(doc, el.getBoundingClientRect());
+  return v.x >= 0 && v.x < window.innerWidth && v.y >= 0 && v.y < window.innerHeight;
+}
+
 function onRelocate(loc: { cfi: string; range: Range }) {
   // While opening or reopening, foliate passes through the section start: not a real place.
   if (!manifest || !view || settling) return;
   const contents = view.renderer.getContents()[0];
   const index = contents?.index ?? currentIndex;
   const chapter = chapterAt(index);
+  if (contents && gateFor(index)?.kind === 'chapter') {
+    fitPeek(contents.doc);
+    // Held: a move that still left the first page (late font load, a slider drag) goes back to it.
+    const rr = view.renderer;
+    if (rr.scrolled ? rr.start > rr.size : rr.page > 1) return void view.goTo(index);
+  }
   // A page with no paragraph start on it (the tail of a long paragraph, the gate room) keeps the
   // place of the page before it in this chapter, so percent never steps back.
   const own = paraOf(loc.range.startContainer);
@@ -298,6 +350,9 @@ async function forward() {
   if (!gate) return view.next();
   if (advanceInFlight) return;
   advanceInFlight = true;
+  const doc = view.renderer.getContents()[0]?.doc;
+  const firstHidden = doc?.querySelector(`[${PEEK_HIDDEN}]`);
+  const hiddenId = firstHidden?.id || firstHidden?.querySelector('[id]')?.id || null;
   const id = nextId();
   const decision = await new Promise<{ allow: boolean; reason?: string }>((resolve) => {
     pendingAdvance.set(id, resolve);
@@ -309,7 +364,13 @@ async function forward() {
   });
   advanceInFlight = false;
   // On allow, native has already sent access.update (the section is reloaded with its full file).
-  if (decision.allow) await reopened.then(() => view?.next());
+  // A locked chapter's first page now shows the text the peek hid: stay, so none of it is skipped.
+  if (decision.allow)
+    await reopened.then(() => {
+      const d = view?.renderer.getContents()[0]?.doc;
+      if (d && gate.kind === 'chapter' && hiddenStartsHere(d, hiddenId)) return;
+      return view?.next();
+    });
 }
 
 // ─── Section setup ───────────────────────────────────────────────────────────
@@ -334,14 +395,18 @@ function decorate(doc: Document, index: number) {
   const gate = gateFor(index);
   const room = gate ? (gate.kind === 'preview' ? gateRoom.preview : gateRoom.chapter) : 0;
   doc.querySelector('[data-arp-gate]')?.remove();
-  if (room > 0) {
+  // A locked chapter always gets the marker (0 px with Auto-unlock on), so its peek can be fitted to
+  // the first page (rules 53, 54).
+  if (room > 0 || gate?.kind === 'chapter') {
     const g = doc.createElement('div');
     g.setAttribute('data-arp-gate', gate!.kind);
     g.style.height = `${room}px`;
+    g.style.breakInside = 'avoid';
     doc.body.append(g);
   }
   watchSelection(doc);
   watchTaps(doc);
+  reanchor(doc, index);
 }
 
 // ─── Selection (rules 28–31): report only after the finger lifts and 250 ms of calm ──
@@ -494,6 +559,160 @@ function remember(doc: Document, key: string, range: Range) {
   const list = (hitRects.get(doc) ?? []).filter((h) => h.key !== key);
   list.push({ key, rects: Array.from(range.getClientRects()) });
   hitRects.set(doc, list);
+}
+
+// ─── Re-anchoring (rule 44): paragraph and offsets, then the quote, else the paragraph start ──
+function keep(a: DrawAnnotation) {
+  if (a.anchor) pending.set(a.id, a);
+  else annotations.set(a.cfi_range, a);
+}
+function unkeep(id: string) {
+  pending.delete(id);
+  const a = [...annotations.values()].find((x) => x.id === id);
+  if (!a) return;
+  annotations.delete(a.cfi_range);
+  void view?.deleteAnnotation({ value: a.cfi_range });
+}
+
+const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
+function textNodes(root: Node): Text[] {
+  const out: Text[] = [];
+  const doc = root.ownerDocument ?? (root as Document);
+  const w = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) out.push(n as Text);
+  return out;
+}
+/** The point `chars` characters into `para` (as `charsInto` counts them); null past its end. */
+function pointAt(para: Element, chars: number): { node: Node; offset: number } | null {
+  let left = chars;
+  for (const t of textNodes(para)) {
+    if (left <= t.data.length) return { node: t, offset: left };
+    left -= t.data.length;
+  }
+  return left === 0 ? { node: para, offset: para.childNodes.length } : null;
+}
+function byOffsets(doc: Document, start: Element, a: DrawAnnotation): Range | null {
+  const an = a.anchor!;
+  const end = an.end_para_id ? doc.getElementById(an.end_para_id) : start;
+  if (!end) return null;
+  const s = pointAt(start, an.start_char);
+  const e = pointAt(end, an.end_char);
+  if (!s || !e) return null;
+  const r = doc.createRange();
+  try {
+    r.setStart(s.node, s.offset);
+    r.setEnd(e.node, e.offset);
+  } catch {
+    return null;
+  }
+  if (a.kind === 'bookmark') return r;
+  const text = squash(r.toString());
+  // Same paragraph, same text: nothing moved (offsets of 0 and 0 from older highlights fail here).
+  if (!text || (an.quote && !text.startsWith(squash(an.quote)) && !squash(an.quote).startsWith(text)))
+    return null;
+  return r;
+}
+/** The quote inside `scope` (rule 44), mapped back onto its text nodes. */
+function byQuote(doc: Document, root: Node, quote: string | null, within?: Range): Range | null {
+  if (!quote?.trim()) return null;
+  const nodes = textNodes(root).filter((n) => !within || within.intersectsNode(n));
+  let text = '';
+  const starts: number[] = [];
+  for (const n of nodes) {
+    starts.push(text.length);
+    text += n.data;
+  }
+  const at = text.indexOf(quote);
+  if (at < 0) return null;
+  const find = (pos: number, end: boolean) => {
+    for (let k = nodes.length - 1; k >= 0; k--)
+      if (end ? starts[k]! < pos : starts[k]! <= pos) return { node: nodes[k]!, offset: pos - starts[k]! };
+    return null;
+  };
+  const s = find(at, false);
+  const e = find(at + quote.length, true);
+  if (!s || !e) return null;
+  const r = doc.createRange();
+  r.setStart(s.node, s.offset);
+  r.setEnd(e.node, e.offset);
+  return r;
+}
+/** Where an annotation that lost its text goes: the start of its paragraph (its first sentence). */
+function paraStart(doc: Document, para: Element, a: DrawAnnotation): Range {
+  if (a.kind !== 'bookmark') return firstSentence(doc, para);
+  const r = doc.createRange();
+  r.setStart(para, 0);
+  return r;
+}
+
+/**
+ * Re-anchors the annotations from another revision that live in this section (rule 44). Only full
+ * text: a locked chapter's peek is skipped (its text is cut), so they wait until it is unlocked.
+ */
+function reanchor(doc: Document, index: number) {
+  if (!pending.size || !view || isGated(index)) return;
+  const chapter = chapterAt(index);
+  for (const a of [...pending.values()]) {
+    const an = a.anchor!;
+    const start = an.start_para_id ? doc.getElementById(an.start_para_id) : null;
+    let range: Range | null = null;
+    let moved = false;
+    if (start) {
+      range = byOffsets(doc, start, a);
+      if (!range) {
+        // The text moved inside the paragraphs it was made on: find the quote there.
+        const end = (an.end_para_id ? doc.getElementById(an.end_para_id) : null) ?? start;
+        const scope = doc.createRange();
+        scope.setStartBefore(start);
+        scope.setEndAfter(end);
+        range = byQuote(doc, scope.commonAncestorContainer, an.quote, scope);
+      }
+      if (!range) {
+        range = paraStart(doc, start, a);
+        moved = true;
+      }
+    } else if (
+      chapter &&
+      an.chapter_uid === chapter.chapter_uid &&
+      !(an.start_para_id && paraIndex.has(an.start_para_id))
+    ) {
+      // The paragraph is gone from this revision: the quote in its chapter, else the chapter's start.
+      range = byQuote(doc, doc.body, an.quote);
+      if (!range) {
+        const first = chapter.paragraphs[0] ? doc.getElementById(chapter.paragraphs[0].id) : null;
+        if (!first) continue;
+        range = paraStart(doc, first, a);
+        moved = true;
+      }
+    }
+    if (!range) continue;
+    const cfi = view.getCFI(index, range);
+    const sp = paraOf(range.startContainer);
+    const ep = paraOf(range.endContainer) ?? sp;
+    pending.delete(a.id);
+    const next: DrawAnnotation = {
+      id: a.id,
+      kind: a.kind,
+      color: a.color,
+      cfi_range: cfi,
+      para_id: sp?.id ?? null,
+    };
+    annotations.set(cfi, next);
+    if (a.kind !== 'bookmark') void view.addAnnotation({ value: cfi });
+    post({
+      type: 'annotation.reanchored',
+      payload: {
+        id: a.id,
+        cfi_range: cfi,
+        chapter_uid: chapter?.chapter_uid ?? an.chapter_uid,
+        start_para_id: sp?.id ?? null,
+        start_char: charsInto(sp, range.startContainer, range.startOffset),
+        end_para_id: ep?.id ?? null,
+        end_char: charsInto(ep, range.endContainer, range.endOffset),
+        moved,
+      },
+    });
+  }
 }
 
 // ─── Highlights and markers (rules 36, 46) ───────────────────────────────────
@@ -717,7 +936,8 @@ async function open(p: Extract<NativeToWeb, { type: 'open' }>['payload']) {
   access = p.access;
   gateRoom = p.gate_room;
   annotations.clear();
-  for (const a of p.annotations) annotations.set(a.cfi_range, a);
+  pending.clear();
+  for (const a of p.annotations) keep(a);
   try {
     const epub = new EPUB(loader);
     book = (await epub.init()) as Book;
@@ -890,18 +1110,16 @@ async function onMessage(raw: unknown) {
       if (m.payload.replace) {
         for (const a of annotations.values()) void view.deleteAnnotation({ value: a.cfi_range });
         annotations.clear();
+        pending.clear();
       }
-      for (const id of m.payload.remove ?? []) {
-        const a = [...annotations.values()].find((x) => x.id === id);
-        if (a) {
-          annotations.delete(a.cfi_range);
-          void view.deleteAnnotation({ value: a.cfi_range });
-        }
-      }
+      for (const id of [...(m.payload.remove ?? []), ...m.payload.list.map((a) => a.id)]) unkeep(id);
       for (const a of m.payload.list) {
-        annotations.set(a.cfi_range, a);
-        if (a.kind !== 'bookmark') void view.addAnnotation({ value: a.cfi_range });
+        keep(a);
+        if (!a.anchor && a.kind !== 'bookmark') void view.addAnnotation({ value: a.cfi_range });
       }
+      // One from another revision may sit in the section on screen already.
+      const c = view.renderer.getContents()[0];
+      if (c && m.payload.list.some((a) => a.anchor)) reanchor(c.doc, c.index);
       return;
     }
     case 'markers.set':

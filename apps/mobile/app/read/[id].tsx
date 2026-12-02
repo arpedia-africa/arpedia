@@ -46,6 +46,7 @@ import {
 } from '../../features/04/ReaderSheets';
 import { chapterNumber, useReader } from '../../features/04/useReader';
 import { useBuyPack } from '../../features/09/buyPack';
+import { useFlag } from '../../features/16/config';
 
 const READER_ORIGIN = 'https://reader.arpedia.invalid/';
 const TOAST_MS = 8000;
@@ -71,11 +72,18 @@ export default function ReaderScreen() {
     const chapter = autoUnlock ? 0 : cardH.chapter + s(16);
     return { preview: payGo ? chapter : cardH.preview + s(16), chapter };
   }, [cardH, autoUnlock, payGo, s]);
-  const r = useReader(id, { gateRoom, startCfi: cfi, payGo, source: from });
+  // Flow 16 rule 27: with Paragraph discussions off there are no markers and no Discuss button.
+  const discussions = useFlag('paragraph_discussions', true);
+  const r = useReader(id, { gateRoom, startCfi: cfi, payGo, source: from, discussions });
   useEffect(() => setAutoUnlockLocal(r.settings.auto_unlock), [r.settings.auto_unlock]);
   useEffect(() => {
     if ((r.state?.paid_credits ?? 0) > 0) setPayGo(true);
   }, [r.state?.paid_credits]);
+  // Flow 16 rule 31: Pay as you read turned Off before this reader started: back to the preview gate.
+  const paygOff = r.state?.pay_as_you_read === false;
+  useEffect(() => {
+    if (paygOff) setPayGo(false);
+  }, [paygOff]);
 
   const [chrome, setChrome] = useState(false);
   const [scrub, setScrub] = useState<number | null>(null);
@@ -168,7 +176,12 @@ export default function ReaderScreen() {
   }, [r.elsewhere, r, toast]);
 
   const st = r.state;
-  const share = useShareToClub(st);
+  // Flow 07 rule 19: a highlight shared to a reading room on this book shows in its Annotations
+  // tab (the message becomes the note).
+  const share = useShareToClub(st, (roomId, name, sel, message) => {
+    void r.highlight(r.settings.highlight_color, message || undefined, sel, roomId);
+    toast({ message: `Shared with ${name}` });
+  });
   const theme = r.settings.theme;
   const ink = readerInk(theme);
   const chapter = st?.chapters.find((c) => c.chapter_uid === r.loc?.chapter_uid) ?? null;
@@ -181,7 +194,7 @@ export default function ReaderScreen() {
   const previewPct =
     st && st.revision.words > 0 && r.manifest?.preview_cut ? r.manifest.preview_cut.percent : 10;
   const perChapter =
-    st && st.chapters.some((c) => c.price_credits > 0)
+    st && !paygOff && st.chapters.some((c) => c.price_credits > 0)
       ? Math.round(
           st.chapters.filter((c) => c.price_credits > 0).reduce((a, c) => a + c.price_credits, 0) /
             st.chapters.filter((c) => c.price_credits > 0).length,
@@ -369,7 +382,13 @@ export default function ReaderScreen() {
     if (!a) return;
     const locked = a.chapter_uid && (r.access[a.chapter_uid] ?? 'locked') === 'locked';
     // A row in a chapter that is locked now opens that chapter's first page and its card (rule 42).
-    r.goTo(locked && a.chapter_uid ? { chapter_uid: a.chapter_uid } : { cfi: a.cfi_range });
+    if (locked && a.chapter_uid) return r.goTo({ chapter_uid: a.chapter_uid });
+    // Made on an older revision and not re-anchored yet: its CFI may point elsewhere, so open its
+    // paragraph (rules 11, 44); the bundle re-anchors it once that page is drawn.
+    const stale = !!a.revision_id && !!st && a.revision_id !== st.revision.id;
+    if (stale && a.start_para_id) return r.goTo({ para_id: a.start_para_id });
+    if (stale && a.chapter_uid) return r.goTo({ chapter_uid: a.chapter_uid });
+    r.goTo({ cfi: a.cfi_range });
   };
 
   const noteAnnotation =
@@ -498,7 +517,7 @@ export default function ReaderScreen() {
                   if (r.selection) return r.clearSelection();
                   setChrome((v) => !v);
                 },
-                onMarker: (para) => startDiscuss(para, null),
+                onMarker: (para) => discussions && startDiscuss(para, null),
                 onAnnotation: (aid, rect) => {
                   // Tap on a highlight: colour, note, discuss, delete (rule 36).
                   const a = r.annotations.find((x) => x.id === aid);
@@ -596,11 +615,15 @@ export default function ReaderScreen() {
             current={r.settings.highlight_color}
             onColor={(c) => void r.highlight(c)}
             onNote={startNote}
-            onDiscuss={() => {
-              const quote = sel.text.slice(0, 500);
-              r.clearSelection();
-              startDiscuss(sel.para_id_start, quote);
-            }}
+            onDiscuss={
+              discussions
+                ? () => {
+                    const quote = sel.text.slice(0, 500);
+                    r.clearSelection();
+                    startDiscuss(sel.para_id_start, quote);
+                  }
+                : undefined
+            }
             onClub={() => (share.start(sel), r.clearSelection())}
             onShare={() => {
               const quote = sel.text.slice(0, 500);
@@ -636,10 +659,14 @@ export default function ReaderScreen() {
               setNoteFor({ clientId: menuAnnotation.client_id });
               setPanel('note');
             }}
-            onDiscuss={() => {
-              setMenuFor(null);
-              startDiscuss(menuAnnotation.start_para_id, menuAnnotation.quote);
-            }}
+            onDiscuss={
+              discussions
+                ? () => {
+                    setMenuFor(null);
+                    startDiscuss(menuAnnotation.start_para_id, menuAnnotation.quote);
+                  }
+                : undefined
+            }
             onDelete={() => void deleteAnnotation(menuAnnotation.client_id)}
           />
         ) : null}

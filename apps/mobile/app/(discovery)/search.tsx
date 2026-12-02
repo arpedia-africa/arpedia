@@ -30,7 +30,7 @@ import {
   type Scope,
   type Suggestion,
 } from '../../features/02/SearchViews';
-import { avatarTone, coverTone, useHome } from '../../features/02/home';
+import { avatarTone, coverTone, homeKey, useHome } from '../../features/02/home';
 import { listBook } from '../../features/02/explore';
 import { discoveryLinks } from '../../features/02/links';
 import { useTrack } from '../../features/02/analytics';
@@ -86,7 +86,7 @@ export default function Search() {
   const draftResult = useSearch(filterOpen ? submitted : null, draftQ);
   const res = result.data;
   const none = !!res && res.counts.all === 0;
-  const close = useCloseMatches(none);
+  const close = useCloseMatches(submitted, none);
   const request = useRequestBook();
   const join = useJoin();
   const askPush = useAskPush();
@@ -98,6 +98,7 @@ export default function Search() {
     onSuccess: (_d, author) => {
       askPush('follow');
       void qc.invalidateQueries({ queryKey: authorKey(author) });
+      void qc.invalidateQueries({ queryKey: homeKey });
     },
   });
 
@@ -190,6 +191,7 @@ export default function Search() {
                   onPick={(i) => {
                     const t = d.trending[i]!;
                     if (t.book_id) openBook(t.book_id, t.query, t.query);
+                    else if (t.author_id) openAuthor(t.author_id, t.query, t.query);
                     else run(t.query);
                   }}
                 />
