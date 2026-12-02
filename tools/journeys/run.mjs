@@ -123,7 +123,7 @@ function runJourney(name, steps) {
           mkdirSync(out, { recursive: true });
           // Values an earlier staff step wrote (the published book's id, price and naira).
           const vars = existsSync(varsFile) ? JSON.parse(readFileSync(varsFile, 'utf8')) : {};
-          sh('node', [
+          const argv = [
             'tools/maestro-widths.mjs',
             join(maestroDir, step.maestro),
             w,
@@ -131,7 +131,18 @@ function runJourney(name, steps) {
             serial,
             `--test-output-dir=${out}`,
             ...Object.entries(vars).map(([k, v]) => `--env=${k}=${v}`),
-          ]);
+          ];
+          const started = Date.now();
+          try {
+            sh('node', argv);
+          } catch (e) {
+            // On hosted emulators Maestro sometimes stops before its first command (driver not ready,
+            // 07-rooms on 2 Dec). No app check can fail that fast (the first one waits 90 s), so
+            // run the file once more. Any later failure is real and is not retried.
+            if (Date.now() - started > 20_000) throw e;
+            console.log('↻ Maestro stopped before running a step; trying once more');
+            sh('node', argv);
+          }
         } else {
           sh('node', step.node);
         }

@@ -22,6 +22,13 @@ adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher >/dev/n
 # Book upload checks (11-author, the author journey) pick maestro-book.epub from Downloads.
 node tools/make-test-epub.mjs "$RUNNER_TEMP/maestro-book.epub" | tee -a "$LOG"
 adb push "$RUNNER_TEMP/maestro-book.epub" /sdcard/Download/maestro-book.epub | tee -a "$LOG"
+# 11-author picks a cover from Android's photo picker ("Photo taken on…"), which lists only scanned
+# camera photos: put one in the camera folder and scan it in.
+adb shell mkdir -p /sdcard/DCIM/Camera
+adb push tools/journeys/cover.png /sdcard/DCIM/Camera/maestro-cover.png | tee -a "$LOG"
+adb shell content call --method scan_volume --uri content://media --arg external_primary >/dev/null 2>&1 || true
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+  -d file:///sdcard/DCIM/Camera/maestro-cover.png >/dev/null 2>&1 || true
 # Warm up: the first cold start on a hosted emulator can take over a minute.
 adb shell monkey -p com.arpedia.reader -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 60
