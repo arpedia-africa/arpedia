@@ -42,6 +42,8 @@ export interface Mail {
   key: string;
   user_id: string;
   vars: Record<string, string>;
+  /** sanction_notice: the decision the email's appeal link is for (spec check 14-20). */
+  appeal_action?: string;
 }
 export interface Plan {
   push: Push[];
@@ -71,6 +73,7 @@ const STAFF_ROLE: Record<string, string> = {
   claim_new: 'publisher',
   claim_deadline: 'publisher',
   system_alert: 'operations_admin',
+  ticket_late: 'support',
 };
 
 /** Finance alerts from flow 09's payments_out queue. */
@@ -82,6 +85,15 @@ const FINANCE_ALERT: Record<string, [subject: string, message: string]> = {
   duplicate_charge: [
     'A reader was charged twice within a minute',
     'The second charge is waiting in Refunds as "Refund the duplicate".',
+  ],
+  // Flow 09 store_reconcile (weekly).
+  store_unmatched: [
+    'Store payments do not match our records',
+    "This week's check found payments that Google Play or Flutterwave and Arpedia disagree on. See Credits → Anomalies.",
+  ],
+  store_reconcile_failed: [
+    "This week's store payment check did not run",
+    'Google Play or Flutterwave did not answer the weekly check. It runs again next Monday.',
   ],
 };
 
@@ -178,7 +190,14 @@ export function plan(n: Notice, l: Lookup): Plan {
       );
       break;
     case 'tip_received':
-      notice(`${sender} tipped you`, `${str(n.credits)} credits for ${book}`, earnings);
+      // A tip from the author profile (flow 08, `tip_author_profile`) has no book.
+      notice(
+        `${sender} tipped you`,
+        id(n.book_id)
+          ? `${str(n.credits)} credits for ${book}`
+          : `${str(n.credits)} credits from your profile`,
+        earnings,
+      );
       break;
     case 'post_liked':
       social(`${sender} liked your post`, 'Open to see it', post);
@@ -230,6 +249,15 @@ export function plan(n: Notice, l: Lookup): Plan {
         screen: 'plans',
       });
       break;
+    case 'credits_granted': {
+      // Flow 14 rule 38: sent only once a staff grant is in the balance (never while it waits).
+      const credits = str(n.credits).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      notice(`We added ${credits} credits to your account`, firstLine(n.message) || 'Enjoy your reading', {
+        kind: 'screen',
+        screen: 'credits',
+      });
+      break;
+    }
     case 'renewal_reminder': {
       const plan = str(n.plan).replace(/^./, (c) => c.toUpperCase());
       const date = day(n.period_end);
@@ -341,6 +369,18 @@ export function plan(n: Notice, l: Lookup): Plan {
     case 'sent_back_reminder':
       notice(`${book} is waiting for your changes`, 'Open Studio to send it back to us', studio);
       break;
+    case 'screening_skipped':
+      // Rule 25: a plagiarism or content-policy check could not run; the book was not blocked.
+      staff(
+        'operations_admin',
+        'A book check was skipped',
+        `${book}: the ${(Array.isArray(n.checks) ? n.checks.map(str) : [])
+          .map((c) => (c === 'plagiarism' ? 'plagiarism' : 'content policy'))
+          .join(
+            ' and ',
+          )} check could not run (the provider did not answer). Look at the book before it goes live.`,
+      );
+      break;
     case 'desk_job':
     case 'pipeline_late':
     case 'fast_lane_problem': {
@@ -367,6 +407,18 @@ export function plan(n: Notice, l: Lookup): Plan {
         n.severity === 'high' ? undefined : 'high_severity_reports',
       );
       break;
+    case 'ticket_late': {
+      // Flow 14 rule 35: one alert per sla_watch run, however many tickets went late.
+      const count = Number(n.count) || 1;
+      staff(
+        'support',
+        count === 1
+          ? 'A support ticket is past its first-reply time'
+          : `${count} support tickets are past their first-reply time`,
+        `First replies are promised within 1 day.${n.oldest_ref ? ` Oldest: ${str(n.oldest_ref)}.` : ''} Open Support in the console.`,
+      );
+      break;
+    }
     case 'claim_new':
       staff(
         'publisher',
@@ -396,7 +448,8 @@ export function plan(n: Notice, l: Lookup): Plan {
         `Payment alert: ${str(n.alert) || 'unknown'}`,
         'See Credits → Anomalies.',
       ];
-      staff('finance', subject, `${message} Transaction ${str(n.transaction_id)}.`);
+      const txn = str(n.transaction_id);
+      staff('finance', subject, txn ? `${message} Transaction ${txn}.` : message);
       break;
     }
     case 'export_ready': {
@@ -412,17 +465,20 @@ export function plan(n: Notice, l: Lookup): Plan {
       break;
     }
     case 'payout_alert':
-      // Flow 13 writes its own copy (payout reminder, stuck transfers, failed payouts).
+      // Flow 13 writes its own copy (payout reminder, stuck, retrying and failed transfers).
       staff(
         'finance',
         str(n.subject) || 'Payout alert',
         str(n.message) || 'Open Royalties in the console.',
-        n.alert === 'payout_failed' || n.alert === 'transfer_stuck' ? 'failed_payouts' : undefined,
+        ['payout_failed', 'transfer_stuck', 'payout_retrying'].includes(str(n.alert))
+          ? 'failed_payouts'
+          : undefined,
       );
       break;
     case 'sanction_notice':
       typed('moderation_notice');
       email('sanction_notice', { message: str(n.message) });
+      if (id(n.action_id) && mail.length) mail[mail.length - 1]!.appeal_action = n.action_id as string;
       break;
     case 'reporter_notice':
       for (const u of ids(n.user_ids)) typed('report_actioned', {}, undefined, u);
@@ -472,6 +528,43 @@ async function verifyLink(env: Env, db: Db, userId: string): Promise<string | nu
   if (error) throw error;
   if (typeof data !== 'string') return null;
   return `${env.PUBLIC_API_URL.replace(/\/+$/, '')}/v1/email-verify?t=${data}`;
+}
+
+/**
+ * Flow 09 analytics (spec check 09-12): `renewal_reminder_sent` once the reminder is handed over,
+ * through the flow 15 outbox like the other server events. Never fails the notice.
+ */
+async function reminderSent(db: Db, n: Notice) {
+  try {
+    const { error } = await db.from('analytics_outbox').insert({
+      event: 'renewal_reminder_sent',
+      distinct_id: str(n.user_id) || 'system',
+      props: { source: 'server', plan: str(n.plan) || null },
+    });
+    if (error) throw error;
+  } catch (e) {
+    console.error('[notify] renewal_reminder_sent', e instanceof Error ? e.message : e);
+  }
+}
+
+/** Where the decision email sends someone who can't sign in (a suspension or ban) to appeal. */
+export const APPEAL_FALLBACK = 'Write to support@arpedia.africa.';
+
+/**
+ * A one-time appeal link for the decision (flow 14 rule 22), or the fallback when it can't be
+ * appealed any more. Like the verify link, a deployed Worker without PUBLIC_API_URL fails the notice.
+ */
+async function appealLink(env: Env, db: Db, userId: string, action?: string): Promise<string> {
+  if (!action) return APPEAL_FALLBACK;
+  if (!env.PUBLIC_API_URL) {
+    if (env.APP_ENV === 'staging' || env.APP_ENV === 'production')
+      throw new Error('PUBLIC_API_URL is not set');
+    return APPEAL_FALLBACK;
+  }
+  const { data, error } = await db.rpc('issue_appeal_link', { p_user: userId, p_action: action });
+  if (error) throw error;
+  if (typeof data !== 'string') return APPEAL_FALLBACK;
+  return `${env.PUBLIC_API_URL.replace(/\/+$/, '')}/v1/appeal?t=${data}`;
 }
 
 async function lookup(db: Db, n: ReturnType<typeof needs>): Promise<Lookup> {
@@ -530,8 +623,11 @@ export async function deliverNotices(
           if (!link) continue;
           m.vars.link = link;
         }
+        if (m.key === 'sanction_notice')
+          m.vars.appeal_url = await appealLink(env, db, m.user_id, m.appeal_action);
         await sendMail(env, db, m.key, u.email, { first_name: u.first_name, ...m.vars }, m.user_id);
       }
+      if (n.kind === 'renewal_reminder') await reminderSent(db, n);
       out.push(true);
     } catch (e) {
       console.error('[notify]', n.kind, e);

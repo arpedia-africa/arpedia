@@ -3,8 +3,12 @@
 //   POST /v1/earnings/bank-account/resolve     author {bank_code, account_number} → the bank's account name
 //   POST /v1/earnings/bank-account             author {bank_code, account_number}: resolve the name at
 //        Flutterwave, encrypt the number, score the name against the legal name, submit_bank_account
+//   PUT  /v1/earnings/id-document              author, after Ask for document (rule 22): the body is a JPEG,
+//        PNG or PDF up to 10 MB; sealed with the payout account key into R2 id-documents/<author>/
+//   GET  /v1/earnings/bank-accounts/:id/document  Finance / Super admin: that ID document, opened
 //   GET  /v1/earnings/flutterwave/balance      Finance / Super admin: NGN balance, feeds prepare_cycle
 //   POST /v1/earnings/flutterwave/webhook      transfer events (verif-hash), re-queried by transfer id
+//   /v1/earnings/statements/…                  statement PDFs (./statements.ts)
 // Cron: drainPayouts (every minute) sends queued transfers with the payout reference as idempotency
 // key; pollPendingPayouts (hourly) re-queries transfers pending over 48 hours and raises the ones
 // still unsettled to Finance; payoutReminder (daily) tells Finance 3 days before payout day about
@@ -30,8 +34,16 @@ import { serviceDb } from '../../db';
 import type { AppEnv, Env } from '../../env';
 import { rpcError, userDb } from '../12/http';
 import { deliverNotices } from '../15/notify';
-import { failedAlert, reminderAlert, stuckAlert, type PayoutAlert, type ReminderDue } from './alerts';
+import {
+  failedAlert,
+  reminderAlert,
+  retryAlert,
+  stuckAlert,
+  type PayoutAlert,
+  type ReminderDue,
+} from './alerts';
 import { FlwError, payoutClient, type PayoutClient } from './flutterwave';
+import statements from './statements';
 
 type Db = SupabaseClient<Database>;
 
@@ -137,6 +149,79 @@ earnings.post('/bank-account', requireUser, async (c) => {
   });
   if (error) return rpcError(c, error);
   return c.json({ ...(data as object), account_name: r.name, match_score: score });
+});
+
+// ─── ID document (rule 22, spec check 13-14) ───────────────────────────────
+export const ID_DOCUMENT_MAX = 10 * 1024 * 1024;
+const ID_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' } as const;
+type IdType = keyof typeof ID_TYPES;
+const CONTENT_TYPE = Object.fromEntries(Object.entries(ID_TYPES).map(([t, e]) => [e, t])) as Record<
+  string,
+  IdType
+>;
+const idDocumentAad = (authorId: string) => `id-document:${authorId}`;
+
+/** What the bytes really are (author uploads are untrusted; the declared type must match). */
+export function sniffIdDocument(b: Uint8Array): IdType | null {
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((x, i) => b[i] === x))
+    return 'image/png';
+  if (b.length >= 5 && String.fromCharCode(...b.slice(0, 5)) === '%PDF-') return 'application/pdf';
+  return null;
+}
+
+earnings.put('/id-document', requireUser, async (c) => {
+  const key = accountKey(c.env);
+  if (!key) return c.json({ error: 'not_configured' }, 503);
+  const declared = (c.req.header('Content-Type') ?? '').split(';')[0]!.trim().toLowerCase();
+  if (!(declared in ID_TYPES)) return c.json({ error: 'unsupported_type' }, 415);
+  const size = Number(c.req.header('Content-Length') ?? NaN);
+  if (Number.isFinite(size) && size > ID_DOCUMENT_MAX) return c.json({ error: 'file_too_large' }, 413);
+  const body = new Uint8Array(await c.req.arrayBuffer());
+  if (body.length === 0) return c.json({ error: 'empty' }, 400);
+  if (body.length > ID_DOCUMENT_MAX) return c.json({ error: 'file_too_large' }, 413);
+  if (sniffIdDocument(body) !== declared) return c.json({ error: 'unsupported_type' }, 415);
+
+  const author = c.var.user.sub;
+  const objectKey = `id-documents/${author}/${crypto.randomUUID()}.${ID_TYPES[declared as IdType]}`;
+  await c.env.BOOKS.put(objectKey, await sealFile(key, body, idDocumentAad(author)), {
+    httpMetadata: { contentType: 'application/octet-stream' },
+  });
+  const db = serviceDb(c.env);
+  const { data, error } = await db.rpc('record_id_document', { p_author: author, p_key: objectKey });
+  if (error) {
+    await c.env.BOOKS.delete(objectKey);
+    if (error.message === 'no_document_requested') return c.json({ error: 'no_document_requested' }, 409);
+    return rpcError(c, error);
+  }
+  const r = data as { previous_key: string | null; uploaded_at: string };
+  if (r.previous_key) await c.env.BOOKS.delete(r.previous_key);
+  return c.json({ uploaded_at: r.uploaded_at });
+});
+
+earnings.get('/bank-accounts/:id/document', requireUser, async (c) => {
+  const id = c.req.param('id');
+  if (!z.uuid().safeParse(id).success) return c.json({ error: 'not_found' }, 404);
+  const key = accountKey(c.env);
+  if (!key) return c.json({ error: 'not_configured' }, 503);
+  // As the caller: admin_bank_account lets in Finance and Super admins only.
+  const { data, error } = await userDb(c).rpc('admin_bank_account', { p_account: id });
+  if (error) return error.message === 'not_found' ? c.json({ error: 'not_found' }, 404) : rpcError(c, error);
+  const a = data as { author_id: string; id_document_key: string | null };
+  const objectKey = a.id_document_key;
+  if (!objectKey?.startsWith(`id-documents/${a.author_id}/`)) return c.json({ error: 'not_found' }, 404);
+  const obj = await c.env.BOOKS.get(objectKey);
+  if (!obj) return c.json({ error: 'not_found' }, 404);
+  const plain = await openFile(key, new Uint8Array(await obj.arrayBuffer()), idDocumentAad(a.author_id));
+  const ext = objectKey.slice(objectKey.lastIndexOf('.') + 1);
+  return new Response(plain, {
+    headers: {
+      'Content-Type': CONTENT_TYPE[ext] ?? 'application/octet-stream',
+      'Content-Disposition': `inline; filename="id-document.${ext}"`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
 });
 
 // ─── Staff: Flutterwave balance (prepare_cycle) ─────────────────────────────
@@ -262,6 +347,12 @@ export async function sendPayout(
     if (eErr) throw new Error(`payout_transfer_error: ${eErr.message}`, { cause: e });
     // No delay back: that was the third error and the payout is now failed (rule 20).
     if (delay == null) await alert(failedAlert(p.reference, p.amount_kobo, reason));
+    else {
+      // The run is paused, retrying: Finance hears once per outage (13-11).
+      const { data: tell, error: aErr } = await db.rpc('payout_retry_alert', { p_payout: p.payout_id });
+      if (aErr) console.error('payout_retry_alert', p.reference, aErr.message);
+      else if (tell) await alert(retryAlert(p.reference, reason, delay));
+    }
     return false;
   }
 
@@ -359,5 +450,7 @@ export async function payoutReminder(
   const balance = client ? await client.balanceKobo().catch(() => null) : null;
   await alert(reminderAlert(data as unknown as ReminderDue, balance));
 }
+
+earnings.route('/statements', statements);
 
 export default earnings;
