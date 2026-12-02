@@ -1,5 +1,7 @@
-# Flow 06: log in as the seeded reader, open Community (All, Unread, Groups), Discover,
-# open Grace Readers, send a message, open message actions, open the report sheet and cancel.
+# Flow 06: log in as the seeded reader, open Community (All, Unread, Groups), join Faith & Books
+# from Discover, open Grace Readers, send a message, react to Chioma's message, report it with
+# Also block, then Blocked people: Unblock, Undo (blocked again), Unblock (left unblocked for the
+# next width). Later widths find Faith & Books joined and the message already reported.
 # Needs the local stack (Supabase + api Worker + chat Worker) behind the app, freshly reset
 # (`pnpm db:reset`): Ngozi has 4 unread conversations.
 # Run: maestro test apps/mobile/.maestro/06-community.yaml -e WIDTH=375
@@ -56,6 +58,24 @@ appId: com.arpedia.reader
     visible: 'Faith & Books'
     timeout: 15000
 - takeScreenshot: com-${WIDTH}-discover
+- runFlow:
+    when:
+      visible:
+        text: 'Join'
+        childOf:
+          text: 'Faith & Books, .*'
+    commands:
+      - tapOn:
+          text: 'Join'
+          childOf:
+            text: 'Faith & Books, .*'
+- extendedWaitUntil:
+    visible:
+      text: 'Joined'
+      childOf:
+        text: 'Faith & Books, .*'
+    timeout: 15000
+- takeScreenshot: com-${WIDTH}-joined
 - tapOn: 'Back'
 
 # s-channel: send a message over the live socket
@@ -73,16 +93,65 @@ appId: com.arpedia.reader
     visible: 'Maestro says hello'
     timeout: 15000
 
-# s-msg-actions on someone else's message, then s-report (Cancel sends nothing)
+# s-msg-actions on someone else's message: react (the sheet closes at once)
 - longPressOn: 'Chioma.*'
 - extendedWaitUntil:
     visible: 'Report or block'
     timeout: 10000
 - assertNotVisible: 'Delete'
 - takeScreenshot: com-${WIDTH}-actions
+- tapOn: 'Thumbs up'
+- extendedWaitUntil:
+    notVisible: 'Report or block'
+    timeout: 10000
+- takeScreenshot: com-${WIDTH}-reacted
+
+# s-report with Also block: Send report, the sheet closes, Chioma's messages hide.
+# A later width has already reported this message: "You already reported this." and Cancel.
+- longPressOn: 'Chioma.*'
+- extendedWaitUntil:
+    visible: 'Report or block'
+    timeout: 10000
 - tapOn: 'Report or block.*'
 - assertVisible: 'Why are you reporting this?'
 - tapOn: 'Spam or scam'
+- tapOn: 'Also block Chioma'
 - takeScreenshot: com-${WIDTH}-report
-- tapOn: 'Cancel'
-- assertNotVisible: 'Why are you reporting this?'
+- tapOn: 'Send report'
+- assertVisible:
+    text: 'Report sent.*|You already reported this.'
+    optional: true
+- runFlow:
+    when:
+      visible: 'Why are you reporting this?'
+    commands:
+      - tapOn: 'Cancel'
+- extendedWaitUntil:
+    notVisible: 'Why are you reporting this?'
+    timeout: 15000
+
+# s-blocked: Unblock shows a 5 s Undo; Undo blocks again with the same date and source.
+- openLink: arpedia://blocked
+- extendedWaitUntil:
+    visible: 'Blocked people'
+    timeout: 30000
+- runFlow:
+    when:
+      visible: 'Chioma Okafor'
+    commands:
+      - takeScreenshot: com-${WIDTH}-blocked
+      - tapOn: 'Unblock'
+      - extendedWaitUntil:
+          visible: 'Undo'
+          timeout: 10000
+      - tapOn: 'Undo'
+      - extendedWaitUntil:
+          visible: 'Chioma Okafor'
+          timeout: 15000
+      - assertVisible: 'Blocked .* . from Grace Readers'
+      - takeScreenshot: com-${WIDTH}-undo
+      # Leave Chioma unblocked, so the next width can long-press her message again.
+      - tapOn: 'Unblock'
+      - extendedWaitUntil:
+          notVisible: 'Chioma Okafor'
+          timeout: 15000

@@ -12,6 +12,7 @@ import {
   afterSignIn,
   isAccountDeleted,
   isNetworkError,
+  offlineNow,
   registerDevice,
 } from '../../features/01/session';
 import { onboardingClock } from '../../features/01/steps';
@@ -56,6 +57,10 @@ export default function Signup() {
     running.current = true;
     setBusy('password');
     try {
+      if (await offlineNow()) {
+        setErrors({ form: COPY.offline });
+        return;
+      }
       const { data, error } = await supabase.auth.signUp({
         email: values.email.trim(),
         password: values.password,
