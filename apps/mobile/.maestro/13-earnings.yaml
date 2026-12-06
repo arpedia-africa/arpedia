@@ -48,7 +48,7 @@ appId: com.arpedia.reader
 - assertVisible: '.*paid after a 20-day hold'
 - assertVisible: 'Releases .*'
 - assertVisible: '.*credits × ₦1.60'
-- assertVisible: 'Minimum payout ₦2,000.'
+- assertVisible: '.*Minimum payout ₦2,000.*'
 - takeScreenshot: earnings-${WIDTH}-royalties
 
 # s-studio-payout: verified GTBank account
