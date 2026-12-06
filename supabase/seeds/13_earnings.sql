@@ -4,6 +4,12 @@
 -- has none (held). Spends come from two demo readers so the seeded readers' balances don't change.
 -- Account numbers are encrypted with the local-only Worker key (PAYOUT_ACCOUNT_KEY unset).
 
+-- Validation-only settings for the hosted alternate-copy phone check.
+insert into public.earning_settings
+  (hold_days, min_payout_kobo, payout_day, gift_loop_detection, note)
+values
+  (20, 200000, 10, true, 'Hosted alternate-settings visual check');
+
 -- Authors without a profile yet (seed.sql makes them authors; flow 11 seeds Ifeoma and Chioma).
 insert into public.author_profiles (user_id, pen_name, bio, location, status, approved_at, legal_name)
 values

@@ -30,6 +30,13 @@ appId: com.arpedia.reader
     visible: 'Home'
     timeout: 30000
 
+# s-studio-home: capture the Earnings shortcut with the alternate payout settings.
+- openLink: arpedia://studio
+- extendedWaitUntil:
+    visible: 'Author Studio'
+    timeout: 15000
+- takeScreenshot: earnings-${WIDTH}-home-alt
+
 # s-studio-royalties: the paid month shows Paid, last month shows its release date
 - openLink: arpedia://studio/earnings
 - extendedWaitUntil:
@@ -38,6 +45,7 @@ appId: com.arpedia.reader
 - extendedWaitUntil:
     visible: 'Paid'
     timeout: 15000
+- assertVisible: '.*paid after a 20-day hold'
 - assertVisible: 'Releases .*'
 - assertVisible: '.*credits × ₦1.60'
 - takeScreenshot: earnings-${WIDTH}-royalties
@@ -49,6 +57,8 @@ appId: com.arpedia.reader
     timeout: 15000
 - assertVisible: 'GTBank ···· 4471'
 - assertVisible: 'Verified'
+- assertVisible: '10th of each month'
+- assertVisible: '₦2,000'
 - takeScreenshot: earnings-${WIDTH}-payout
 
 # Bank change sheet: pick a bank, type a number, the bank's name shows before saving
