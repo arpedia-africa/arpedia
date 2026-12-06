@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import NetInfo from '@react-native-community/netinfo';
 import type { Session } from '@supabase/supabase-js';
 import { useQuery } from '@tanstack/react-query';
 import * as Application from 'expo-application';
@@ -187,6 +188,18 @@ export const COPY = {
   banned:
     'Your account has been closed for breaking our community rules. You can appeal from the email we sent.',
 };
+
+/**
+ * True only when the phone says it has no connection (airplane mode, no Wi-Fi or data). Sign-up and
+ * log-in show the offline message before trying, so it never depends on how a request fails.
+ */
+export async function offlineNow() {
+  try {
+    return (await NetInfo.fetch()).isConnected === false;
+  } catch {
+    return false;
+  }
+}
 
 /** Network failures from supabase-js surface as fetch TypeErrors or status 0. */
 export const isNetworkError = (e: unknown) => {

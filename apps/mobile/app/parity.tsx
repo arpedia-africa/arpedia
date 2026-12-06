@@ -855,6 +855,7 @@ function Flow11({ page }: { page: Page }) {
         <StudioEarningsView
           sub="October · paid after a 30-day hold"
           total="₦162,752"
+          minimumPayout="₦1,000"
           state="ready"
           onBack={noop}
           onRetry={noop}

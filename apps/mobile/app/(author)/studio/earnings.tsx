@@ -71,6 +71,7 @@ export default function StudioEarnings() {
       <StudioEarningsView
         sub={d ? `${monthName(d.month.month)} · paid after a ${hold}` : `Paid after a ${hold}`}
         total={d ? formatKobo(d.month.earned_kobo) : ''}
+        minimumPayout={formatKobo(rules.minPayoutKobo)}
         rows={d ? splitRows(d.month, d.kobo_per_credit) : []}
         payouts={d ? d.history.filter((m) => m.earned_kobo > 0).map(toRow) : []}
         state={state}
