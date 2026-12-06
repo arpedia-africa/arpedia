@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const plugin = createRequire(import.meta.url)('../../apps/mobile/plugins/google-services.js');
@@ -20,7 +20,7 @@ const both = write('both.json', { client: [client('com.arpedia.reader'), client(
 describe('google-services.json for release builds', () => {
   it('reads GOOGLE_SERVICES_JSON, relative to apps/mobile, else apps/mobile/google-services.json', () => {
     expect(googleServicesPath({ GOOGLE_SERVICES_JSON: prod }, '/m')).toBe(prod);
-    expect(googleServicesPath({ GOOGLE_SERVICES_JSON: 'x/gs.json' }, '/m')).toBe(join('/m', 'x/gs.json'));
+    expect(googleServicesPath({ GOOGLE_SERVICES_JSON: 'x/gs.json' }, '/m')).toBe(resolve('/m', 'x/gs.json'));
     expect(googleServicesPath({}, '/m')).toBe(join('/m', 'google-services.json'));
   });
 

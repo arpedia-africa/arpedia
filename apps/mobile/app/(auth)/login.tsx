@@ -15,6 +15,7 @@ import {
   isAccountDeleted,
   isNetworkError,
   isRateLimited,
+  offlineNow,
 } from '../../features/01/session';
 
 export default function Login() {
@@ -50,6 +51,11 @@ export default function Login() {
     running.current = true;
     setBusy('password');
     try {
+      if (await offlineNow()) {
+        track('login_failed', { reason: 'network' });
+        setErrors({ form: COPY.offline });
+        return;
+      }
       const { data, error } = await signInWithPassword(values.email.trim(), values.password);
       if (error) {
         const reason = isNetworkError(error) ? 'network' : isRateLimited(error) ? 'rate_limited' : 'wrong';

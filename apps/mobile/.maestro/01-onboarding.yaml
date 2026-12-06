@@ -1,5 +1,8 @@
 # Flow 01: sign up with email, pick genres, pick a colour, choose reader,
 # skip the profile, tap ✕ on the paywall, land on Home.
+# Done when 3 on the way: wrong password (Log in), short password, existing email and offline
+# (Create account) each show their message under the right field or button. Done when 1: closing
+# the app mid-onboarding and opening it again resumes at the saved step.
 # Needs the local stack (Supabase + api Worker) behind the app.
 # Run: maestro test apps/mobile/.maestro/01-onboarding.yaml -e WIDTH=375
 # All widths: node tools/maestro-widths.mjs apps/mobile/.maestro/01-onboarding.yaml
@@ -15,22 +18,76 @@ appId: com.arpedia.reader
           visible: 'Welcome back'
           timeout: 90000
 - takeScreenshot: onb-${WIDTH}-login
+
+# Wrong password: one try (the Worker locks after 5), message under Password.
+- tapOn: 'you@example.com'
+- inputText: 'ngozi@example.com'
+- hideKeyboard
+- tapOn: 'Your password'
+- inputText: 'not-her-password'
+- hideKeyboard
+- tapOn: 'Log in'
+- extendedWaitUntil:
+    visible: 'That email and password don.t match.'
+    timeout: 30000
+- assertVisible: 'Welcome back'
+- takeScreenshot: onb-${WIDTH}-login-wrong
+
 - tapOn: 'Create an account'
 - assertVisible: 'Create your account'
 - tapOn: 'Ada Writer'
 - eraseText: 40
 - inputText: 'Ada Writer'
 - hideKeyboard
+
+# Existing email (a seeded reader) with a too-short password.
 - tapOn: 'you@example.com'
-- inputRandomEmail
+- inputText: 'ngozi@example.com'
 # 320 dp: the keyboard covers the next field, so a tap would land on a key. Close it first.
 - hideKeyboard
+- tapOn: 'Show password'
 - tapOn: 'At least 8 characters'
-- eraseText: 40
+- inputText: 'short'
+- hideKeyboard
+- tapOn: 'Create account'
+# Short password: the line under Password turns into the error and nothing is sent.
+- assertVisible: 'Use at least 8 characters.'
+- assertVisible: 'Create your account'
+- takeScreenshot: onb-${WIDTH}-signup-short
+- tapOn: 'short'
+- eraseText: 20
 - inputText: 'arpedia-e2e'
 - hideKeyboard
-- takeScreenshot: onb-${WIDTH}-signup
 - tapOn: 'Create account'
+# Existing email: the line under Email offers Log in instead.
+- extendedWaitUntil:
+    visible: 'This email already has an account.*'
+    timeout: 30000
+- assertVisible: 'Create your account'
+- takeScreenshot: onb-${WIDTH}-signup-taken
+
+# A new email, offline: the message shows under the button and no account is made.
+- tapOn: 'ngozi@example.com'
+- eraseText: 40
+- inputRandomEmail
+- hideKeyboard
+- setAirplaneMode: enabled
+- tapOn: 'Create account'
+- extendedWaitUntil:
+    visible: 'No connection. Check your network and try again.'
+    timeout: 15000
+- assertVisible: 'Create your account'
+- takeScreenshot: onb-${WIDTH}-signup-offline
+- setAirplaneMode: disabled
+- takeScreenshot: onb-${WIDTH}-signup
+# The phone can take a few seconds to say it is back online: try again until s-interests opens.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: 'Create account'
+      - extendedWaitUntil:
+          visible: 'Choose the genres you love'
+          timeout: 20000
 
 # s-interests (step 1)
 - extendedWaitUntil:
@@ -53,6 +110,22 @@ appId: com.arpedia.reader
 - tapOn: 'Continue'
 
 # s-profile-setup (step 3)
+- assertVisible: 'Complete your profile'
+
+# Close the app mid-onboarding and open it again: it resumes at the saved step (the role save may
+# still be on its way, so the step before it also counts), never Log in or Home.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Complete your profile|How will you use Arpedia.'
+    timeout: 60000
+- takeScreenshot: onb-${WIDTH}-resumed
+- runFlow:
+    when:
+      visible: 'How will you use Arpedia.'
+    commands:
+      - tapOn: "I'm a reader"
+      - tapOn: 'Continue'
 - assertVisible: 'Complete your profile'
 - takeScreenshot: onb-${WIDTH}-profile
 - tapOn: 'Skip for now'
