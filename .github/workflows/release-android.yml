@@ -110,11 +110,11 @@ jobs:
       - name: Build and upload to Play internal
         working-directory: apps/mobile
         env:
-          ANDROID_KEYSTORE_PATH: upload.keystore
+          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/apps/mobile/upload.keystore
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          PLAY_JSON_KEY_PATH: play.json
+          PLAY_JSON_KEY_PATH: ${{ github.workspace }}/apps/mobile/play.json
         run: bundle exec fastlane android internal
       - name: Keep the bundle for preflight
         uses: actions/upload-artifact@v4
@@ -159,7 +159,7 @@ jobs:
       - name: fastlane android ${{ inputs.lane }}
         working-directory: apps/mobile
         env:
-          PLAY_JSON_KEY_PATH: play.json
+          PLAY_JSON_KEY_PATH: ${{ github.workspace }}/apps/mobile/play.json
           LANE: ${{ inputs.lane }}
           PERCENT: ${{ inputs.percent }}
         run: |
