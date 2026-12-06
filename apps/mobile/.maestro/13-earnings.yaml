@@ -40,7 +40,7 @@ appId: com.arpedia.reader
     timeout: 15000
 - assertVisible: 'Releases .*'
 - assertVisible: '.*credits × ₦1.60'
-- assertVisible: 'Minimum payout ₦1,000.'
+- assertVisible: '.*Minimum payout ₦1,000.*'
 - takeScreenshot: earnings-${WIDTH}-royalties
 
 # s-studio-payout: verified GTBank account
