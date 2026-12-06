@@ -71,6 +71,11 @@ platform :android do
       next code
     end
     expo_prebuild("android")
+    gradle_file = File.expand_path("../android/app/build.gradle", __dir__)
+    source = File.read(gradle_file)
+    updated = source.sub(/^([ \t]*versionCode[ \t]+)\d+[ \t]*$/, "\\1#{code}")
+    UI.user_error!("Could not set Android versionCode in generated build.gradle") if updated == source && !source.match?(/^[ \t]*versionCode[ \t]+#{code}[ \t]*$/)
+    File.write(gradle_file, updated)
     keystore = File.expand_path(ENV.fetch("ANDROID_KEYSTORE_PATH"))
     gradle(
       project_dir: "android",
