@@ -556,6 +556,7 @@ export interface PayoutRow {
 export function StudioEarningsView({
   sub,
   total,
+  minimumPayout,
   rows,
   payouts,
   state,
@@ -565,6 +566,7 @@ export function StudioEarningsView({
 }: {
   sub: string;
   total: string;
+  minimumPayout: string;
   rows: KeyValueRow[];
   payouts: PayoutRow[];
   state: 'ready' | 'loading' | 'offline' | 'failed';
@@ -621,7 +623,7 @@ export function StudioEarningsView({
             <Text size={12} color="ink3" style={{ lineHeight: s(12) * 1.4 }}>
               Readers who pay as they read pay chapter by chapter, so someone who stops halfway pays half.
               Readers who unlock all pay the whole price up front. Your own reading and refunds don’t count.
-              Minimum payout ₦1,000.
+              Minimum payout {minimumPayout}.
             </Text>
           </View>
           <Section title="Payouts" style={{ paddingBottom: s(28) }}>
