@@ -47,6 +47,7 @@
     },
     "production": {
       "name": "arpedia-chat",
+      "routes": [{ "pattern": "chat.arpedia.africa", "custom_domain": true }],
       "vars": { "APP_ENV": "production", "SUPABASE_URL": "https://lzrctrkuvkeftujqiqbn.supabase.co" },
       "durable_objects": {
         "bindings": [
