@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import {
   fwSubscriptionKey,
   normalizeFlutterwaveCharge,
@@ -74,12 +74,23 @@ payments.post('/revenuecat', async (c) => {
   return c.json({ ok: true, duplicate: res.duplicate ?? false, outcome: res.outcome });
 });
 
-// Local test store (flow 17 whole-app check): until the RevenueCat SDK lands, a local build
-// (EXPO_PUBLIC_TEST_STORE) "buys" through here. It builds the event Google Play + RevenueCat would
-// send and applies it through the same normalise + ingest path as the webhook. Never on staging or
-// production: anything but APP_ENV local answers 404.
+/**
+ * The test store answers locally, and on staging only while the Worker secret TEST_STORE is "1"
+ * (owner decision, 24 Nov: the staging test build). Never on production, whatever the secret says.
+ */
+export const testStoreOpen = (env: Pick<Env, 'APP_ENV' | 'TEST_STORE'>) =>
+  env.APP_ENV === 'local' || (env.APP_ENV === 'staging' && env.TEST_STORE === '1');
+
+/** Test purchases one reader may make in 24 hours (abuse limit on staging). */
+export const TEST_STORE_DAILY_CAP = 20;
+const TEST_TXN = 'GPA.test-';
+
+// Test store (flow 17 whole-app check, staging test build): until the RevenueCat SDK lands, a build
+// with EXPO_PUBLIC_TEST_STORE "buys" through here. It builds the event Google Play + RevenueCat would
+// send and applies it through the same normalise + ingest path as the webhook. Closed (404) unless
+// testStoreOpen.
 payments.post('/test-store', requireUser, async (c) => {
-  if (c.env.APP_ENV !== 'local') return c.json({ error: 'not_found' }, 404);
+  if (!testStoreOpen(c.env)) return c.json({ error: 'not_found' }, 404);
   const body = await c.req
     .json<{ kind?: unknown; code?: unknown }>()
     .catch(() => ({}) as Record<string, unknown>);
@@ -87,6 +98,15 @@ payments.post('/test-store', requireUser, async (c) => {
   const code = typeof body.code === 'string' ? body.code : '';
   if (!kind || !code) return c.json({ error: 'bad_request' }, 400);
   const db = serviceDb(c.env);
+  const uid = c.get('user').sub!;
+  const { count } = await db
+    .from('payment_events')
+    .select('id', { count: 'exact', head: true })
+    .eq('provider', 'revenuecat')
+    .eq('payload->event->>app_user_id', uid)
+    .like('payload->event->>transaction_id', `${TEST_TXN}%`)
+    .gte('received_at', new Date(Date.now() - 86_400_000).toISOString());
+  if ((count ?? 0) >= TEST_STORE_DAILY_CAP) return c.json({ error: 'daily_cap' }, 429);
   const { data: product } = await db
     .from(kind === 'plan' ? 'plans' : 'topup_products')
     .select('play_product_id')
@@ -95,11 +115,11 @@ payments.post('/test-store', requireUser, async (c) => {
   const kobo = await lowestPriceKobo(db, kind, code);
   if (!product || kobo == null) return c.json({ error: 'unknown_product' }, 404);
   const now = Date.now();
-  const txn = `GPA.test-${crypto.randomUUID()}`;
+  const txn = `${TEST_TXN}${crypto.randomUUID()}`;
   const event = {
     id: crypto.randomUUID(),
     type: kind === 'plan' ? 'INITIAL_PURCHASE' : 'NON_RENEWING_PURCHASE',
-    app_user_id: c.get('user').sub!,
+    app_user_id: uid,
     product_id: product.play_product_id,
     transaction_id: txn,
     original_transaction_id: txn,
@@ -142,6 +162,121 @@ async function flw<T>(env: Env, path: string, init: RequestInit = {}): Promise<T
     throw new FlwError(res.status, `flutterwave ${path}: ${res.status} ${json?.message ?? ''}`);
   }
   return json.data as T;
+}
+
+// ─── Web checkout (rule 8, spec check 09-3) ─────────────────────────────────
+// POST /v1/payments/web-checkout {kind: plan|topup, code, return_path?} → {link, tx_ref, amount_kobo}
+// Called by the web account page (never the app: Google Play policy). The database writes the
+// tx_ref and picks the price; a plan rides on a Flutterwave payment plan (web renewals,
+// OPEN-QUESTIONS 17), created once per plan and price. Flutterwave then sends the reader back to
+// the website with `status`, `tx_ref` and `transaction_id`; credits come only from the webhook.
+
+/** Flutterwave payment-plan intervals for our plan lengths. */
+const FLW_INTERVAL: Record<number, string> = { 1: 'monthly', 3: 'quarterly', 6: 'bi-anually', 12: 'yearly' };
+
+const CHECKOUT_ERRORS: Record<string, { status: 400 | 403 | 404 | 409 | 429; message: string }> = {
+  bad_request: { status: 400, message: 'Choose a plan or a top-up.' },
+  no_email: { status: 400, message: 'Add an email address to your account to pay on the web.' },
+  account_unavailable: { status: 403, message: 'This account cannot pay right now.' },
+  unknown_product: { status: 404, message: 'That plan or top-up is not on sale.' },
+  already_subscribed: { status: 409, message: 'You already have a plan. Manage it from your account.' },
+  rate_limited: { status: 429, message: 'Too many tries. Wait a few minutes.' },
+};
+
+interface WebCheckout {
+  tx_ref: string;
+  kind: 'plan' | 'topup';
+  code: string;
+  amount_kobo: number;
+  credits: number;
+  months: number | null;
+  title: string;
+  email: string;
+  name: string | null;
+  flutterwave_plan_id: string | null;
+}
+
+/** Only a path on our own website: no scheme, no `//host`, no backslashes. */
+export function safeReturnPath(v: unknown): string {
+  if (
+    typeof v !== 'string' ||
+    !/^\/[A-Za-z0-9\-._~/?=&%]*$/.test(v) ||
+    v.startsWith('//') ||
+    v.length > 200
+  ) {
+    return '/account';
+  }
+  return v;
+}
+
+payments.post('/web-checkout', requireUser, async (c) => {
+  try {
+    return await webCheckout(c);
+  } catch (e) {
+    // Flutterwave refused or is down: the page offers Try again; the checkout row grants nothing.
+    if (!(e instanceof FlwError)) throw e;
+    console.error('web checkout', e.message);
+    return c.json(
+      { error: 'provider_unavailable', message: 'Payment is not available right now. Try again.' },
+      502,
+    );
+  }
+});
+
+async function webCheckout(c: Context<AppEnv>) {
+  if (!c.env.FLUTTERWAVE_SECRET_KEY) return c.json({ error: 'not_configured' }, 503);
+  const body = await c.req
+    .json<{ kind?: unknown; code?: unknown; return_path?: unknown }>()
+    .catch(() => ({}) as Record<string, unknown>);
+  const kind = body.kind === 'plan' || body.kind === 'topup' ? body.kind : null;
+  const code = typeof body.code === 'string' ? body.code.trim().toLowerCase() : '';
+  if (!kind || !code)
+    return c.json({ error: 'bad_request', message: CHECKOUT_ERRORS.bad_request!.message }, 400);
+
+  const db = serviceDb(c.env);
+  const { data, error } = await db.rpc('start_web_checkout', {
+    p_user: c.get('user').sub!,
+    p_kind: kind,
+    p_code: code,
+  });
+  if (error) {
+    const known = CHECKOUT_ERRORS[error.message];
+    if (known) return c.json({ error: error.message, message: known.message }, known.status);
+    throw new Error(`start_web_checkout: ${error.message}`);
+  }
+  const co = data as unknown as WebCheckout;
+
+  let planId = co.flutterwave_plan_id;
+  if (co.kind === 'plan' && !planId) {
+    const interval = FLW_INTERVAL[co.months ?? 0];
+    if (!interval) throw new Error(`web checkout: no Flutterwave interval for ${co.months} months`);
+    const created = await flw<{ id: number }>(c.env, '/payment-plans', {
+      method: 'POST',
+      body: JSON.stringify({ amount: co.amount_kobo / 100, name: `${co.title} ${co.amount_kobo}`, interval }),
+    });
+    const { data: saved, error: saveErr } = await db.rpc('set_web_payment_plan', {
+      p_tx_ref: co.tx_ref,
+      p_flutterwave_plan_id: String(created.id),
+    });
+    if (saveErr) throw new Error(`set_web_payment_plan: ${saveErr.message}`);
+    planId = saved as string;
+  }
+
+  const web = (c.env.WEB_URL ?? 'https://arpedia.africa').replace(/\/+$/, '');
+  const page = await flw<{ link: string }>(c.env, '/payments', {
+    method: 'POST',
+    body: JSON.stringify({
+      tx_ref: co.tx_ref,
+      amount: co.amount_kobo / 100,
+      currency: 'NGN',
+      redirect_url: `${web}${safeReturnPath(body.return_path)}`,
+      ...(planId ? { payment_plan: Number(planId) } : {}),
+      customer: { email: co.email, ...(co.name ? { name: co.name } : {}) },
+      customizations: { title: co.title },
+      meta: { kind: co.kind, code: co.code, credits: co.credits },
+    }),
+  });
+  return c.json({ link: page.link, tx_ref: co.tx_ref, amount_kobo: co.amount_kobo, credits: co.credits });
 }
 
 interface FlwWebhook {

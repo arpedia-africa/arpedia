@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Share, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authorCount, authorRating, postTime, ratingLabel } from '@arpedia/core';
 import { Btn, Callout, EmptyState, Screen, Sheet, Text, useTheme, useToast } from '@arpedia/ui';
 import { supabase } from '@/lib/supabase';
+import { homeKey } from '../../../features/02/home';
 import { avatarTone, coverTone } from '../../../features/03/BookViews';
-import { useBookPage, useOnline } from '../../../features/03/book';
+import { useOnline } from '../../../features/03/book';
 import { TipSheet } from '../../../features/03/GiftSheet';
 import { rpcError } from '../../../features/03/UnlockSheet';
 import { useTrack } from '../../../features/08/analytics';
@@ -28,6 +29,9 @@ import {
   useAuthorProfile,
   type AuthorProfile,
 } from '../../../features/08/data';
+import { balanceKey, fetchBalance } from '../../../features/09/data';
+import { useFlag } from '../../../features/16/config';
+import { useAskPush } from '../../../features/15/push';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const n = (v: number) => v.toLocaleString('en-NG');
@@ -81,6 +85,8 @@ export default function AuthorPage() {
   const track = useTrack();
   const qc = useQueryClient();
   const online = useOnline();
+  const tipsOn = useFlag('tips', true);
+  const messagesOn = useFlag('author_messages', true);
   const profile = useAuthorProfile(id);
   const p = profile.data;
   const [tab, setTab] = useState<AuthorTab>('posts');
@@ -96,6 +102,7 @@ export default function AuthorPage() {
     }
   }, [p, id, source, track]);
 
+  const askPush = useAskPush();
   const follow = useMutation({
     mutationFn: async (on: boolean) => {
       const { data, error } = await supabase.rpc(on ? 'follow_author' : 'unfollow_author', {
@@ -116,10 +123,13 @@ export default function AuthorPage() {
       );
     },
     onSuccess: (r, on) => {
+      if (on) askPush('follow');
       track(on ? 'author_followed' : 'author_unfollowed', { author_id: id });
       qc.setQueryData<AuthorProfile>(authorKey(id), (old) =>
         old ? { ...old, following: r.following, follower_count: r.follower_count } : old,
       );
+      // "From authors you follow" on Home (flow 08 rule 6) changes with every follow.
+      void qc.invalidateQueries({ queryKey: homeKey });
     },
     onError: (_e, on) => {
       qc.setQueryData<AuthorProfile>(authorKey(id), (old) =>
@@ -142,6 +152,7 @@ export default function AuthorPage() {
       return group;
     },
     onSuccess: (group) => {
+      askPush('join');
       track('author_community_joined', { author_id: id });
       void qc.invalidateQueries({ queryKey: authorKey(id) });
       router.push({ pathname: '/community/[id]', params: { id: group } });
@@ -227,7 +238,6 @@ export default function AuthorPage() {
   const m = toModel(p);
   const first = firstName(p.name);
   const msg = p.message;
-  const firstBook = books.data?.[0]?.id ?? null;
   const reason =
     p.state === 'suspended'
       ? 'Not taking messages right now'
@@ -272,16 +282,16 @@ export default function AuthorPage() {
             if (p.following) setOverlay('unfollow');
             else follow.mutate(true);
           },
-          onMessage: reason ? undefined : openMessage,
+          onMessage: reason || !messagesOn ? undefined : openMessage,
           onTip:
-            p.state === 'active' && firstBook
+            tipsOn && p.state === 'active'
               ? () => {
                   if (!online) return offline();
                   track('tip_started_from_profile', { author_id: id });
                   setOverlay('tip');
                 }
               : undefined,
-          onEditProfile: () => toast({ message: 'Edit your author profile in Author Studio' }),
+          onEditProfile: () => router.push('/studio/profile' as Href),
           onCommunity: p.community
             ? () => {
                 const g = p.community!;
@@ -326,27 +336,28 @@ export default function AuthorPage() {
           router.push({ pathname: '/dm/[id]', params: { id } });
         }}
       />
-      {overlay === 'tip' && firstBook ? (
-        <TipHost bookId={firstBook} onClose={() => setOverlay(null)} />
-      ) : null}
+      {overlay === 'tip' ? <TipHost author={{ id, name: p.name }} onClose={() => setOverlay(null)} /> : null}
     </Screen>
   );
 }
 
-/** Flow 03's tip sheet works per book: open it on the author's newest live book (author preselected). */
-function TipHost({ bookId, onClose }: { bookId: string; onClose: () => void }) {
-  const page = useBookPage(bookId);
+/**
+ * Tip from the profile (rule 1): every active author, with or without a live book. The tip goes
+ * straight to the author (`tip_author_profile`); the sheet only needs the reader's balance.
+ */
+function TipHost({ author, onClose }: { author: { id: string; name: string | null }; onClose: () => void }) {
+  const balance = useQuery({ queryKey: balanceKey, queryFn: fetchBalance });
   const toast = useToast();
   useEffect(() => {
-    if (page.isError) {
+    if (balance.isError) {
       toast({ message: 'Couldn’t open Tip. Try again.' });
       onClose();
     }
-  }, [page.isError, toast, onClose]);
-  if (!page.data) return null;
+  }, [balance.isError, toast, onClose]);
+  if (!balance.data) return null;
   return (
     <TipSheet
-      book={page.data}
+      author={{ ...author, balance: balance.data.total }}
       open
       onClose={onClose}
       onShort={() => {

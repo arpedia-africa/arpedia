@@ -4,11 +4,15 @@
 # tools/journeys/staff.mjs check-deleted proves the deletion, the sign-out and the export email.
 appId: com.arpedia.reader
 ---
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: 'Welcome back'
-    timeout: 90000
+# The first cold start on a slow hosted emulator sometimes never draws (2 Dec run): launch again once.
+- retry:
+    maxRetries: 1
+    commands:
+      - launchApp:
+          clearState: true
+      - extendedWaitUntil:
+          visible: 'Welcome back'
+          timeout: 90000
 # The emulator's keyboard sometimes doubles the first letter ("nngozi"): clear, type, check.
 - tapOn: 'you@example.com'
 - eraseText: 40
@@ -84,5 +88,6 @@ appId: com.arpedia.reader
 - waitForAnimationToEnd:
     timeout: 10000
 - assertVisible: 'Welcome back'
+- assertVisible: 'This account was deleted.'
 - assertNotVisible: 'Good .*, Ngozi.*'
 - takeScreenshot: account-${WIDTH}-sign-in-refused

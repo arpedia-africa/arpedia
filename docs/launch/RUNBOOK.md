@@ -25,12 +25,14 @@ Export these in your shell (or GitHub environment) for the target. Never commit 
 | Tool | Settings |
 |---|---|
 | `tools/launch/setup.mjs` | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL`, `ADMIN_URL`, `RESEND_API_KEY` (optional) |
-| `tools/launch/preflight.mjs` | the above, plus `API_URL`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECTS`, `POSTHOG_HOST`, `POSTHOG_PROJECT_ID`, `POSTHOG_PERSONAL_API_KEY` |
+| `tools/launch/preflight.mjs` | the above, plus `API_URL`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECTS`, `POSTHOG_HOST`, `POSTHOG_PROJECT_ID`, `POSTHOG_PERSONAL_API_KEY`, `REVENUECAT_ANDROID_PUBLIC_KEY` |
 | `tools/launch/backup.mjs` | `SUPABASE_DB_URL`, `BACKUP_KEY`, `R2_*` |
 | `tools/launch/unmatched.mjs` | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` |
 | `tools/launch/staging-content.mjs` (staging only) | `APP_ENV=staging`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `BOOK_MASTER_KEY` (staging api Worker's), `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (a token that can write `arpedia-books-staging`) |
 
-**api Worker (staging and production):** besides the secrets in `workers/api/wrangler.jsonc`, set `ADMIN_URL`, `PUBLIC_API_URL` and `PUSH_MODE=expo` (as secrets or vars), `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_API_KEY`, `FLUTTERWAVE_SECRET_KEY`, `FLUTTERWAVE_WEBHOOK_HASH`, `PAYOUT_ACCOUNT_KEY`. Preflight lists any that are missing.
+**api Worker (staging and production):** besides the secrets in `workers/api/wrangler.jsonc`, set `ADMIN_URL`, `PUBLIC_API_URL` and `PUSH_MODE=expo` (as secrets or vars), `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_API_KEY`, `FLUTTERWAVE_SECRET_KEY`, `FLUTTERWAVE_WEBHOOK_HASH`, `PAYOUT_ACCOUNT_KEY`. Preflight lists any that are missing. For Analytics → Growth (optional, flow 15): `PLAY_REPORTS_BUCKET`, `PLAY_REPORTS_SERVICE_ACCOUNT`, `POSTHOG_PROJECT_ID`, `POSTHOG_PERSONAL_API_KEY` (see §2).
+
+**Inbound email (Resend):** point the inbound webhook for `support@arpedia.africa` and `copyright@arpedia.africa` at `POST {PUBLIC_API_URL}/v1/trust/support/inbound` (signed with `RESEND_WEBHOOK_SECRET`). Mail to `copyright@` that names a book (its website link, its id, or a title of two or more words in the subject) opens a copyright claim; anything else becomes a support ticket.
 
 ## 2. Production set-up (rule 5, 6)
 Safe to repeat: each step checks first, and a second run changes nothing. If it stops halfway, run it again.
@@ -46,10 +48,21 @@ It:
 3. Invites the **first Super admin** by email while there is none (`invite_first_super_admin`). Without `RESEND_API_KEY` it prints the one-time link (72 hours) for you to send. They set a password and **must turn on two-step sign-in before the console shows any page**. Running it again doesn't send a second invite (`--resend-invite` sends a fresh link).
 
 Then, by hand:
+- [ ] **Access token hook** (flow 16): Supabase → Authentication → Hooks → Customize Access Token → Postgres function `public.custom_access_token_hook`, on staging and production. It adds `staff_role` to staff tokens; nothing depends on it for access.
 - [ ] R2 bucket `arpedia-backups` created, private, with an API token scoped to it (read and write) for `R2_*`.
 - [ ] GitHub environment `backup` with `SUPABASE_DB_URL`, `BACKUP_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `NTFY_TOPIC`, and variables `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
 - [ ] GitHub environment `production` (add yourself as a required reviewer if the plan allows it) and the repository variable `RELEASE_APPROVERS` (your GitHub login).
 - [ ] **Public legal pages** (flow 16 rule 38): the website (`apps/web`, Vercel) now serves `arpedia.africa/legal/*`, so do **not** add the route `arpedia.africa/legal*` to the `arpedia-api` Worker (a Worker route would take the path away from the website). The website reads the latest published text from the api Worker at `NEXT_PUBLIC_API_URL` (`https://api.arpedia.africa/legal/<slug>`, which the Worker keeps serving) and refreshes it about hourly; until a real version is published it shows the bundled text. Set `NEXT_PUBLIC_API_URL` in the Vercel project, deploy the site (`apps/web/README.md`), then open `https://arpedia.africa/legal` and `https://arpedia.africa/legal/delete-account` to check. Then in the console → Settings → Policies, publish the real text of every page (version 1 is a one-line placeholder, which the website ignores): Terms, Privacy, Community guidelines, Copyright, Author agreement, Refunds and Delete-account (what is removed, what is kept and for how long). Pages show the latest published version within about an hour. The Delete-account page always shows the in-app steps and the email request, even when the api is down.
+- [ ] **Author payouts on Flutterwave (flow 13, live keys only).** The Worker always calls the live API (`api.flutterwave.com/v3`) and **production refuses a test-mode key** (`FLWSECK_TEST-…`): payouts stay off and the log says so. After Flutterwave approves the business:
+  1. Dashboard → Settings → API keys (live mode): save the keys as `FLW_LIVE_PUBLIC_KEY`, `FLW_LIVE_SECRET_KEY`, `FLW_LIVE_ENCRYPTION_KEY` in `secrets.env`. Put the live secret key on the api Worker: `wrangler secret put FLUTTERWAVE_SECRET_KEY --env production`.
+  2. Dashboard → Settings → Webhooks: URL `https://<api>/v1/payments/flutterwave` (one URL for card payments and transfers), a long random secret hash, and tick transfer events. Put the same hash on the Worker as `FLUTTERWAVE_WEBHOOK_HASH`.
+  3. `PAYOUT_ACCOUNT_KEY` (encrypts authors' account numbers): `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`, then `wrangler secret put PAYOUT_ACCOUNT_KEY --env production`. **Keep a copy outside GitHub**: without it no saved bank account can be paid. Never change it once authors have saved accounts.
+  4. Ask Flutterwave to enable **Transfers** (payouts) on the live account. If they ask for IP whitelisting, say the caller is a Cloudflare Worker with no fixed IP and ask for it to be off (or ask before launch what they need).
+  5. Check: preflight passes `worker_secrets`; in the console → Royalties, the Flutterwave balance shows. The first real payout is one small author line released by Finance and checked in the bank, never from a test or CI.
+- [ ] **Installs and signups by source (flow 15, Analytics → Growth).** The api Worker imports them nightly at 03:30 Lagos; each half stays off (Installs shows "—") until its settings are on the production Worker.
+  1. Installs (Play Console export): Google Cloud → IAM → create a service account (no roles) and a JSON key. Play Console → Users and permissions → invite its email with **View app information and download bulk reports** for Arpedia. Play Console → Download reports → Statistics → "Copy Cloud Storage URI": the bucket is the `pubsite_prod_…` part. `wrangler secret put PLAY_REPORTS_SERVICE_ACCOUNT --env production` (paste the JSON) and `wrangler secret put PLAY_REPORTS_BUCKET --env production`. New accounts can take up to a day before Play writes the first report.
+  2. Signups by source (PostHog): PostHog → Settings → Personal API keys → a key scoped to this project with **Query: read**; `wrangler secret put POSTHOG_PERSONAL_API_KEY --env production` and `POSTHOG_PROJECT_ID` (the number in the project URL). The app must send `source` on `signup_completed` (play_search, book_link, church…, instagram, author_code); anything else shows as Unknown.
+  3. Check the next morning: console → Analytics → Growth shows Installs with a date in its explanation, and the source bars.
 - [ ] `BACKUP_KEY`: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. **Keep a copy outside GitHub** (password manager). Without it no backup can be read.
 
 ### Staging sample content (coordinator, staging only)
@@ -82,6 +95,7 @@ node tools/launch/preflight.mjs --target production --bundle app-release.aab
 | backups | a backup under 26 hours old |
 | sentry, posthog | events received in the last 24 hours (send a test event on a fresh project) |
 | release_endpoints, expo_public_kit | no staging or local URL in the bundle; built without `EXPO_PUBLIC_KIT` |
+| revenuecat_key, test_store | the RevenueCat Android key (`goog_…`) is in the bundle; the local test store isn't |
 | live_books, empty_genres, empty_home_rails (warn) | 50 Live (Q3), no empty genre or Home rail |
 | database_size (warn at 80%) | under the free plan's 500 MB |
 | unmatched_store_events (warn) | Finance has handled every v25 store event |
@@ -132,6 +146,41 @@ Finance refunds or settles each in Play Console or RevenueCat, then marks it han
 select public.resolve_unmatched_store_event(<id>, 'Refunded in Play Console');
 ```
 **Support macro (v25 subscriber):** "Arpedia has a brand-new app, and it's a fresh start: accounts, credits and subscriptions from the old app don't carry over. Please create a new account. For anything you paid for in the old app, our Finance team will contact you about a refund." Then assign the ticket to Finance.
+
+### Owner step: Google Play purchases on a real phone (flow 09)
+The app buys through RevenueCat (`react-native-purchases`) and logs in to it with the Arpedia user id. Credits come only from the webhook → ledger; the app never grants them. Product ids come from `public.plans` and `public.topup_products` (`play_product_id`).
+
+**1. Play Console → Monetise → Products** (all new ids, Q2; check none equals a v25 id):
+
+| Play product id | Type | Base plan | Price (Nigeria) | Credits |
+|---|---|---|---|---|
+| `arpedia_monthly` | Subscription | `p1m`, auto-renewing, 1 month | ₦900 | 300 |
+| `arpedia_quarterly` | Subscription | `p3m`, auto-renewing, 3 months | ₦2,400 | 800 |
+| `arpedia_yearly` | Subscription | `p1y`, auto-renewing, 1 year | ₦8,400 | 3,000 (incl. 200 bonus) |
+| `arpedia_topup_200` | In-app product (consumable) | – | ₦600 | 200 |
+| `arpedia_topup_500` | In-app product (consumable) | – | ₦1,500 | 500 |
+| `arpedia_topup_1000` | In-app product (consumable) | – | ₦3,000 | 1,000 |
+
+Base plan ids are free to choose (the server ignores the part after `:`). Turn on subscription pause (flow 09 rule 18) and set the grace period (flow 09 Q8). Add your test Google account under Licence testing.
+
+**2. RevenueCat** (project shared with v25):
+- [ ] Android app `com.arpedia.reader` linked to Play (service account credentials).
+- [ ] Import the six products above. One entitlement `reader` with the three subscriptions (top-ups stay outside entitlements).
+- [ ] Project settings → **Restore behaviour: "Keep with original App User ID"**, so a Play subscription already on another Arpedia account is refused ("This Google Play subscription is linked to another Arpedia account", rule 7) instead of moved.
+- [ ] Webhook → `https://<api>/v1/payments/revenuecat`, Authorization header = `REVENUECAT_WEBHOOK_AUTH`.
+- [ ] The public Android SDK key (`goog_…`) as the GitHub secret `REVENUECAT_ANDROID_PUBLIC_KEY` (`tools/sync-secrets.mjs` sets it); the Release Android workflow passes it as `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`. Without it the app says "Google Play is not responding" and preflight `revenuecat_key` fails.
+
+**3. On a real phone** (internal track build, signed in to Play with the licence-test account; local test logins don't apply):
+1. Sign up, reach the paywall: prices show Play's own text after a short skeleton.
+2. Subscribe to **Quarterly**, pay with the test card "always approves": "Setting up your plan", then **800 credits** on Credits within about 10 seconds. RevenueCat → Customer shows the Arpedia user id.
+3. Credits → Top up **200**: balance +200, history line.
+4. Subscribe again with "slow test card, approves after a few minutes": "Google Play is still waiting for your payment…", credits arrive later without paying twice.
+5. Try "always declines": the store's message shows, nothing is charged.
+6. Close the Play sheet without paying: back on checkout, no message.
+7. Sign out, sign in as a second Arpedia account on the same phone, tap **Restore purchases**: "linked to another Arpedia account", nothing changes. Sign back in to the first: Restore says the plan is back.
+8. **Refund:** Play Console → Order management → refund the top-up order (with "Revoke"). Within minutes the unspent 200 credits are removed (ledger `refund` row); spent ones stay spent. Then refund and revoke the Quarterly order: subscription `refunded`, unspent plan credits removed, unlocked books stay.
+9. Pause 1 month in Play: credits kept (flow 09 Done when). Resume.
+10. Note the results in the flow 09 fix PR.
 
 ## 7. Release steps (rules 13–15)
 All from GitHub: **Actions → Release Android → Run workflow**.

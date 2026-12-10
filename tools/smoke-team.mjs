@@ -109,10 +109,13 @@ const signIn = (password) =>
   });
 r = await signIn('a-long-staff-password');
 if (r.status !== 200 || !(await r.json()).refresh_token) fail(`good password returned ${r.status}`);
-for (let i = 0; i < 5; i++) {
+for (let i = 0; i < 4; i++) {
   r = await signIn('wrong-password');
   if (r.status !== 401) fail(`wrong password ${i + 1} returned ${r.status}`);
 }
+// The 5th wrong password already answers with the lockout (flow 01 rule 9, #72 row 25).
+r = await signIn('wrong-password');
+if (r.status !== 423) fail(`wrong password 5 returned ${r.status}, not the lockout`);
 r = await signIn('a-long-staff-password');
 if (r.status !== 423) fail(`sixth try after 5 wrong passwords returned ${r.status}`);
-console.log('ok  staff sign-in: 5 wrong passwords lock the email; failures only counted by the Worker');
+console.log('ok  staff sign-in: the 5th wrong password locks the email; failures only counted by the Worker');

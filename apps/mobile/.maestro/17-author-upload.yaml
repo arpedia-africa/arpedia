@@ -3,11 +3,15 @@
 # Then staff.mjs publish-book reviews and publishes it as the Publisher.
 appId: com.arpedia.reader
 ---
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: 'Welcome back'
-    timeout: 90000
+# The first cold start on a slow hosted emulator sometimes never draws (2 Dec run): launch again once.
+- retry:
+    maxRetries: 1
+    commands:
+      - launchApp:
+          clearState: true
+      - extendedWaitUntil:
+          visible: 'Welcome back'
+          timeout: 90000
 - tapOn: 'you@example.com'
 - eraseText: 40
 - inputText: 'journey.author@example.com'
@@ -43,8 +47,9 @@ appId: com.arpedia.reader
 - tapOn:
     text: 'Select'
     optional: true
-- extendedWaitUntil:
-    visible: 'Add cover image'
+# At 320 dp the filled file card can push the cover card below the fold: scroll to it.
+- scrollUntilVisible:
+    element: 'Add cover image'
     timeout: 30000
 - tapOn: 'Add cover image'
 # Android's photo picker shows thumbnails, not names: the pushed cover is the newest photo.

@@ -1,16 +1,18 @@
 import { useEffect } from 'react';
 import { router, type Href } from 'expo-router';
 import { Screen, useToast } from '@arpedia/ui';
-import { formatKobo } from '@arpedia/core';
+import { claimsWaitingLine, formatKobo, ordinalDay, payoutRules } from '@arpedia/core';
 import { isNetworkError, useMyProfile, useSession } from '../../../features/01/session';
 import { useTrack } from '../../../features/11/analytics';
 import { rpcCode } from '../../../features/11/application';
 import { SUBMIT } from '../../../features/11/submit';
+import { useAuthorClaims } from '../../../features/14/claims';
 import {
   STUDIO_BOOKS,
   STUDIO_EARNINGS,
   bookCountsLine,
   compact,
+  dayLabel,
   num,
   useAuthorProfile,
   useBannerDismissed,
@@ -39,6 +41,8 @@ export default function Studio() {
   const earnings = useStudioEarnings(home.data ? uid : undefined);
   const author = useAuthorProfile(home.data ? uid : undefined);
   const [dismissed, dismiss] = useBannerDismissed(uid);
+  // Flow 14 rule 31: the claim_author notice opens here, so My Books says a claim waits.
+  const claims = useAuthorClaims(home.data ? uid : undefined);
   useEffect(() => track('studio_opened'), [track]);
 
   const go = (to: StudioGo) => {
@@ -80,7 +84,14 @@ export default function Studio() {
         m={
           notAuthor
             ? previewModel(name)
-            : toModel(home.data!, name, earnings.data?.history, author.data?.visibility, dismissed)
+            : toModel(
+                home.data!,
+                name,
+                earnings.data?.history,
+                author.data?.visibility,
+                dismissed,
+                claimsWaitingLine(claims.data ?? []),
+              )
         }
         go={go}
         onDismissBanner={dismiss}
@@ -110,13 +121,21 @@ function toModel(
   history: Parameters<typeof nextPayout>[0] | undefined,
   visibility: 'public' | 'private' | undefined,
   dismissed: boolean,
+  claimsLine: string | null = null,
 ): StudioHomeModel {
   // Each bar is the book's share of the month's book earnings (the prototype's 78% / 22%).
   const total = Math.max(
     1,
     h.books.reduce((n, b) => n + b.earned_kobo, 0),
   );
-  const next = history ? nextPayout(history) : null;
+  const rules = payoutRules(h);
+  // A closed month waiting to be sent wins; otherwise the next open month by the settings' date.
+  const pending = history ? nextPayout(history, rules) : null;
+  const next = h.next_payout
+    ? { label: dayLabel(h.next_payout.payout_date), kobo: h.next_payout.kobo }
+    : pending
+      ? { label: payoutOf(pending, rules).label, kobo: pending.earned_kobo }
+      : null;
   return {
     name,
     stats: {
@@ -140,13 +159,16 @@ function toModel(
       messages: { sub: 'No messages waiting', count: 0 },
       club: h.club_group_id ? `${name}’s Readers` : 'Opens with your first reader',
       books: {
-        sub: h.book_counts.all ? bookCountsLine(h.book_counts) : 'Submit your first book',
+        sub: claimsLine ?? (h.book_counts.all ? bookCountsLine(h.book_counts) : 'Submit your first book'),
         count: h.book_counts.all,
       },
       posts: 'Post to your followers and club',
       earnings: next
-        ? { sub: `Next payout ${payoutOf(next).label}`, trail: formatKobo(next.earned_kobo) }
-        : { sub: 'Paid on the 15th after a 30-day hold', trail: null },
+        ? { sub: `Next payout ${next.label}`, trail: formatKobo(next.kobo) }
+        : {
+            sub: `Paid on the ${ordinalDay(rules.payoutDay)} after a ${rules.holdDays}-day hold`,
+            trail: null,
+          },
       visibility: visibility === 'private' ? 'Private' : 'Public',
       payout: h.payout_account_status === 'verified' ? 'Verified' : 'Not set up yet',
       community: 'Who can post, slow mode',
