@@ -4,20 +4,24 @@ import {
   isErrorWithCode,
   statusCodes,
 } from '@react-native-google-signin/google-signin';
+import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
 
 // Google sign-in through the device's account picker, then Supabase signInWithIdToken (rule 6).
 // Needs EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID (the OAuth web client set on the Supabase Google provider).
+// iOS also needs EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID (its reversed id is the URL scheme, see app.config.js);
+// without it the button is hidden on iOS, because Google's SDK aborts when the scheme is missing.
 const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '';
+const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '';
 let configured = false;
 
-export const googleConfigured = !!webClientId;
+export const googleConfigured = !!webClientId && (Platform.OS !== 'ios' || !!iosClientId);
 
 /** Returns true when signed in, false when the reader closed the picker. Throws on failure. */
 export async function signInWithGoogle(): Promise<boolean> {
-  if (!webClientId) throw new Error('google_not_configured');
+  if (!googleConfigured) throw new Error('google_not_configured');
   if (!configured) {
-    GoogleSignin.configure({ webClientId });
+    GoogleSignin.configure(Platform.OS === 'ios' ? { webClientId, iosClientId } : { webClientId });
     configured = true;
   }
   try {
