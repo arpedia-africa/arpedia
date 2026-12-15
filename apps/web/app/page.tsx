@@ -1,369 +1,263 @@
 import type { Metadata } from 'next';
 import { Page, StoreBadges } from '@/components/chrome';
+import { HomeMotion } from '@/components/home-motion';
 import { stores } from '@/lib/stores';
+import './home.css';
 
 export const metadata: Metadata = {
   alternates: { canonical: '/' },
 };
 
-const why = [
+type Vars = React.CSSProperties & Record<`--${string}`, string | number>;
+
+const story = [
   {
-    title: 'The author is in the room',
-    body: 'Ask the writer what they meant, and follow them to their next book.',
+    screen: '/screens/reader.png',
+    alt: 'The Arpedia reader showing chapter 7 of Harmattan Letters, with a highlighted line',
+    title: 'Read the first 10% free.',
+    body: 'Then unlock the whole book, or pay chapter by chapter as you read.',
   },
   {
-    title: 'Nobody reads alone',
-    body: 'Join a club, keep pace with a chapter thread, and share the lines that stopped you.',
+    screen: '/screens/discuss.png',
+    alt: 'Readers and the author discussing a passage from chapter 7',
+    title: 'Talk about the line that got you.',
+    body: 'Highlight a passage and see what other readers, and the author, said about it.',
   },
   {
-    title: 'Try before you spend',
-    body: 'Read the first 10% of any book free. Then unlock it with credits, all at once or chapter by chapter as you read.',
+    screen: '/screens/room.png',
+    alt: 'A reading room with each member’s progress and the room chat',
+    title: 'Read together.',
+    body: 'Start a room, share the code on WhatsApp, and keep pace with your people.',
   },
 ];
 
 const plans = [
-  {
-    name: 'Monthly',
-    price: '₦900',
-    per: 'every month',
-    credits: '300',
-    books: '2',
-    perMonth: '₦900',
-  },
+  { name: 'Monthly', price: '₦900', per: 'a month', credits: '300 credits', books: 'about 2 books' },
   {
     name: 'Quarterly',
     badge: 'Most popular',
     price: '₦2,400',
     per: 'every 3 months',
-    credits: '800',
-    books: '6',
-    perMonth: '₦800',
+    credits: '800 credits',
+    books: 'about 6 books',
   },
   {
     name: 'Yearly',
     badge: 'Best value',
     price: '₦8,400',
-    per: 'once a year',
-    credits: '3,000',
-    note: 'includes 200 bonus',
-    books: '24',
-    perMonth: '₦700',
+    per: 'a year',
+    credits: '3,000 credits',
+    books: 'about 24 books',
   },
 ];
 
-const community = [
-  {
-    title: 'Book clubs',
-    body: 'Join a church, campus or friends club, keep pace with the chapter thread, and chat as you read.',
-  },
-  {
-    title: 'Reading rooms',
-    body: 'Start a room for a book, share the code on WhatsApp, and read together from the first page.',
-  },
-  {
-    title: 'Highlights and threads',
-    body: 'Highlight a line, drop it in your club, and talk about the exact paragraph that got you.',
-  },
-  {
-    title: 'Authors, up close',
-    body: 'Authors are members too. Follow them, join the room around their book, and message them.',
-  },
+const genres = [
+  'Christian fiction',
+  'Clean romance',
+  'African literature',
+  'Nigerian stories',
+  'Faith',
+  'Drama',
+  'Short reads',
+  'Personal growth',
 ];
 
 const faqs = [
   {
-    q: 'What is Arpedia?',
-    a: 'A reading community. You get a library of Christian novels, clean books, and African stories, and the readers, authors, and book clubs that gather around them, all in one app.',
-  },
-  {
-    q: 'How do I get the app?',
-    a: stores.appStore
-      ? 'Arpedia is on Google Play for Android and on the App Store for iPhone. Use the buttons on this page.'
-      : 'Arpedia is on Google Play for Android. The iPhone app is coming, and this page will have the App Store button when it is ready.',
-  },
-  {
     q: 'What does a plan include?',
-    a: 'Reading credits every time your plan renews, a free preview of the first 10% of every book, and the whole community: clubs, rooms, notes, and the authors themselves. Credits are what you spend to unlock books.',
+    a: 'Credits every time your plan renews, a free preview of the first 10% of every book, and the whole community: clubs, rooms, notes and the authors themselves.',
   },
   {
     q: 'How much does a book cost?',
-    a: 'Half a credit for every standard page of 250 words, rounded up. A 250-page book is 125 credits, which is ₦375 at ₦3 a credit. You see the price before you unlock, and you can pay as you read, one chapter at a time.',
+    a: 'Half a credit for every 250-word page, rounded up. A 250-page book is 125 credits, which is ₦375. You see the price before you unlock anything.',
   },
   {
-    q: 'What happens to my credits and books if I stop?',
-    a: 'Books you unlock stay in your library for good. Unused plan credits roll over for one period, up to one plan’s worth. You can also pause for 1 to 3 months before you cancel, and your credits are kept.',
+    q: 'What happens to my books if I stop?',
+    a: 'Books you unlock stay in your library for good. Unused plan credits roll over for one period, and you can pause for 1 to 3 months instead of cancelling.',
   },
   {
-    q: 'Can I really talk to the authors?',
-    a: 'Yes. Authors are members here too. Follow them, join the room around their book, and ask your question where the chapter is being discussed.',
+    q: 'Is there an iPhone app?',
+    a: stores.appStore
+      ? 'Yes. Arpedia is on Google Play and the App Store.'
+      : 'Arpedia is on Google Play for Android today. The iPhone app is coming, and the App Store button will show here when it is ready.',
   },
   {
-    q: 'Can authors publish on Arpedia?',
-    a: 'Yes. Apply in the Arpedia app, then upload your manuscript and cover as EPUB, Word or PDF. Every book is checked before it goes live. You earn ₦1.60 for every credit readers spend on your book, paid monthly.',
+    q: 'Can I publish my book on Arpedia?',
+    a: 'Yes. Apply in the app, then upload your manuscript as EPUB, Word or PDF. Every book is checked before it goes live, and you earn ₦1.60 for every credit readers spend on it.',
   },
 ];
 
 export default function Home() {
   return (
-    <Page>
-      {/* Hero */}
-      <section className="hero petals">
-        <div className="wrap hero__in">
-          <div className="hero__copy">
-            <p className="eyebrow rise">Community at the heart of African stories</p>
-            <h1 className="h-display rise" style={{ '--i': 1 } as React.CSSProperties}>
-              Never read a book alone again.
-            </h1>
-            <p className="lede rise" style={{ '--i': 2 } as React.CSSProperties}>
-              Subscribe, get credits, and unlock Christian novels, clean books, and African stories, in the
-              same room as the readers, the clubs, and the authors behind them.
-            </p>
-            <div className="hero__cta rise" style={{ '--i': 3 } as React.CSSProperties}>
-              <StoreBadges />
-              <a className="btn btn-n" href="#credits">
-                See how credits work
-              </a>
-            </div>
+    <Page className="home">
+      <HomeMotion />
+
+      {/* Hero: one line, one action, one phone */}
+      <section className="h-hero" aria-labelledby="hero-h">
+        <div className="wrap h-hero__copy">
+          <p className="h-chip rise">African stories, read together</p>
+          <h1 className="h-title rise" id="hero-h" style={{ '--i': 1 } as Vars}>
+            Never read a book alone again.
+          </h1>
+          <p className="h-sub rise" style={{ '--i': 2 } as Vars}>
+            Christian novels, clean romance and African stories, with the readers and authors behind them.
+          </p>
+          <div className="h-cta rise" style={{ '--i': 3 } as Vars}>
+            <StoreBadges />
+            <a className="h-link" href="#credits">
+              How credits work <span aria-hidden>→</span>
+            </a>
           </div>
-          <div className="hero__art rise" style={{ '--i': 2 } as React.CSSProperties}>
-            <img
-              className="hero__photo"
-              src="/img/reading.jpg"
-              alt="A reader on a sofa by a bright window, holding an open book"
-              width={900}
-              height={900}
-              fetchPriority="high"
-            />
-            <span className="pill night float float--credits">800 credits this quarter</span>
-            <div className="float float--quote">
-              <small>Book room</small>
-              <strong>“Nobody move, the author just joined.”</strong>
+        </div>
+        <div className="h-stage petals">
+          <div className="h-stage__phone rise" style={{ '--i': 4 } as Vars}>
+            <div className="phone">
+              <img
+                src="/screens/home.png"
+                alt="The Arpedia home screen with trending books and Arpedia authors"
+                width={750}
+                height={1560}
+                fetchPriority="high"
+              />
+            </div>
+            <span className="h-float h-float--a pill night">First 10% free</span>
+            <span className="h-float h-float--b pill">14 reading now</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Three numbers */}
+      <section className="h-stats wrap" aria-label="Arpedia in numbers">
+        <div data-reveal>
+          <b data-count data-to="10" data-suffix="%">
+            10%
+          </b>
+          <span>of every book, free to read</span>
+        </div>
+        <div data-reveal style={{ '--d': 1 } as Vars}>
+          <b data-count data-to="3" data-prefix="₦">
+            ₦3
+          </b>
+          <span>one credit, on every plan</span>
+        </div>
+        <div data-reveal style={{ '--d': 2 } as Vars}>
+          <b data-count data-to="1.6" data-dp="2" data-prefix="₦">
+            ₦1.60
+          </b>
+          <span>to the author, for every credit</span>
+        </div>
+      </section>
+
+      {/* Story: pinned phone, steps scroll past */}
+      <section className="h-story wrap" id="readers" aria-labelledby="story-h">
+        <h2 className="h-head" id="story-h" data-reveal>
+          A book is where the conversation starts.
+        </h2>
+        <div className="h-story__grid">
+          <ol className="h-steps">
+            {story.map((s, i) => (
+              <li key={s.title} className={`h-step${i === 0 ? ' on' : ''}`} data-step={i} data-reveal>
+                <div className="phone phone--sm h-step__phone">
+                  <img src={s.screen} alt={s.alt} width={750} height={1560} loading="lazy" />
+                </div>
+                <span className="h-step__n">0{i + 1}</span>
+                <h3>{s.title}</h3>
+                <p>{s.body}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="h-story__pin" aria-hidden>
+            <div className="phone">
+              {story.map((s, i) => (
+                <img
+                  key={s.screen}
+                  src={s.screen}
+                  alt=""
+                  width={750}
+                  height={1560}
+                  loading="lazy"
+                  data-screen={i}
+                  className={i === 0 ? 'on' : undefined}
+                />
+              ))}
             </div>
           </div>
         </div>
       </section>
 
-      {/* What Arpedia is */}
-      <section className="section wrap" id="about" aria-labelledby="about-h">
-        <div className="section__head">
-          <p className="eyebrow">Why Arpedia</p>
-          <h2 className="h-section" id="about-h">
-            A book is where the conversation starts, not where it ends.
-          </h2>
-          <p className="lede">Most reading apps hand you a file and leave.</p>
+      {/* Genres marquee: motion without more pictures */}
+      <div className="h-marquee" aria-hidden>
+        <div className="h-marquee__track">
+          {[...genres, ...genres].map((g, i) => (
+            <span key={`${g}-${i}`}>{g}</span>
+          ))}
         </div>
-        <div className="why">
-          {why.map((w, i) => (
-            <article className="why__item" key={w.title}>
-              <span className="why__n" aria-hidden>
-                {String(i + 1).padStart(2, '0')}
-              </span>
-              <div>
-                <h3>{w.title}</h3>
-                <p>{w.body}</p>
-              </div>
+      </div>
+
+      {/* Credits */}
+      <section className="h-credits wrap" id="credits" aria-labelledby="credits-h">
+        <div className="h-center" data-reveal>
+          <h2 className="h-head" id="credits-h">
+            Credits, in plain naira.
+          </h2>
+          <p className="h-sub">Your plan tops up your credits. Every book shows its price before you tap.</p>
+        </div>
+        <div className="h-plans">
+          {plans.map((p, i) => (
+            <article
+              key={p.name}
+              className={`h-plan${p.badge === 'Most popular' ? ' h-plan--pop' : ''}`}
+              data-reveal
+              style={{ '--d': i } as Vars}
+            >
+              <header>
+                <h3>{p.name}</h3>
+                {p.badge ? <span className="pill">{p.badge}</span> : null}
+              </header>
+              <p className="h-plan__price">
+                {p.price} <small>{p.per}</small>
+              </p>
+              <p className="h-plan__meta">
+                {p.credits} · {p.books}
+              </p>
             </article>
           ))}
         </div>
-      </section>
-
-      {/* For readers */}
-      <section className="section wrap" id="readers" aria-labelledby="readers-h">
-        <div className="split">
-          <img
-            className="split__img"
-            src="/img/shelf.jpg"
-            alt="Shelves full of books"
-            width={1000}
-            height={900}
-            loading="lazy"
-          />
-          <div>
-            <div className="section__head">
-              <p className="eyebrow">For readers</p>
-              <h2 className="h-section" id="readers-h">
-                Read a free taste first. Pay only for what you keep.
-              </h2>
-            </div>
-            <ul className="facts">
-              <li>
-                <b>10% free on every book</b>
-                <span>Read the start of any book before you spend a single credit.</span>
-              </li>
-              <li>
-                <b>Unlock it all, or pay as you read</b>
-                <span>
-                  Pay as you read takes a chapter&apos;s credits only when you move past its first page.
-                  Changed your mind? Undo within 10 minutes. Re-reading is free.
-                </span>
-              </li>
-              <li>
-                <b>Unlocked books stay yours</b>
-                <span>They stay in your library for good, even if you cancel your plan.</span>
-              </li>
-              <li>
-                <b>Read on a real phone</b>
-                <span>
-                  Built for Android phones on mobile data, with books you can download and read offline.
-                </span>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* Credits */}
-      <section className="band-night" id="credits" aria-labelledby="credits-h">
-        <div className="wrap">
-          <div className="section__head">
-            <p className="eyebrow">How credits work</p>
-            <h2 className="h-section" id="credits-h">
-              Credits, in plain naira.
-            </h2>
-            <p className="lede">
-              Your plan gives you credits every time it renews. You spend credits to unlock books. One credit
-              is worth the same on every plan.
-            </p>
-          </div>
-
-          <div className="big3">
-            <div>
-              <b>₦3</b>
-              <span>is what one credit is worth, on every plan and every top-up.</span>
-            </div>
-            <div>
-              <b>½</b>
-              <span>a credit for each 250-word page of a book, rounded up.</span>
-            </div>
-            <div>
-              <b>125</b>
-              <span>credits (₦375) for a 250-page book. Authors earn ₦200 from it.</span>
-            </div>
-          </div>
-
-          <div className="plans">
-            {plans.map((p) => (
-              <article className={`plan${p.badge === 'Most popular' ? ' plan--pop' : ''}`} key={p.name}>
-                <h3>
-                  {p.name}
-                  {p.badge ? <span className="pill">{p.badge}</span> : null}
-                </h3>
-                <p className="plan__price">
-                  {p.price} <small>{p.per}</small>
-                </p>
-                <dl>
-                  <div>
-                    <dt>Credits</dt>
-                    <dd>{p.credits}</dd>
-                  </div>
-                  {p.note ? (
-                    <div>
-                      <dt>Bonus</dt>
-                      <dd>200 included</dd>
-                    </div>
-                  ) : null}
-                  <div>
-                    <dt>About</dt>
-                    <dd>{p.books} books</dd>
-                  </div>
-                  <div>
-                    <dt>Works out at</dt>
-                    <dd>{p.perMonth} a month</dd>
-                  </div>
-                </dl>
-              </article>
-            ))}
-          </div>
-
-          <div className="topups">
-            <h3>Need more? Top up.</h3>
-            <p className="lede">
-              Top-ups are for subscribers, at ₦3 a credit. They never expire while your account is open.
-            </p>
-            <ul>
-              <li>200 credits for ₦600</li>
-              <li>500 credits for ₦1,500</li>
-              <li>1,000 credits for ₦3,000</li>
-            </ul>
-          </div>
-
-          <p className="fine">
-            Prices are the in-app prices, billed by Google Play and renewed until you cancel. Book counts are
-            approximate, using a 125-credit book. Unused plan credits roll over for one period, up to one
-            plan&apos;s worth. You can pause for 1 to 3 months before you cancel, and your credits are kept.
-            See the <a href="/legal/refunds">refund policy</a>.
-          </p>
-        </div>
+        <p className="h-fine" data-reveal>
+          Billed by Google Play, renewed until you cancel. Top-ups from ₦600 for 200 credits.{' '}
+          <a href="/legal/refunds">Refund policy</a>
+        </p>
       </section>
 
       {/* Authors */}
-      <section className="section wrap" id="authors" aria-labelledby="authors-h">
-        <div className="section__head">
-          <p className="eyebrow">For authors</p>
-          <h2 className="h-section" id="authors-h">
-            Publish your book. Then meet the people reading it.
+      <section className="h-authors petals" id="authors" aria-labelledby="authors-h">
+        <div className="wrap h-center">
+          <p className="h-chip h-chip--dark" data-reveal>
+            For authors
+          </p>
+          <p className="h-big" data-reveal>
+            <span data-count data-to="1.6" data-dp="2" data-prefix="₦">
+              ₦1.60
+            </span>
+          </p>
+          <h2 className="h-head" id="authors-h" data-reveal>
+            for every credit readers spend on your book.
           </h2>
-        </div>
-        <ol className="steps">
-          <li>
-            <div>
-              <strong>Bring your book and cover.</strong>
-              <span>Apply in the app and upload your manuscript as EPUB, Word or PDF.</span>
-            </div>
-          </li>
-          <li>
-            <div>
-              <strong>We check it and publish it for readers.</strong>
-              <span>Every book is checked before it goes live.</span>
-            </div>
-          </li>
-          <li>
-            <div>
-              <strong>Meet the people reading you.</strong>
-              <span>In rooms, notes, and replies.</span>
-            </div>
-          </li>
-        </ol>
-        <div className="earn">
-          <b>₦1.60</b>
-          <span>
-            for every credit readers spend on your book, paid monthly. A 125-credit book pays you ₦200 each
-            time a reader unlocks it in full. <a href="/legal/author-agreement">Read the Author Agreement</a>.
-          </span>
-        </div>
-      </section>
-
-      {/* Community */}
-      <section className="section wrap" id="community" aria-labelledby="community-h">
-        <div className="section__head">
-          <p className="eyebrow">Community</p>
-          <h2 className="h-section" id="community-h">
-            A community that grows around every story.
-          </h2>
-        </div>
-        <div className="community">
-          {community.map((c) => (
-            <article key={c.title}>
-              <h3>{c.title}</h3>
-              <p>{c.body}</p>
-            </article>
-          ))}
-          <div className="voice petals">
-            <small>Our promise</small>
-            <strong>Nobody reads alone on Arpedia.</strong>
-          </div>
+          <p className="h-sub" data-reveal>
+            Apply in the app, upload your manuscript, and get paid monthly.
+          </p>
+          <a className="h-link h-link--light" href="/legal/author-agreement" data-reveal>
+            Read the Author Agreement <span aria-hidden>→</span>
+          </a>
         </div>
       </section>
 
       {/* FAQ */}
-      <section className="section wrap" id="faq" aria-labelledby="faq-h">
-        <div className="section__head">
-          <p className="eyebrow">Questions</p>
-          <h2 className="h-section" id="faq-h">
-            The simple version before you join.
-          </h2>
-        </div>
-        <div className="faq">
+      <section className="h-faq wrap" id="faq" aria-labelledby="faq-h">
+        <h2 className="h-head h-center" id="faq-h" data-reveal>
+          Questions
+        </h2>
+        <div className="h-faq__list" data-reveal>
           {faqs.map((f) => (
             <details key={f.q}>
               <summary>{f.q}</summary>
@@ -374,12 +268,11 @@ export default function Home() {
       </section>
 
       {/* Download */}
-      <section className="download petals" id="download" aria-labelledby="download-h">
-        <div className="wrap download__in">
-          <h2 className="h-section" id="download-h">
+      <section className="h-download petals" id="download" aria-labelledby="download-h">
+        <div className="wrap h-center" data-reveal>
+          <h2 className="h-head" id="download-h">
             There is a room waiting for your next book.
           </h2>
-          <p>Get Arpedia, read the first 10% of any book free, and find your people.</p>
           <StoreBadges />
         </div>
       </section>

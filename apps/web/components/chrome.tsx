@@ -31,7 +31,6 @@ const nav = [
   { href: '/#readers', label: 'Readers' },
   { href: '/#credits', label: 'Credits' },
   { href: '/#authors', label: 'Authors' },
-  { href: '/#community', label: 'Community' },
   { href: '/support', label: 'Support' },
 ];
 
