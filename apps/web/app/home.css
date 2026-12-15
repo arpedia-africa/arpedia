@@ -98,9 +98,174 @@
   width: min(240px, 64vw);
 }
 
+/* ---- Book shelf: one book sways, riffles open, then settles into a leaning stack ---- */
+.shelf {
+  --bw: clamp(120px, 17vw, 208px);
+  --bt: calc(var(--bw) * 0.045);
+  --front-x: calc(var(--bw) * 0.64);
+  --stack-x: calc(var(--bw) * -0.06);
+  --step: clamp(14px, 2.3vw, 32px);
+  --fan: clamp(18px, 2.4vw, 34px);
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  width: min(1040px, calc(100% - 2 * var(--gutter)));
+  margin: 0 auto clamp(12px, 2vw, 28px);
+  perspective: 1600px;
+}
+.shelf__stage {
+  position: relative;
+  height: calc(var(--bw) * 1.5 + 48px);
+  transform-style: preserve-3d;
+}
+.shelf--intro .shelf__stage {
+  animation: shelf-sway 1900ms var(--m-ease) both;
+}
+@keyframes shelf-sway {
+  0% {
+    opacity: 0;
+    transform: translateY(40px) rotateY(-30deg);
+  }
+  30% {
+    opacity: 1;
+    transform: rotateY(34deg) rotateX(4deg);
+  }
+  62% {
+    transform: rotateY(-18deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+.book {
+  position: absolute;
+  top: 24px;
+  left: calc(50% - var(--bw) / 2);
+  width: var(--bw);
+  aspect-ratio: 2 / 3;
+  margin: 0;
+  transform-style: preserve-3d;
+  transition:
+    transform 1000ms var(--m-ease),
+    opacity 500ms var(--m-ease);
+  transition-delay: calc(var(--s, 0) * 22ms);
+  will-change: transform;
+}
+.shelf--fan .book {
+  transition-duration: 700ms, 300ms;
+  transition-delay: calc(var(--s, 0) * 30ms);
+}
+/* the spine side */
+.book::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--bt) / -2);
+  width: var(--bt);
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #1f1810, #3a2e20 50%, #1f1810);
+  transform: rotateY(-90deg);
+  backface-visibility: hidden;
+}
+.book__face,
+.book__pages,
+.book__back {
+  position: absolute;
+  backface-visibility: hidden;
+}
+.book__face {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 2px 5px 5px 2px;
+  transform: translateZ(calc(var(--bt) / 2));
+  box-shadow: 0 30px 50px -24px rgba(26, 17, 0, 0.5);
+  user-select: none;
+}
+/* the fore-edge: stacked page lines */
+.book__pages {
+  top: 1.5%;
+  left: calc(100% - var(--bt) / 2 - 3px);
+  width: var(--bt);
+  height: 97%;
+  transform: rotateY(90deg);
+  background:
+    repeating-linear-gradient(90deg, rgba(120, 96, 60, 0.18) 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, #efe6d4, #fbf6ea 45%, #e9dfc9);
+}
+.book__back {
+  inset: 0;
+  border-radius: 5px 2px 2px 5px;
+  background: #2a2117;
+  transform: translateZ(calc(var(--bt) / -2)) rotateY(180deg);
+}
+.shelf__arrow {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 28px/1 var(--f-ui);
+  cursor: pointer;
+  z-index: 2;
+  transition:
+    background var(--m-fast) var(--m-ease),
+    transform var(--m-fast) var(--m-ease);
+}
+.shelf__arrow span {
+  translate: 0 -2px;
+}
+.shelf__arrow:hover {
+  background: var(--org-tint);
+}
+.shelf__arrow:active {
+  transform: scale(0.94);
+}
+.shelf__arrow:focus-visible {
+  outline: 2px solid var(--org);
+  outline-offset: 3px;
+}
+.shelf--intro .shelf__arrow,
+.shelf--fan .shelf__arrow {
+  opacity: 0;
+}
+.shelf__arrow {
+  transition-property: background, transform, opacity;
+}
+@media (max-width: 719px) {
+  .shelf {
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
+  }
+  .shelf__stage {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+  .shelf__arrow--prev {
+    justify-self: end;
+  }
+  .shelf__arrow--next {
+    justify-self: start;
+  }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 /* ---- Hero ---- */
 .h-hero {
-  padding-top: clamp(56px, 9vw, 120px);
+  padding-top: clamp(32px, 5vw, 72px);
 }
 .h-hero__copy {
   display: grid;
@@ -140,19 +305,9 @@
 }
 .h-stage .h-stage__phone {
   position: absolute;
-  left: 50%;
-  top: clamp(40px, 5vw, 64px);
-  transform: translateX(-50%);
-}
-.h-stage__phone.rise {
-  animation-name: phone-rise;
-  animation-duration: 1100ms;
-}
-@keyframes phone-rise {
-  from {
-    opacity: 0.01;
-    transform: translate(-50%, 80px);
-  }
+  inset: clamp(40px, 5vw, 64px) 0 auto;
+  width: fit-content;
+  margin-inline: auto;
 }
 .h-float {
   position: absolute;
@@ -458,6 +613,46 @@
   margin-top: var(--sec, 120px);
 }
 
+/* ---- Screens rail: a calm row of app screens, scrolls sideways on small screens ---- */
+.h-rail {
+  margin-top: var(--sec);
+}
+.h-rail > .h-head {
+  text-align: center;
+  margin-inline: auto;
+}
+.h-rail__list {
+  display: flex;
+  gap: clamp(20px, 3vw, 40px);
+  justify-content: safe center;
+  margin: clamp(40px, 6vw, 72px) 0 0;
+  padding: 8px var(--gutter) 48px;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.h-rail__list::-webkit-scrollbar {
+  display: none;
+}
+.h-rail__list li {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  flex: none;
+  scroll-snap-align: center;
+}
+.h-rail__list li:nth-child(even) {
+  margin-top: 48px;
+}
+.h-rail .phone--sm {
+  width: clamp(200px, 17vw, 228px);
+}
+.h-rail__list span {
+  font: 700 15px/1 var(--f-ui);
+  color: var(--ink-2);
+}
+
 /* ---- Wider screens ---- */
 @media (min-width: 720px) {
   .h-float--a {
@@ -573,7 +768,7 @@
   }
   .h-float,
   .h-marquee__track,
-  .h-stage__phone.rise {
+  .shelf--intro .shelf__stage {
     animation: none;
   }
   .h-marquee {
@@ -590,6 +785,9 @@
   }
   .h-story__pin .phone img {
     transform: none;
+  }
+  .book {
+    transition: opacity 200ms linear;
   }
 }
 
