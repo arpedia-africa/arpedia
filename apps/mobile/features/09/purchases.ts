@@ -8,13 +8,20 @@
 // store event, and the screens poll `my_credit_balance` for them. The RevenueCat app user id is
 // the Arpedia user id; we log in to RevenueCat with the session and out when it ends.
 import { Platform } from 'react-native';
-import { createStore, formatNaira, type Catalog, type StoreSdk } from '@arpedia/core';
+import {
+  createStore,
+  failureMessage as coreFailureMessage,
+  formatNaira,
+  PENDING_COPY as CORE_PENDING_COPY,
+  PURCHASE_COPY as CORE_PURCHASE_COPY,
+  type Catalog,
+  type PurchaseFailure,
+  type StoreSdk,
+} from '@arpedia/core';
 import { supabase } from '@/lib/supabase';
+import { storeText } from './storeCopy';
 
 export {
-  PENDING_COPY,
-  PURCHASE_COPY,
-  failureMessage,
   productKey,
   type Product,
   type PurchaseFailure,
@@ -22,6 +29,14 @@ export {
   type RestoreResult,
   type StorePrice,
 } from '@arpedia/core';
+
+// The store's copy, naming the App Store on iPhone.
+export const PURCHASE_COPY = Object.fromEntries(
+  Object.entries(CORE_PURCHASE_COPY).map(([k, v]) => [k, storeText(v)]),
+) as Record<PurchaseFailure, string>;
+export const PENDING_COPY = storeText(CORE_PENDING_COPY);
+export const failureMessage = (code: PurchaseFailure, message?: string) =>
+  storeText(coreFailureMessage(code, message));
 
 const KEY =
   Platform.OS === 'android'

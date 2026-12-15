@@ -22,6 +22,7 @@ import {
   type CoverTone,
 } from '@arpedia/ui';
 import { FormError, OnbSheet } from './parts';
+import { storeText } from '../09/storeCopy';
 
 // s-plans-onboard, s-plans-all and s-all-set. Pure views for the routes and tools/parity
 // (`node tools/screen.mjs s-plans-onboard s-plans-all s-all-set --css`).
@@ -38,7 +39,8 @@ const PERIOD: Record<PlanId, { every: string; per: string; bill: string }> = {
 const BADGE: Partial<Record<PlanId, string>> = { quarterly: 'Most popular', yearly: 'Best value' };
 
 /** "Billed by Google Play every 3 months until you cancel." */
-export const billedLine = (id: PlanId) => `Billed by Google Play ${PERIOD[id].bill} until you cancel.`;
+export const billedLine = (id: PlanId) =>
+  storeText(`Billed by Google Play ${PERIOD[id].bill} until you cancel.`);
 
 /** Inset ring that takes no layout space (CSS `box-shadow: inset 0 0 0 Npx`). */
 function Ring({ width, color, radius }: { width: number; color: string; radius: number }) {

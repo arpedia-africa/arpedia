@@ -182,6 +182,7 @@ export const COPY = {
   wrongLogin: 'That email and password don’t match.',
   tooMany: 'Too many tries. Try again in 15 minutes or reset your password.',
   googleFailed: 'Google sign-in didn’t work. Try again.',
+  appleFailed: 'Apple sign-in didn’t work. Try again.',
   generic: 'Something went wrong. Try again.',
   deleted: 'This account was deleted.',
   suspendedOpen: 'Your account is suspended. You can appeal from the email we sent.',

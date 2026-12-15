@@ -13,6 +13,7 @@ import {
 import { queryClient } from '@/lib/query';
 import { supabase } from '@/lib/supabase';
 import { productKey, storePrices, type StorePrice } from './purchases';
+import { SUBSCRIPTIONS_URL, isIos } from './storeCopy';
 
 // Reader RPCs of flow 09 (supabase/migrations/20261120000000_09_credits.sql). Every credit movement
 // happens on the server; the app only reads balances and asks for pause, resume and promo codes.
@@ -392,9 +393,9 @@ export const WEB_ACCOUNT_URL = 'https://arpedia.africa/account';
 
 /** Google Play's page for one subscription (switch, pause, cancel, update payment method). */
 export const playManageUrl = (productId?: string | null) =>
-  `https://play.google.com/store/account/subscriptions${
-    productId ? `?sku=${encodeURIComponent(productId)}&package=${PLAY_PACKAGE}` : ''
-  }`;
+  isIos
+    ? SUBSCRIPTIONS_URL
+    : `${SUBSCRIPTIONS_URL}${productId ? `?sku=${encodeURIComponent(productId)}&package=${PLAY_PACKAGE}` : ''}`;
 
 export const manageUrl = (sub: Pick<SubscriptionJson, 'store' | 'plan'>) =>
   sub.store === 'web' ? WEB_ACCOUNT_URL : playManageUrl(sub.plan.play_product_id);
