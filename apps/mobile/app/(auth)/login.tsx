@@ -5,6 +5,7 @@ import { validEmail } from '@arpedia/core';
 import { supabase } from '@/lib/supabase';
 import { ForgotSheet, LoginView, type FieldErrors, type LoginValues } from '../../features/01/AuthViews';
 import { useTrack } from '../../features/01/analytics';
+import { appleAvailable, signInWithApple } from '../../features/01/apple';
 import { googleConfigured, signInWithGoogle } from '../../features/01/google';
 import { signInWithPassword } from '../../features/01/passwordSignIn';
 import {
@@ -35,7 +36,7 @@ export default function Login() {
   }, [deleted, confirm, toast]);
   const [values, setValues] = useState<LoginValues>({ email: '', password: '' });
   const [errors, setErrors] = useState<FieldErrors<'email' | 'password' | 'form'>>({});
-  const [busy, setBusy] = useState<'password' | 'google' | null>(null);
+  const [busy, setBusy] = useState<'password' | 'google' | 'apple' | null>(null);
   const running = useRef(false);
   const [forgot, setForgot] = useState({ open: false, email: '', sent: false, busy: false, error: '' });
 
@@ -118,6 +119,25 @@ export default function Login() {
     }));
   };
 
+  const apple = async () => {
+    if (running.current) return;
+    running.current = true;
+    setBusy('apple');
+    setErrors({});
+    try {
+      if (!(await signInWithApple())) return; // sheet closed: back to the form, no message
+      const { data } = await supabase.auth.getUser();
+      track('login_succeeded', { method: 'apple' });
+      if (data.user) await afterSignIn(data.user.id);
+    } catch (e) {
+      if (isAccountDeleted(e)) return setErrors({ form: COPY.deleted });
+      track('login_failed', { reason: 'apple' });
+      setErrors({ form: isNetworkError(e) ? COPY.offline : COPY.appleFailed });
+    } finally {
+      running.current = false;
+      setBusy(null);
+    }
+  };
   return (
     <Screen top="org" contentStyle={{ flexGrow: 1 }}>
       <LoginView
@@ -136,6 +156,7 @@ export default function Login() {
         onBlur={(f) => f === 'email' && values.email && setErrors((cur) => ({ ...cur, email: checkEmail() }))}
         onSubmit={submit}
         onGoogle={googleConfigured ? google : undefined}
+        onApple={appleAvailable ? apple : undefined}
         onForgot={() => setForgot({ open: true, email: values.email, sent: false, busy: false, error: '' })}
         onCreate={() => router.replace('/(auth)/signup')}
       />

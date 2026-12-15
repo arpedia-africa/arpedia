@@ -11,7 +11,8 @@
     "ios": {
       "bundleIdentifier": "africa.arpedia.reader",
       "supportsTablet": false,
-      "associatedDomains": ["applinks:arpedia.africa", "applinks:www.arpedia.africa"]
+      "associatedDomains": ["applinks:arpedia.africa", "applinks:www.arpedia.africa"],
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "com.arpedia.reader",
@@ -115,6 +116,7 @@
           "backgroundColor": "#F5931F"
         }
       ],
+      "expo-apple-authentication",
       "@react-native-google-signin/google-signin",
       "./plugins/google-services"
     ],

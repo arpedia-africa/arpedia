@@ -30,6 +30,7 @@ import {
   type ThemeName,
 } from '@arpedia/ui';
 import { DOWNLOAD_DEVICES, deleteConfirmed } from '@arpedia/core';
+import { storeText } from '../09/storeCopy';
 
 /* ─── Shared pieces ──────────────────────────────────────────────────────── */
 /** `.hero.sub-hero` with a back button: title, sub, body padding-bottom 44. */
@@ -931,7 +932,9 @@ export function DeleteAccountView({
         {facts.storePlan ? (
           <Press onPress={onOpenPlay} accessibilityRole="link">
             <Callout tone="warn">
-              {`Your ${facts.storePlan} plan keeps billing until you cancel it in Google Play. Open Google Play subscriptions`}
+              {storeText(
+                `Your ${facts.storePlan} plan keeps billing until you cancel it in Google Play. Open Google Play subscriptions`,
+              )}
             </Callout>
           </Press>
         ) : null}

@@ -22,6 +22,7 @@ import {
   purchase,
   restore,
 } from '../features/09/purchases';
+import { storeText } from '../features/09/storeCopy';
 
 // s-checkout (Secure checkout): plan summary, Subscribe with Google Play, Restore purchases.
 // After the store confirms: "Setting up your plan", polling `my_credit_balance` for up to 30 s
@@ -109,7 +110,7 @@ export default function Checkout() {
         toast({ message: 'Your plan is back' });
         finish();
       } else if (res.status === 'none') {
-        setError('No plan found on this Google account.');
+        setError(storeText('No plan found on this Google account.'));
       } else {
         setError(failureMessage(res.code, res.message));
       }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { Btn, Field, IconButton, Link, Sheet, Text, useTheme } from '@arpedia/ui';
 import { PASSWORD_MIN } from '@arpedia/core';
 import { DividerOr, FormError, OnbHero, OnbSheet } from './parts';
@@ -63,12 +64,14 @@ export interface LoginValues {
 export interface LoginViewProps {
   values: LoginValues;
   errors: FieldErrors<'email' | 'password' | 'form'>;
-  busy?: 'password' | 'google' | null;
+  busy?: 'password' | 'google' | 'apple' | null;
   onChange: (v: Partial<LoginValues>) => void;
   onBlur?: (field: keyof LoginValues) => void;
   onSubmit: () => void;
   /** Absent when this build has no Google client id: the divider and button hide. */
   onGoogle?: () => void;
+  /** iPhone only: Apple's own Sign in with Apple button (App Review 4.8). */
+  onApple?: () => void;
   onForgot: () => void;
   onCreate: () => void;
 }
@@ -81,6 +84,7 @@ export function LoginView({
   onBlur,
   onSubmit,
   onGoogle,
+  onApple,
   onForgot,
   onCreate,
 }: LoginViewProps) {
@@ -133,24 +137,58 @@ export function LoginView({
             />
             <FormError>{errors.form}</FormError>
           </View>
-          {onGoogle ? (
+          {onGoogle || onApple ? (
             <>
               <DividerOr />
-              <Btn
-                label="Continue with Google"
-                variant="g"
-                icon="g"
-                block
-                onPress={onGoogle}
-                loading={busy === 'google'}
-                disabled={!!busy && busy !== 'google'}
-              />
+              {onApple ? <AppleBtn kind="continue" onPress={onApple} disabled={!!busy} /> : null}
+              {onGoogle ? (
+                <Btn
+                  label="Continue with Google"
+                  variant="g"
+                  icon="g"
+                  block
+                  onPress={onGoogle}
+                  loading={busy === 'google'}
+                  disabled={!!busy && busy !== 'google'}
+                />
+              ) : null}
             </>
           ) : null}
           <AltLine lead="New to Arpedia?" link="Create an account" onPress={onCreate} />
         </Form>
       </OnbSheet>
     </>
+  );
+}
+
+/**
+ * Apple's own Sign in with Apple button (Apple's design rules require their button, so it is the one
+ * element here that isn't from the prototype). Same height and radius as the kit's block Btn.
+ */
+function AppleBtn({
+  kind,
+  onPress,
+  disabled,
+}: {
+  kind: 'continue' | 'signup';
+  onPress: () => void;
+  disabled: boolean;
+}) {
+  const { s } = useTheme();
+  return (
+    <View pointerEvents={disabled ? 'none' : 'auto'} style={{ opacity: disabled ? 0.5 : 1 }}>
+      <AppleAuthentication.AppleAuthenticationButton
+        buttonType={
+          kind === 'signup'
+            ? AppleAuthentication.AppleAuthenticationButtonType.SIGN_UP
+            : AppleAuthentication.AppleAuthenticationButtonType.CONTINUE
+        }
+        buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+        cornerRadius={s(12)}
+        style={{ width: '100%', height: s(48) }}
+        onPress={onPress}
+      />
+    </View>
   );
 }
 
@@ -162,12 +200,14 @@ export interface SignupValues {
 export interface SignupViewProps {
   values: SignupValues;
   errors: FieldErrors<'name' | 'email' | 'password' | 'form' | 'google'>;
-  busy?: 'password' | 'google' | null;
+  busy?: 'password' | 'google' | 'apple' | null;
   onChange: (v: Partial<SignupValues>) => void;
   onBlur?: (field: keyof SignupValues) => void;
   onSubmit: () => void;
   /** Absent when this build has no Google client id: the divider and button hide. */
   onGoogle?: () => void;
+  /** iPhone only: Apple's own Sign in with Apple button (App Review 4.8). */
+  onApple?: () => void;
   onLogin: () => void;
   onTerms: () => void;
   onPrivacy: () => void;
@@ -183,6 +223,7 @@ export function SignupView({
   onBlur,
   onSubmit,
   onGoogle,
+  onApple,
   onLogin,
   onTerms,
   onPrivacy,
@@ -258,19 +299,22 @@ export function SignupView({
             />
             <FormError>{errors.form}</FormError>
           </View>
-          {onGoogle ? (
+          {onGoogle || onApple ? (
             <>
               <DividerOr />
               <View style={{ gap: 8 }}>
-                <Btn
-                  label="Sign up with Google"
-                  variant="g"
-                  icon="g"
-                  block
-                  onPress={onGoogle}
-                  loading={busy === 'google'}
-                  disabled={!!busy && busy !== 'google'}
-                />
+                {onApple ? <AppleBtn kind="signup" onPress={onApple} disabled={!!busy} /> : null}
+                {onGoogle ? (
+                  <Btn
+                    label="Sign up with Google"
+                    variant="g"
+                    icon="g"
+                    block
+                    onPress={onGoogle}
+                    loading={busy === 'google'}
+                    disabled={!!busy && busy !== 'google'}
+                  />
+                ) : null}
                 <FormError>{errors.google}</FormError>
               </View>
             </>

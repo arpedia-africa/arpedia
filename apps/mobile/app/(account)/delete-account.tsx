@@ -11,6 +11,7 @@ import { usePlanScreen } from '../../features/09/data';
 import { useTrack } from '../../features/10/analytics';
 import { requestDeletion, rpcReason, useProfileSummary } from '../../features/10/data';
 import { DeleteAccountFoot, DeleteAccountView } from '../../features/10/SettingsViews';
+import { SUBSCRIPTIONS_URL } from '../../features/09/storeCopy';
 
 // Flow 10 · Delete account (s-delete-account, rules 34–37; Q3: immediate, erased within 7 days).
 export default function DeleteAccount() {
@@ -92,7 +93,7 @@ export default function DeleteAccount() {
         text={text}
         onText={setText}
         onBack={keep}
-        onOpenPlay={() => void Linking.openURL('https://play.google.com/store/account/subscriptions')}
+        onOpenPlay={() => void Linking.openURL(SUBSCRIPTIONS_URL)}
       />
     </Screen>
   );

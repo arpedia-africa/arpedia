@@ -9,12 +9,13 @@ import {
   restore as restoreStore,
   storePrices,
 } from '../09/purchases';
+import { storeText } from '../09/storeCopy';
 
 // Google Play billing lives in features/09/purchases.ts (flow 09). Without a store in the build it
 // reports itself unavailable and the paywall says so (States: Error) instead of pretending to sell.
 
-export const STORE_UNAVAILABLE = 'Google Play isn’t available right now.';
-export const NO_PLAN_FOUND = 'No plan found on this Google account.';
+export const STORE_UNAVAILABLE = storeText('Google Play isn’t available right now.');
+export const NO_PLAN_FOUND = storeText('No plan found on this Google account.');
 
 export interface Store {
   available: boolean;

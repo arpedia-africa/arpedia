@@ -6,6 +6,7 @@ import { PASSWORD_MIN, PRIVACY_URL, TERMS_URL, validEmail, validName, validPassw
 import { supabase } from '@/lib/supabase';
 import { SignupView, type FieldErrors, type SignupValues } from '../../features/01/AuthViews';
 import { useTrack } from '../../features/01/analytics';
+import { appleAvailable, signInWithApple } from '../../features/01/apple';
 import { googleConfigured, signInWithGoogle } from '../../features/01/google';
 import {
   COPY,
@@ -36,7 +37,7 @@ export default function Signup() {
   const [values, setValues] = useState<SignupValues>({ name: '', email: '', password: '' });
   const [errors, setErrors] = useState<Errors>({});
   const [emailTaken, setEmailTaken] = useState(false);
-  const [busy, setBusy] = useState<'password' | 'google' | null>(null);
+  const [busy, setBusy] = useState<'password' | 'google' | 'apple' | null>(null);
   const running = useRef(false);
 
   useEffect(() => {
@@ -121,6 +122,28 @@ export default function Signup() {
     }
   };
 
+  const apple = async () => {
+    if (running.current) return;
+    running.current = true;
+    setBusy('apple');
+    setErrors({});
+    try {
+      if (!(await signInWithApple())) return;
+      const { data } = await supabase.auth.getUser();
+      // An account Apple already had signs in here too: that is a login, not a sign-up.
+      const fresh = !!data.user && Date.now() - Date.parse(data.user.created_at) < 5 * 60_000;
+      if (fresh) void signupSource().then((source) => track('signup_completed', { method: 'apple', source }));
+      else track('login_succeeded', { method: 'apple' });
+      if (data.user) await afterSignIn(data.user.id);
+    } catch (e) {
+      setErrors({
+        google: isAccountDeleted(e) ? COPY.deleted : isNetworkError(e) ? COPY.offline : COPY.appleFailed,
+      });
+    } finally {
+      running.current = false;
+      setBusy(null);
+    }
+  };
   return (
     <Screen top="org" contentStyle={{ flexGrow: 1 }}>
       <SignupView
@@ -137,6 +160,7 @@ export default function Signup() {
         onBlur={(f) => values[f] && setErrors((cur) => ({ ...cur, [f]: check[f](values) }))}
         onSubmit={submit}
         onGoogle={googleConfigured ? google : undefined}
+        onApple={appleAvailable ? apple : undefined}
         onLogin={() => router.replace('/(auth)/login')}
         onTerms={() => void Linking.openURL(TERMS_URL)}
         onPrivacy={() => void Linking.openURL(PRIVACY_URL)}

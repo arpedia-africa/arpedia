@@ -15,6 +15,7 @@ import {
 import { useTrack } from '../features/09/analytics';
 import { Foot, OfflineNote, SubPad } from '../features/09/parts';
 import { PlanBody, PlanHero } from '../features/09/PlanViews';
+import { storeText } from '../features/09/storeCopy';
 
 // s-plans (Your plan): current plan, status, renewal and price; switching, pausing and cancelling
 // happen in Google Play for in-app subscribers (rules 16 to 19).
@@ -51,7 +52,7 @@ export default function Plan() {
 
   const main = (() => {
     if (!d || !target) return null;
-    const store = sub?.store === 'web' ? 'on the web' : 'in Google Play';
+    const store = sub?.store === 'web' ? 'on the web' : storeText('in Google Play');
     if (!live || !sub) {
       return {
         label: `Subscribe to ${target.name} · ${planPrice(target)}`,
@@ -61,7 +62,7 @@ export default function Plan() {
     }
     if (sub.status === 'paused') {
       return {
-        label: sub.store === 'web' ? 'Resume plan' : 'Resume in Google Play',
+        label: sub.store === 'web' ? 'Resume plan' : storeText('Resume in Google Play'),
         needsNet: sub.store === 'web',
         run: () =>
           sub.store === 'web'
