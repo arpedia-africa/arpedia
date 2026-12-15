@@ -49,10 +49,7 @@
     },
     "production": {
       "name": "arpedia-api",
-      "routes": [
-        { "pattern": "api.arpedia.africa", "custom_domain": true },
-        { "pattern": "arpedia.africa/legal*", "zone_name": "arpedia.africa" },
-      ],
+      "routes": [{ "pattern": "api.arpedia.africa", "custom_domain": true }],
       "vars": {
         "APP_ENV": "production",
         "SUPABASE_URL": "https://lzrctrkuvkeftujqiqbn.supabase.co",
