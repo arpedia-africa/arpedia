@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Page, StoreBadges } from '@/components/chrome';
+import { BookShelf, type ShelfBook } from '@/components/book-shelf';
 import { HomeMotion } from '@/components/home-motion';
 import { stores } from '@/lib/stores';
 import './home.css';
@@ -29,6 +30,28 @@ const story = [
     title: 'Read together.',
     body: 'Start a room, share the code on WhatsApp, and keep pace with your people.',
   },
+];
+
+/** Public domain classics. Cover art: Standard Ebooks (CC0), adapted from paintings whose painters died by 1922. */
+const classics: ShelfBook[] = [
+  { src: '/covers/pride-and-prejudice.jpg', title: 'Pride and Prejudice', author: 'Jane Austen' },
+  { src: '/covers/anne-of-green-gables.jpg', title: 'Anne of Green Gables', author: 'L. M. Montgomery' },
+  { src: '/covers/pilgrims-progress.jpg', title: 'The Pilgrim’s Progress', author: 'John Bunyan' },
+  { src: '/covers/iola-leroy.jpg', title: 'Iola Leroy', author: 'Frances Ellen Watkins Harper' },
+  { src: '/covers/little-women.jpg', title: 'Little Women', author: 'Louisa May Alcott' },
+  { src: '/covers/jane-eyre.jpg', title: 'Jane Eyre', author: 'Charlotte Brontë' },
+  { src: '/covers/pollyanna.jpg', title: 'Pollyanna', author: 'Eleanor H. Porter' },
+  { src: '/covers/secret-garden.jpg', title: 'The Secret Garden', author: 'Frances Hodgson Burnett' },
+  { src: '/covers/ben-hur.jpg', title: 'Ben-Hur', author: 'Lew Wallace' },
+  { src: '/covers/persuasion.jpg', title: 'Persuasion', author: 'Jane Austen' },
+];
+
+const screens = [
+  { src: '/screens/book.png', label: 'Book page', alt: 'A book page with price, rating and who is reading' },
+  { src: '/screens/unlock.png', label: 'Unlock', alt: 'Unlocking a book with credits, price shown first' },
+  { src: '/screens/library.png', label: 'Library', alt: 'The library with books in progress' },
+  { src: '/screens/community.png', label: 'Community', alt: 'Clubs, rooms and messages in one place' },
+  { src: '/screens/author.png', label: 'Authors', alt: 'An author profile with their books and followers' },
 ];
 
 const plans = [
@@ -92,10 +115,10 @@ export default function Home() {
     <Page className="home">
       <HomeMotion />
 
-      {/* Hero: one line, one action, one phone */}
+      {/* Hero: the book shelf, one line, one action */}
       <section className="h-hero" aria-labelledby="hero-h">
+        <BookShelf books={classics} />
         <div className="wrap h-hero__copy">
-          <p className="h-chip rise">African stories, read together</p>
           <h1 className="h-title rise" id="hero-h" style={{ '--i': 1 } as Vars}>
             Never read a book alone again.
           </h1>
@@ -109,20 +132,22 @@ export default function Home() {
             </a>
           </div>
         </div>
-        <div className="h-stage petals">
-          <div className="h-stage__phone rise" style={{ '--i': 4 } as Vars}>
-            <div className="phone">
-              <img
-                src="/screens/home.png"
-                alt="The Arpedia home screen with trending books and Arpedia authors"
-                width={750}
-                height={1560}
-                fetchPriority="high"
-              />
-            </div>
-            <span className="h-float h-float--a pill night">First 10% free</span>
-            <span className="h-float h-float--b pill">14 reading now</span>
+      </section>
+
+      {/* The app, in an orange band */}
+      <section className="h-stage petals" aria-label="The Arpedia app">
+        <div className="h-stage__phone" data-reveal>
+          <div className="phone">
+            <img
+              src="/screens/home.png"
+              alt="The Arpedia home screen with trending books and Arpedia authors"
+              width={750}
+              height={1560}
+              loading="lazy"
+            />
           </div>
+          <span className="h-float h-float--a pill night">First 10% free</span>
+          <span className="h-float h-float--b pill">14 reading now</span>
         </div>
       </section>
 
@@ -183,6 +208,23 @@ export default function Home() {
             </div>
           </div>
         </div>
+      </section>
+
+      {/* More of the app */}
+      <section className="h-rail" aria-labelledby="rail-h">
+        <h2 className="h-head wrap" id="rail-h" data-reveal>
+          Everything in one app.
+        </h2>
+        <ul className="h-rail__list">
+          {screens.map((s, i) => (
+            <li key={s.src} data-reveal style={{ '--d': i } as Vars}>
+              <div className="phone phone--sm">
+                <img src={s.src} alt={s.alt} width={750} height={1560} loading="lazy" />
+              </div>
+              <span>{s.label}</span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* Genres marquee: motion without more pictures */}
