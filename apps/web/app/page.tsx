@@ -50,9 +50,30 @@ const classics: ShelfBook[] = [
 const screens = [
   { src: '/screens/book.png', label: 'Book page', alt: 'A book page with price, rating and who is reading' },
   { src: '/screens/unlock.png', label: 'Unlock', alt: 'Unlocking a book with credits, price shown first' },
+  {
+    src: '/screens/reader-dark.png',
+    label: 'Night reading',
+    alt: 'The reader in night mode with a highlighted line',
+  },
+  {
+    src: '/screens/reader-settings.png',
+    label: 'Your way',
+    alt: 'Reading settings: fonts, size, spacing and page colour',
+  },
   { src: '/screens/library.png', label: 'Library', alt: 'The library with books in progress' },
+  {
+    src: '/screens/my-highlights.png',
+    label: 'Highlights',
+    alt: 'Highlights and notes gathered across your books',
+  },
   { src: '/screens/community.png', label: 'Community', alt: 'Clubs, rooms and messages in one place' },
   { src: '/screens/explore.png', label: 'Explore', alt: 'Browsing the catalogue with prices in credits' },
+  { src: '/screens/interests.png', label: 'Your genres', alt: 'Choosing the genres you love' },
+  { src: '/screens/goal.png', label: 'Reading goal', alt: 'Setting a yearly reading goal' },
+  { src: '/screens/credits.png', label: 'Credits', alt: 'Credit balance and top-up prices in naira' },
+  { src: '/screens/plans.png', label: 'Plans', alt: 'Monthly, quarterly and yearly plans with prices' },
+  { src: '/screens/theme.png', label: 'Four colours', alt: 'Picking one of four app colours' },
+  { src: '/screens/profile.png', label: 'Profile', alt: 'Your profile with books read and highlights' },
 ];
 
 const plans = [
@@ -210,16 +231,23 @@ export default function Home() {
         <h2 className="h-head wrap" id="rail-h" data-reveal>
           Everything in one app.
         </h2>
-        <ul className="h-rail__list">
-          {screens.map((s, i) => (
-            <li key={s.src} data-reveal style={{ '--d': i } as Vars}>
-              <Phone className="phone--sm">
-                <img src={s.src} alt={s.alt} width={750} height={1560} loading="lazy" />
-              </Phone>
-              <span>{s.label}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="h-rail__view">
+          <ul className="h-rail__list">
+            {[...screens, ...screens].map((s, i) => {
+              const copy = i >= screens.length;
+              return (
+                <li key={`${s.src}-${i}`} aria-hidden={copy || undefined} style={{ '--i': i % 7 } as Vars}>
+                  <div className="h-rail__bob">
+                    <Phone className="phone--sm">
+                      <img src={s.src} alt={copy ? '' : s.alt} width={750} height={1560} loading="lazy" />
+                    </Phone>
+                  </div>
+                  <span>{s.label}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </section>
 
       {/* Genres marquee: motion without more pictures */}
