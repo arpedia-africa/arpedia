@@ -681,36 +681,73 @@
   text-align: center;
   margin-inline: auto;
 }
-.h-rail__list {
-  display: flex;
-  gap: clamp(20px, 3vw, 40px);
-  justify-content: safe center;
-  margin: clamp(40px, 6vw, 72px) 0 0;
-  padding: 8px var(--gutter) 48px;
-  list-style: none;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
+.h-rail__view {
+  margin-top: clamp(40px, 6vw, 72px);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
 }
-.h-rail__list::-webkit-scrollbar {
-  display: none;
+.h-rail__list {
+  --gap: clamp(20px, 3vw, 40px);
+  display: flex;
+  gap: var(--gap);
+  width: max-content;
+  margin: 0;
+  padding: 28px 0 56px;
+  list-style: none;
+  animation: rail-scroll 70s linear infinite;
+}
+.h-rail__view:hover .h-rail__list,
+.h-rail__view:focus-within .h-rail__list {
+  animation-play-state: paused;
+}
+@keyframes rail-scroll {
+  to {
+    transform: translateX(calc(-50% - var(--gap) / 2));
+  }
 }
 .h-rail__list li {
   display: grid;
   justify-items: center;
   gap: 16px;
   flex: none;
-  scroll-snap-align: center;
 }
-.h-rail__list li:nth-child(even) {
-  margin-top: 48px;
+.h-rail__bob {
+  animation: rail-bob 4.2s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.6s);
+  will-change: transform;
+}
+@keyframes rail-bob {
+  0%,
+  100% {
+    transform: translateY(-12px);
+  }
+  50% {
+    transform: translateY(12px);
+  }
 }
 .h-rail .phone--sm {
-  width: clamp(200px, 17vw, 228px);
+  width: clamp(180px, 17vw, 228px);
 }
 .h-rail__list span {
   font: 700 15px/1 var(--f-ui);
   color: var(--ink-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .h-rail__view {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .h-rail__list,
+  .h-rail__bob {
+    animation: none;
+  }
+  .h-rail__list {
+    padding-inline: var(--gutter);
+  }
+  .h-rail__list li[aria-hidden] {
+    display: none;
+  }
 }
 
 /* ---- Wider screens ---- */
