@@ -29,9 +29,8 @@ export const viewport: Viewport = {
   colorScheme: 'light dark',
 };
 
-// Same fonts as the app and admin prototypes (DESIGN.md).
-const FONTS =
-  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap';
+// Website type: Google Sans Flex (open licence, Google Fonts), one family for headings and text.
+const FONTS = 'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap';
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

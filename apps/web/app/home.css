@@ -305,9 +305,9 @@
 }
 .h-title {
   font-weight: 800;
-  font-size: clamp(44px, 9vw, 108px);
-  line-height: 0.96;
-  letter-spacing: -0.045em;
+  font-size: clamp(38px, 6.4vw, 76px);
+  line-height: 1;
+  letter-spacing: -0.035em;
   max-width: 12.5ch;
 }
 .h-hero .h-sub {
@@ -364,26 +364,56 @@
 }
 
 /* ---- Numbers ---- */
-.h-stats {
+/* ---- Try before you pay: one book as a reading bar, the first 10% fills in free ---- */
+.h-free {
   display: grid;
-  gap: 48px;
+  justify-items: center;
+  gap: 20px;
   padding-top: var(--sec);
   text-align: center;
 }
-.h-stats div {
-  display: grid;
-  gap: 8px;
-  justify-items: center;
+.h-free .h-head {
+  max-width: 18ch;
 }
-.h-stats b {
-  font: 800 clamp(56px, 7vw, 88px) / 1 var(--f-d);
-  letter-spacing: -0.04em;
+.h-bar {
+  --fill: 10%;
+  width: min(760px, 100%);
+  margin-top: clamp(24px, 4vw, 40px);
+}
+.h-bar__track {
+  position: relative;
+  height: 14px;
+  border-radius: 999px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--bg) calc(10% - 2px) 10%),
+    var(--org-tint);
+  overflow: hidden;
+}
+.h-bar__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fill);
+  border-radius: 999px;
+  background: var(--org);
+  transform-origin: left;
+}
+.js .home .h-bar__fill {
+  transform: scaleX(0);
+  transition: transform 1400ms var(--m-ease) 300ms;
+}
+.js .home .h-bar.in .h-bar__fill {
+  transform: none;
+}
+.h-bar__legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  font: 700 15px/1.2 var(--f-ui);
+  color: var(--ink-3);
+}
+.h-bar__legend b {
   color: var(--org-ink);
-  font-variant-numeric: tabular-nums;
-}
-.h-stats span {
-  color: var(--ink-2);
-  font-size: 17px;
 }
 
 /* ---- Story ---- */
@@ -692,9 +722,6 @@
   .h-float--b {
     right: -40%;
   }
-  .h-stats {
-    grid-template-columns: repeat(3, 1fr);
-  }
   .h-plans {
     grid-template-columns: repeat(3, 1fr);
     align-items: center;
@@ -812,6 +839,10 @@
   }
   .h-story__pin .phone img {
     transform: none;
+  }
+  .js .home .h-bar__fill {
+    transform: none;
+    transition: none;
   }
   .shelf__orbit {
     transition: none;
