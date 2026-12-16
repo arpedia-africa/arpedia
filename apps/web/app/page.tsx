@@ -149,25 +149,22 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Three numbers */}
-      <section className="h-stats wrap" aria-label="Arpedia in numbers">
-        <div data-reveal>
-          <b data-count data-to="10" data-suffix="%">
-            10%
-          </b>
-          <span>of every book, free to read</span>
-        </div>
-        <div data-reveal style={{ '--d': 1 } as Vars}>
-          <b data-count data-to="3" data-prefix="₦">
-            ₦3
-          </b>
-          <span>one credit, on every plan</span>
-        </div>
-        <div data-reveal style={{ '--d': 2 } as Vars}>
-          <b data-count data-to="1.6" data-dp="2" data-prefix="₦">
-            ₦1.60
-          </b>
-          <span>to the author, for every credit</span>
+      {/* Try before you pay */}
+      <section className="h-free wrap" aria-labelledby="free-h">
+        <h2 className="h-head" id="free-h" data-reveal>
+          Try every book before you pay.
+        </h2>
+        <p className="h-sub" data-reveal style={{ '--d': 1 } as Vars}>
+          The first 10% is free, so you only spend credits on the books you love.
+        </p>
+        <div className="h-bar" data-reveal style={{ '--d': 2 } as Vars}>
+          <div className="h-bar__track" aria-hidden>
+            <span className="h-bar__fill" />
+          </div>
+          <p className="h-bar__legend">
+            <b>First 10% free</b>
+            <span>The rest, when you are ready</span>
+          </p>
         </div>
       </section>
 
