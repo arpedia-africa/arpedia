@@ -1,0 +1,85 @@
+# iOS release on Expo EAS Build (GitHub's hosted Macs never picked up our jobs).
+# Runs on Linux: EAS builds on its own Macs, signs with the App Store Connect key, then submits
+# the build to TestFlight. Needs the repo secrets EXPO_TOKEN (an Expo access token) and
+# APP_STORE_CONNECT_API_KEY_P8 (text of AuthKey_6UDC429X7B.p8, Admin role), plus the same
+# EXPO_PUBLIC_* settings as Release iOS. The first run creates the EAS project and the
+# distribution certificate and profile.
+name: Release iOS (EAS)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-ios-eas
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    environment: release
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_ASC_KEY_ID: ${{ vars.APP_STORE_CONNECT_API_KEY_ID || '6UDC429X7B' }}
+      EXPO_ASC_ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID || 'f63ed52a-b368-4449-b666-891ba172517b' }}
+      EXPO_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID || 'FV22ZB99P8' }}
+      EXPO_APPLE_TEAM_TYPE: COMPANY_OR_ORGANIZATION
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - name: Keys
+        env:
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "::error::Add the EXPO_TOKEN secret"; exit 1; fi
+          if [ -z "$KEY_P8" ]; then echo "::error::Add the APP_STORE_CONNECT_API_KEY_P8 secret"; exit 1; fi
+          printf '%s\n' "$KEY_P8" > asc-key.p8
+          echo "EXPO_ASC_API_KEY_PATH=$PWD/asc-key.p8" >> "$GITHUB_ENV"
+      - name: Link the EAS project
+        run: npx -y eas-cli@latest init --non-interactive --force
+      - name: Production app settings on EAS
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+          EXPO_PUBLIC_CHAT_URL: ${{ vars.EXPO_PUBLIC_CHAT_URL }}
+          EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.SENTRY_DSN_MOBILE }}
+          EXPO_PUBLIC_POSTHOG_KEY: ${{ secrets.POSTHOG_KEY }}
+          EXPO_PUBLIC_POSTHOG_HOST: ${{ secrets.POSTHOG_HOST }}
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
+          EXPO_PUBLIC_REVENUECAT_IOS_KEY: ${{ secrets.REVENUECAT_IOS_PUBLIC_KEY }}
+        run: |
+          set_var() {
+            [ -n "$2" ] || { echo "::warning::$1 is empty, not set on EAS"; return; }
+            npx -y eas-cli@latest env:create --environment production --name "$1" --value "$2" \
+              --visibility plaintext --force --non-interactive >/dev/null
+            echo "set $1"
+          }
+          set_var EXPO_PUBLIC_APP_ENV production
+          set_var EXPO_PUBLIC_PUSH 0
+          for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY EXPO_PUBLIC_API_URL \
+            EXPO_PUBLIC_CHAT_URL EXPO_PUBLIC_SENTRY_DSN EXPO_PUBLIC_POSTHOG_KEY EXPO_PUBLIC_POSTHOG_HOST \
+            EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID EXPO_PUBLIC_REVENUECAT_IOS_KEY; do
+            set_var "$name" "${!name}"
+          done
+      - name: Build on EAS and submit to TestFlight
+        env:
+          EAS_NO_VCS: '1'
+          EAS_PROJECT_ROOT: ${{ github.workspace }}
+        run: npx -y eas-cli@latest build --platform ios --profile production --non-interactive --auto-submit --wait
+      - name: Remove key
+        if: always()
+        run: rm -f asc-key.p8
