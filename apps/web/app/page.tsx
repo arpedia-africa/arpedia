@@ -154,7 +154,7 @@ const faqs = [
   },
   {
     q: 'Can I publish my book on Arpedia?',
-    a: 'Yes. Apply in the app, then upload your manuscript as EPUB, Word or PDF. Every book is checked before it goes live, and you earn ₦1.60 for every credit readers spend on it.',
+    a: 'Yes. Apply in the app, then upload your manuscript as EPUB, Word or PDF. Every book is checked before it goes live, and you are paid monthly for what readers spend on it.',
   },
 ];
 
