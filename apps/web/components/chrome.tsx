@@ -3,13 +3,7 @@ import { stores } from '@/lib/stores';
 import { SUPPORT_EMAIL } from '@/lib/site';
 
 /** Google Play badge, plus the App Store badge once NEXT_PUBLIC_APP_STORE_URL is set. */
-export function StoreBadges({
-  className = '',
-  appStoreSoon = false,
-}: {
-  className?: string;
-  appStoreSoon?: boolean;
-}) {
+export function StoreBadges({ className = '' }: { className?: string }) {
   return (
     <div className={`badges ${className}`.trim()}>
       <a href={stores.play} className="badge">
@@ -19,12 +13,17 @@ export function StoreBadges({
         <a href={stores.appStore} className="badge">
           <img src="/badges/app-store-badge.svg" alt="Download on the App Store" width={144} height={48} />
         </a>
-      ) : appStoreSoon ? (
-        <span className="badge badge--soon" role="img" aria-label="App Store: coming soon">
-          <img src="/badges/app-store-badge.svg" alt="" width={144} height={48} />
-          <small aria-hidden>Coming soon</small>
+      ) : (
+        /* Not a link until the iPhone app is live */
+        <span className="badge badge--soon">
+          <img
+            src="/badges/app-store-badge.svg"
+            alt="App Store, iPhone app coming soon"
+            width={144}
+            height={48}
+          />
         </span>
-      ) : null}
+      )}
     </div>
   );
 }

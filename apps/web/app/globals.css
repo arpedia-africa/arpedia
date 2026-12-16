@@ -270,12 +270,13 @@ ol {
 
 .badges {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 12px;
 }
 .badge {
   display: inline-flex;
-  min-height: 48px;
+  flex: 0 1 auto;
+  min-width: 0;
   border-radius: 8px;
   transition: transform var(--m-fast) var(--m-ease);
 }
@@ -283,28 +284,17 @@ ol {
   transform: scale(0.97);
 }
 .badge img {
-  height: 48px;
   width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 48px;
 }
 /* App Store before the iPhone app is live: shown, not a link */
 .badge--soon {
-  position: relative;
   cursor: default;
 }
-.badge--soon img {
-  opacity: 0.45;
-}
-.badge--soon small {
-  position: absolute;
-  top: -9px;
-  right: -8px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: var(--org);
-  color: var(--on-org);
-  font: 800 10px/1 var(--f-ui);
-  letter-spacing: 0.02em;
-  white-space: nowrap;
+.badge--soon:active {
+  transform: none;
 }
 
 /* ---- Petals: the one motif, in hero bands only ---- */

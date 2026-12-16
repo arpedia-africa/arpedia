@@ -148,7 +148,7 @@ export default function Home() {
             Christian novels, clean romance and African stories, with the readers and authors behind them.
           </p>
           <div className="h-cta rise" style={{ '--i': 3 } as Vars}>
-            <StoreBadges appStoreSoon />
+            <StoreBadges />
           </div>
         </div>
       </section>
