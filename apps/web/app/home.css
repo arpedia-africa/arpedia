@@ -77,181 +77,211 @@
 }
 
 /* ---- Phone frame ---- */
+/* A real device, not a rounded box: brushed metal rim, black glass bezel, punch-hole camera,
+   power and volume keys, a soft glare across the glass and a long contact shadow. */
 .phone {
+  --rim: 3px;
+  --bez: 3.4%;
   position: relative;
   width: min(300px, 74vw);
-  aspect-ratio: 375 / 780;
-  padding: 9px;
-  border-radius: 46px;
-  background: #0c0d0f;
+  padding: var(--bez);
+  border: var(--rim) solid transparent;
+  border-radius: 15% / 7.2%;
+  background:
+    linear-gradient(#08090b, #08090b) padding-box,
+    linear-gradient(
+        140deg,
+        #9a9ea6 0%,
+        #3b3e44 18%,
+        #c9ccd2 34%,
+        #2a2c31 52%,
+        #7d8189 70%,
+        #1d1f23 86%,
+        #8c9098 100%
+      )
+      border-box;
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.06) inset,
-    0 40px 80px -30px rgba(26, 17, 0, 0.45);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    0 1px 1px rgba(0, 0, 0, 0.25),
+    0 22px 30px -18px rgba(26, 17, 0, 0.45),
+    0 60px 90px -40px rgba(26, 17, 0, 0.5);
 }
-.phone img {
+/* power key and volume rocker on the right edge */
+.phone::before,
+.phone::after {
+  content: '';
+  position: absolute;
+  right: calc(var(--rim) * -1 - 3px);
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: linear-gradient(90deg, #2c2e33, #a3a7ae 60%, #4a4d53);
+}
+.phone::before {
+  top: 21%;
+  height: 7%;
+}
+.phone::after {
+  top: 31%;
+  height: 13%;
+}
+.phone__screen {
+  position: relative;
+  aspect-ratio: 375 / 780;
+  border-radius: 11.5% / 5.5%;
+  overflow: hidden;
+  background: #000;
+  isolation: isolate;
+}
+.phone__screen img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 37px;
+}
+/* glass glare */
+.phone__screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.04) 26%,
+    transparent 27%
+  );
+}
+.phone__cam {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--bez) + 2.1%);
+  left: 50%;
+  width: 3.6%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #4c5a78 0 14%, #151a24 30%, #050608 62%);
+  box-shadow: 0 0 0 1.5px #000;
 }
 .phone--sm {
   width: min(240px, 64vw);
 }
 
-/* ---- Book shelf: one book sways, riffles open, then settles into a leaning stack ---- */
+/* ---- Book shelf: a half ring of books seen from the front (see components/book-shelf.tsx) ---- */
 .shelf {
-  --bw: clamp(120px, 17vw, 208px);
-  --bt: calc(var(--bw) * 0.045);
-  --front-x: calc(var(--bw) * 0.64);
-  --stack-x: calc(var(--bw) * -0.06);
-  --step: clamp(14px, 2.3vw, 32px);
-  --fan: clamp(18px, 2.4vw, 34px);
-  position: relative;
+  --intro-x: calc(min(13rem, 18vh) * 0.75);
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   width: min(1040px, calc(100% - 2 * var(--gutter)));
-  margin: 0 auto clamp(12px, 2vw, 28px);
-  perspective: 1600px;
+  margin: 0 auto;
 }
-.shelf__stage {
+.shelf__view {
+  display: grid;
+  place-items: center;
+  padding-block: clamp(40px, 5vh, 56px) clamp(36px, 5vh, 52px);
+  perspective: 1200px;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.shelf__view:active {
+  cursor: grabbing;
+}
+.shelf__orbit {
+  transform-style: preserve-3d;
+  transform: rotate(1.35deg) rotateY(3.6deg);
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* the closed book sits on the right of the ring; pull it to the middle until it opens */
+.shelf__orbit--intro {
+  transform: translate3d(calc(var(--intro-x) * -1), 0, 0) rotate(1.35deg) rotateY(3.6deg);
+}
+.shelf__book {
   position: relative;
-  height: calc(var(--bw) * 1.5 + 48px);
-  transform-style: preserve-3d;
-}
-.shelf--intro .shelf__stage {
-  animation: shelf-sway 1900ms var(--m-ease) both;
-}
-@keyframes shelf-sway {
-  0% {
-    opacity: 0;
-    transform: translateY(40px) rotateY(-30deg);
-  }
-  30% {
-    opacity: 1;
-    transform: rotateY(34deg) rotateX(4deg);
-  }
-  62% {
-    transform: rotateY(-18deg);
-  }
-  100% {
-    transform: none;
-  }
-}
-.book {
-  position: absolute;
-  top: 24px;
-  left: calc(50% - var(--bw) / 2);
-  width: var(--bw);
+  width: min(13rem, 18vh);
   aspect-ratio: 2 / 3;
-  margin: 0;
   transform-style: preserve-3d;
-  transition:
-    transform 1000ms var(--m-ease),
-    opacity 500ms var(--m-ease);
-  transition-delay: calc(var(--s, 0) * 22ms);
+}
+.shelf__card {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
   will-change: transform;
 }
-.shelf--fan .book {
-  transition-duration: 700ms, 300ms;
-  transition-delay: calc(var(--s, 0) * 30ms);
-}
-/* the spine side */
-.book::before {
-  content: '';
+.shelf__face {
   position: absolute;
-  top: 0;
-  left: calc(var(--bt) / -2);
-  width: var(--bt);
-  height: 100%;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #1f1810, #3a2e20 50%, #1f1810);
-  transform: rotateY(-90deg);
-  backface-visibility: hidden;
-}
-.book__face,
-.book__pages,
-.book__back {
-  position: absolute;
-  backface-visibility: hidden;
-}
-.book__face {
   inset: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--line);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+.shelf__face img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 2px 5px 5px 2px;
-  transform: translateZ(calc(var(--bt) / 2));
-  box-shadow: 0 30px 50px -24px rgba(26, 17, 0, 0.5);
-  user-select: none;
-}
-/* the fore-edge: stacked page lines */
-.book__pages {
-  top: 1.5%;
-  left: calc(100% - var(--bt) / 2 - 3px);
-  width: var(--bt);
-  height: 97%;
-  transform: rotateY(90deg);
-  background:
-    repeating-linear-gradient(90deg, rgba(120, 96, 60, 0.18) 0 1px, transparent 1px 3px),
-    linear-gradient(90deg, #efe6d4, #fbf6ea 45%, #e9dfc9);
-}
-.book__back {
-  inset: 0;
-  border-radius: 5px 2px 2px 5px;
-  background: #2a2117;
-  transform: translateZ(calc(var(--bt) / -2)) rotateY(180deg);
+  pointer-events: none;
 }
 .shelf__arrow {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  border: 1px solid var(--line);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
   border-radius: 999px;
-  background: var(--bg);
-  color: var(--ink);
-  font: 400 28px/1 var(--f-ui);
+  background: none;
+  color: var(--ink-3);
   cursor: pointer;
-  z-index: 2;
   transition:
-    background var(--m-fast) var(--m-ease),
-    transform var(--m-fast) var(--m-ease);
+    color var(--m-fast) var(--m-ease),
+    background var(--m-fast) var(--m-ease);
 }
-.shelf__arrow span {
-  translate: 0 -2px;
+.shelf__arrow--prev {
+  justify-self: end;
+  margin-right: clamp(24px, 14vw, 200px);
+}
+.shelf__arrow--next {
+  justify-self: start;
+  margin-left: clamp(24px, 14vw, 200px);
+}
+.shelf__arrow svg {
+  width: 10px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .shelf__arrow:hover {
-  background: var(--org-tint);
+  color: var(--ink);
 }
 .shelf__arrow:active {
-  transform: scale(0.94);
+  background: var(--org-tint);
 }
 .shelf__arrow:focus-visible {
   outline: 2px solid var(--org);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
-.shelf--intro .shelf__arrow,
-.shelf--fan .shelf__arrow {
-  opacity: 0;
-}
-.shelf__arrow {
-  transition-property: background, transform, opacity;
+@media (min-width: 768px) {
+  .shelf {
+    --intro-x: calc(min(14rem, 21vh) * 0.75);
+  }
+  .shelf__book {
+    width: min(14rem, 21vh);
+  }
 }
 @media (max-width: 719px) {
+  .shelf__arrow {
+    display: none;
+  }
   .shelf {
-    grid-template-columns: 1fr 1fr;
-    gap: 4px 12px;
-  }
-  .shelf__stage {
-    grid-column: 1 / -1;
-    order: -1;
-  }
-  .shelf__arrow--prev {
-    justify-self: end;
-  }
-  .shelf__arrow--next {
-    justify-self: start;
+    grid-template-columns: 1fr;
   }
 }
 .sr-only {
@@ -729,9 +759,7 @@
   }
   .h-story__pin .phone img {
     position: absolute;
-    inset: 9px;
-    width: calc(100% - 18px);
-    height: calc(100% - 18px);
+    inset: 0;
     opacity: 0;
     transform: scale(0.97);
     transition:
@@ -767,8 +795,7 @@
     transition: opacity 200ms linear;
   }
   .h-float,
-  .h-marquee__track,
-  .shelf--intro .shelf__stage {
+  .h-marquee__track {
     animation: none;
   }
   .h-marquee {
@@ -786,8 +813,8 @@
   .h-story__pin .phone img {
     transform: none;
   }
-  .book {
-    transition: opacity 200ms linear;
+  .shelf__orbit {
+    transition: none;
   }
 }
 
