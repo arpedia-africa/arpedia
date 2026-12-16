@@ -58,6 +58,21 @@ const classics: ShelfBook[] = [
   { src: '/covers/persuasion.jpg', title: 'Persuasion', author: 'Jane Austen' },
 ];
 
+const authorSteps = [
+  {
+    title: 'Apply in the app',
+    body: 'Tell us about you and your writing. Our team reviews every application and gets back to you.',
+  },
+  {
+    title: 'Upload your book',
+    body: 'We check it, price it fairly from its length and protect every chapter, so it is only read in the app.',
+  },
+  {
+    title: 'Meet your readers',
+    body: 'Reply to comments on your passages, run your own club and post updates. Earnings are paid monthly.',
+  },
+];
+
 const screens = [
   { src: '/screens/book.png', label: 'Book page', alt: 'A book page with price, rating and who is reading' },
   { src: '/screens/unlock.png', label: 'Unlock', alt: 'Unlocking a book with credits, price shown first' },
@@ -312,24 +327,32 @@ export default function Home() {
 
       {/* Authors */}
       <section className="h-authors petals" id="authors" aria-labelledby="authors-h">
-        <div className="wrap h-center">
-          <p className="h-chip h-chip--dark" data-reveal>
-            For authors
-          </p>
-          <p className="h-big" data-reveal>
-            <span className="h-big__n" data-count data-to="1.6" data-dp="2" data-prefix="₦">
-              ₦1.60
-            </span>
-          </p>
-          <h2 className="h-head" id="authors-h" data-reveal>
-            for every credit readers spend on your book.
-          </h2>
-          <p className="h-sub" data-reveal>
-            Apply in the app, upload your manuscript, and get paid monthly.
-          </p>
-          <a className="h-link h-link--light" href="/legal/author-agreement" data-reveal>
-            Read the Author Agreement <span aria-hidden>→</span>
-          </a>
+        <div className="wrap">
+          <div className="h-center">
+            <p className="h-chip h-chip--dark" data-reveal>
+              For authors
+            </p>
+            <h2 className="h-head" id="authors-h" data-reveal>
+              Your readers are already here.
+            </h2>
+            <p className="h-sub" data-reveal>
+              Publish your book where people read it together, talk about it and come back for the next one.
+            </p>
+          </div>
+          <ol className="h-asteps">
+            {authorSteps.map((st, i) => (
+              <li key={st.title} data-reveal style={{ '--d': i } as Vars}>
+                <span className="h-asteps__n">0{i + 1}</span>
+                <h3>{st.title}</h3>
+                <p>{st.body}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="h-center">
+            <a className="h-link h-link--light" href="/legal/author-agreement" data-reveal>
+              Read the Author Agreement <span aria-hidden>→</span>
+            </a>
+          </div>
         </div>
       </section>
 
