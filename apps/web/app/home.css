@@ -2,8 +2,8 @@
    (DESIGN.md Sunflower). Pictures are only our own app screens inside a CSS phone. */
 
 .home {
-  --sec: clamp(96px, 14vw, 176px);
-  --reveal: 24px;
+  --sec: clamp(72px, 11vw, 160px);
+  --reveal: 32px;
 }
 
 /* ---- Reveal on scroll (only when JS runs; without it everything is simply visible) ---- */
@@ -409,7 +409,8 @@
   justify-content: space-between;
   gap: 16px;
   margin-top: 14px;
-  font: 700 15px/1.2 var(--f-ui);
+  font: 700 clamp(13px, 3.6vw, 15px) / 1.2 var(--f-ui);
+  white-space: nowrap;
   color: var(--ink-3);
 }
 .h-bar__legend b {
@@ -430,16 +431,41 @@
 .h-steps {
   list-style: none;
   display: grid;
-  gap: 96px;
+  gap: clamp(72px, 12vw, 96px);
+  max-width: 560px;
+  margin-inline: auto;
 }
 .h-step {
   display: grid;
-  justify-items: center;
-  text-align: center;
-  gap: 12px;
+  justify-items: start;
+  text-align: left;
+  gap: 14px;
 }
 .h-step__phone {
-  margin-bottom: 24px;
+  justify-self: center;
+  margin-top: 28px;
+}
+.h-step__pts {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+}
+.h-step__pts li {
+  position: relative;
+  padding-left: 22px;
+  font: 600 16px/1.4 var(--f-ui);
+  color: var(--ink);
+}
+.h-step__pts li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.45em;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--org);
 }
 .h-step__n {
   font: 800 14px/1 var(--f-ui);
@@ -456,9 +482,9 @@
 .h-step p {
   text-wrap: pretty;
   color: var(--ink-2);
-  font-size: 18px;
-  line-height: 1.55;
-  max-width: 32ch;
+  font-size: clamp(17px, 1.6vw, 19px);
+  line-height: 1.6;
+  max-width: 44ch;
 }
 .h-story__pin {
   display: none;
@@ -661,10 +687,13 @@
 .h-download {
   margin: var(--sec) auto 0;
   width: min(1120px, calc(100% - 2 * var(--gutter)));
-  padding: clamp(72px, 10vw, 128px) 24px;
+  padding: clamp(64px, 10vw, 128px) clamp(12px, 3vw, 24px);
   border-radius: clamp(28px, 4vw, 48px);
   background: var(--org);
   color: var(--on-org);
+}
+.h-download .wrap {
+  padding-inline: 0;
 }
 .h-download .h-head {
   max-width: 14ch;
@@ -693,7 +722,7 @@
   gap: var(--gap);
   width: max-content;
   margin: 0;
-  padding: 28px 0 56px;
+  padding: 28px 0 40px;
   list-style: none;
   animation: rail-scroll 70s linear infinite;
 }
@@ -788,6 +817,8 @@
   }
   .h-steps {
     gap: 0;
+    max-width: none;
+    margin: 0;
   }
   .h-step {
     min-height: 82vh;
@@ -809,6 +840,9 @@
   }
   .h-step__phone {
     display: none;
+  }
+  .h-step p {
+    max-width: 30rem;
   }
   .h-step h3 {
     font-size: clamp(36px, 3.6vw, 48px);
@@ -847,6 +881,54 @@
     @keyframes phone-lift {
       to {
         transform: translateY(-48px) scale(1.03);
+      }
+    }
+  }
+}
+
+/* Scroll-driven entrances where supported: cards grow into place, phones tilt up, the big number zooms */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .h-stage,
+    .h-download {
+      animation: card-grow linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
+    }
+    @keyframes card-grow {
+      from {
+        transform: scale(0.9);
+        opacity: 0.4;
+      }
+    }
+    .h-step__phone {
+      animation: phone-tilt linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
+    .h-step:nth-child(even) .h-step__phone {
+      animation-name: phone-tilt-r;
+    }
+    @keyframes phone-tilt {
+      from {
+        transform: translateY(64px) rotate(-5deg) scale(0.92);
+      }
+    }
+    @keyframes phone-tilt-r {
+      from {
+        transform: translateY(64px) rotate(5deg) scale(0.92);
+      }
+    }
+    .h-big__n {
+      display: inline-block;
+      animation: big-zoom linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 40%;
+    }
+    @keyframes big-zoom {
+      from {
+        transform: scale(0.7);
+        letter-spacing: 0.02em;
       }
     }
   }
