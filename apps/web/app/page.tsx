@@ -17,19 +17,30 @@ const story = [
     screen: '/screens/reader.png',
     alt: 'The Arpedia reader showing chapter 7 of Harmattan Letters, with a highlighted line',
     title: 'Read the first 10% free.',
-    body: 'Then unlock the whole book, or pay chapter by chapter as you read.',
+    body: 'Every book opens with a free preview, so you can meet the characters and get a feel for the writing before you spend a thing. If it keeps you turning pages, unlock the whole book in one tap, or pay chapter by chapter as you read.',
+    points: [
+      'The price in credits is on the button before you tap',
+      'Books you unlock stay yours, even if you cancel your plan',
+      'Download them and read offline, on the bus or at home',
+    ],
   },
   {
     screen: '/screens/discuss.png',
     alt: 'Readers and the author discussing a passage from chapter 7',
     title: 'Talk about the line that got you.',
-    body: 'Highlight a passage and see what other readers, and the author, said about it.',
+    body: 'Highlight a passage and see what other readers made of it. Leave your own note, reply to theirs, and catch the author when they drop in to say what they meant. You only see comments up to where you have read.',
+    points: [
+      'Comments sit right on the passage',
+      'Authors join the conversation on their own books',
+      'No spoilers past your page',
+    ],
   },
   {
     screen: '/screens/room.png',
     alt: 'A reading room with each member’s progress and the room chat',
     title: 'Read together.',
-    body: 'Start a room, share the code on WhatsApp, and keep pace with your people.',
+    body: 'Start a reading room for your book club, church group or friends. Share the code on WhatsApp, see how far everyone has gone, and talk through each chapter as you go, at your own pace.',
+    points: ['Anyone can join with a code', 'See every member’s progress', 'One chat for the whole room'],
   },
 ];
 
@@ -198,12 +209,17 @@ export default function Home() {
           <ol className="h-steps">
             {story.map((s, i) => (
               <li key={s.title} className={`h-step${i === 0 ? ' on' : ''}`} data-step={i} data-reveal>
-                <Phone className="phone--sm h-step__phone">
-                  <img src={s.screen} alt={s.alt} width={750} height={1560} loading="lazy" />
-                </Phone>
                 <span className="h-step__n">0{i + 1}</span>
                 <h3>{s.title}</h3>
                 <p>{s.body}</p>
+                <ul className="h-step__pts">
+                  {s.points.map((pt) => (
+                    <li key={pt}>{pt}</li>
+                  ))}
+                </ul>
+                <Phone className="phone--sm h-step__phone">
+                  <img src={s.screen} alt={s.alt} width={750} height={1560} loading="lazy" />
+                </Phone>
               </li>
             ))}
           </ol>
@@ -301,7 +317,7 @@ export default function Home() {
             For authors
           </p>
           <p className="h-big" data-reveal>
-            <span data-count data-to="1.6" data-dp="2" data-prefix="₦">
+            <span className="h-big__n" data-count data-to="1.6" data-dp="2" data-prefix="₦">
               ₦1.60
             </span>
           </p>
