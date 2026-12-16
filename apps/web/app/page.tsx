@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Page, StoreBadges } from '@/components/chrome';
 import { BookShelf, type ShelfBook } from '@/components/book-shelf';
 import { HomeMotion } from '@/components/home-motion';
+import { Phone } from '@/components/phone';
 import { stores } from '@/lib/stores';
 import './home.css';
 
@@ -51,7 +52,7 @@ const screens = [
   { src: '/screens/unlock.png', label: 'Unlock', alt: 'Unlocking a book with credits, price shown first' },
   { src: '/screens/library.png', label: 'Library', alt: 'The library with books in progress' },
   { src: '/screens/community.png', label: 'Community', alt: 'Clubs, rooms and messages in one place' },
-  { src: '/screens/author.png', label: 'Authors', alt: 'An author profile with their books and followers' },
+  { src: '/screens/explore.png', label: 'Explore', alt: 'Browsing the catalogue with prices in credits' },
 ];
 
 const plans = [
@@ -126,10 +127,7 @@ export default function Home() {
             Christian novels, clean romance and African stories, with the readers and authors behind them.
           </p>
           <div className="h-cta rise" style={{ '--i': 3 } as Vars}>
-            <StoreBadges />
-            <a className="h-link" href="#credits">
-              How credits work <span aria-hidden>→</span>
-            </a>
+            <StoreBadges appStoreSoon />
           </div>
         </div>
       </section>
@@ -137,15 +135,15 @@ export default function Home() {
       {/* The app, in an orange band */}
       <section className="h-stage petals" aria-label="The Arpedia app">
         <div className="h-stage__phone" data-reveal>
-          <div className="phone">
+          <Phone>
             <img
               src="/screens/home.png"
-              alt="The Arpedia home screen with trending books and Arpedia authors"
+              alt="The Arpedia home screen with trending classics and Arpedia authors"
               width={750}
               height={1560}
               loading="lazy"
             />
-          </div>
+          </Phone>
           <span className="h-float h-float--a pill night">First 10% free</span>
           <span className="h-float h-float--b pill">14 reading now</span>
         </div>
@@ -182,9 +180,9 @@ export default function Home() {
           <ol className="h-steps">
             {story.map((s, i) => (
               <li key={s.title} className={`h-step${i === 0 ? ' on' : ''}`} data-step={i} data-reveal>
-                <div className="phone phone--sm h-step__phone">
+                <Phone className="phone--sm h-step__phone">
                   <img src={s.screen} alt={s.alt} width={750} height={1560} loading="lazy" />
-                </div>
+                </Phone>
                 <span className="h-step__n">0{i + 1}</span>
                 <h3>{s.title}</h3>
                 <p>{s.body}</p>
@@ -192,7 +190,7 @@ export default function Home() {
             ))}
           </ol>
           <div className="h-story__pin" aria-hidden>
-            <div className="phone">
+            <Phone>
               {story.map((s, i) => (
                 <img
                   key={s.screen}
@@ -205,7 +203,7 @@ export default function Home() {
                   className={i === 0 ? 'on' : undefined}
                 />
               ))}
-            </div>
+            </Phone>
           </div>
         </div>
       </section>
@@ -218,9 +216,9 @@ export default function Home() {
         <ul className="h-rail__list">
           {screens.map((s, i) => (
             <li key={s.src} data-reveal style={{ '--d': i } as Vars}>
-              <div className="phone phone--sm">
+              <Phone className="phone--sm">
                 <img src={s.src} alt={s.alt} width={750} height={1560} loading="lazy" />
-              </div>
+              </Phone>
               <span>{s.label}</span>
             </li>
           ))}

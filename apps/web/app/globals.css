@@ -286,6 +286,26 @@ ol {
   height: 48px;
   width: auto;
 }
+/* App Store before the iPhone app is live: shown, not a link */
+.badge--soon {
+  position: relative;
+  cursor: default;
+}
+.badge--soon img {
+  opacity: 0.45;
+}
+.badge--soon small {
+  position: absolute;
+  top: -9px;
+  right: -8px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--org);
+  color: var(--on-org);
+  font: 800 10px/1 var(--f-ui);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
 
 /* ---- Petals: the one motif, in hero bands only ---- */
 .petals {
