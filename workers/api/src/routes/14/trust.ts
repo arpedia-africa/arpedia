@@ -1,3 +1,4 @@
+import { mailFrom } from '../../lib/mail-from';
 import { Hono, type Context } from 'hono';
 import {
   claimTypeOf,
@@ -293,7 +294,7 @@ async function sendTicketReply(env: Env, item: OutboxItem): Promise<void> {
       'Idempotency-Key': item.message_id,
     },
     body: JSON.stringify({
-      from: 'Arpedia Support <support@arpedia.africa>',
+      ...mailFrom(env, 'Arpedia Support <support@arpedia.africa>'),
       to: item.email,
       subject: `Re: [${item.ref}] ${item.subject ?? ''}`.trim(),
       text: msg.body,

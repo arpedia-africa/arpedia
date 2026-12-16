@@ -1,6 +1,7 @@
 // Flow 15 · email-sender and resend-webhook (Server, rule 23). Renders the latest version of a
 // system email template and sends it through Resend (logged instead when no key is set locally);
 // Resend's signed webhook records opens and bounces for the 30-day numbers.
+import { mailFrom } from '../../lib/mail-from';
 import { renderTemplate } from '@arpedia/core';
 import type { serviceDb } from '../../db';
 import type { Env } from '../../env';
@@ -64,8 +65,7 @@ async function resend(env: Env, to: string, d: EmailDraft, sender: Sender = {}):
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: sender.from ?? FROM,
-      ...(sender.reply_to ? { reply_to: sender.reply_to } : {}),
+      ...mailFrom(env, sender.from ?? FROM, sender.reply_to || undefined),
       to,
       subject: d.subject,
       html: html(d, sender.footer),

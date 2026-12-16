@@ -55,6 +55,8 @@
         "SUPABASE_URL": "https://lzrctrkuvkeftujqiqbn.supabase.co",
         // Links in emails (verify email) and saved avatar URLs.
         "PUBLIC_API_URL": "https://api.arpedia.africa",
+        // The Resend key covers mail.arpedia.africa only; replies still go to @arpedia.africa.
+        "EMAIL_SEND_DOMAIN": "mail.arpedia.africa",
       },
       "triggers": { "crons": ["* * * * *"] },
       "r2_buckets": [{ "binding": "BOOKS", "bucket_name": "arpedia-books-prod" }],
