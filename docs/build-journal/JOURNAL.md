@@ -189,3 +189,8 @@ Each entry has a date, what happened, and the **lesson** (what a reader should c
 
 ### 25 Nov: accounts
 - **Email, crash reporting accounts and DNS are set up** (Resend, Sentry), PostHog waits for a US or EU choice. The crash-reporting token made for CI can read releases but not the event counts the launch check needs. **Lesson:** test a new key against the exact call that will use it.
+
+### 17 Dec: push notifications
+- **A test push never arrived because the phone never had a push token.** The app had no Expo project id and no `google-services.json`, so asking for a token threw, and a silent `catch` hid it. The server skipped the push as "no device". Also missing: Android notification channels and a handler that shows pushes while the app is open. **Lesson:** a silent catch on a setup step must still say something in dev builds.
+- **The Expo website would not take the FCM key without an upload keystore.** The same Expo API the CLI uses accepted it with no keystore: one service-account key on the account, attached to both `com.arpedia.reader` and `.dev`.
+- **The Expo CLI broke with `Cannot find module 'widest-line'`.** The real cause was earlier in the log: `ENOSPC`, so the disk filled during the install and npx kept a half-written copy. Deleting that one cache folder and installing again fixed it. **Lesson:** read the first error, not the last.

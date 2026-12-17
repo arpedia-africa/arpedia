@@ -20,3 +20,8 @@ next-env.d.ts
 *.log
 ~$*
 .db2/
+
+# Push secrets: never commit (Firebase service account keys, Expo access tokens)
+*service-account*.json
+expo-access-token*
+arpedia-push/

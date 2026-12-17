@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { router, type Href } from 'expo-router';
 import { useEffect } from 'react';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { registerDevice } from '../01/session';
 
@@ -51,15 +51,52 @@ export async function registerPushToken() {
   try {
     const perm = await Notifications.getPermissionsAsync();
     if (!perm.granted) return;
+    await ensureChannels();
     const projectId =
       (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ??
       Constants.easConfig?.projectId;
     const { data } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
     await registerDevice(data);
-  } catch {
+  } catch (e) {
     // no Play services or offline: the next start tries again
+    if (__DEV__) console.warn('push token registration failed', e);
   }
 }
+
+/**
+ * Android channels the push dispatcher targets (workers/api/src/routes/15/dispatcher.ts CHANNEL).
+ * A push to a channel that does not exist lands in a generic one, so readers could not turn
+ * categories off in Android settings. Creating an existing channel again only updates its name.
+ */
+const CHANNELS: { id: string; name: string; high: boolean }[] = [
+  { id: 'messages', name: 'Messages', high: true },
+  { id: 'authors', name: 'Authors you follow', high: false },
+  { id: 'reminders', name: 'Reading reminders', high: false },
+  { id: 'offers', name: 'Offers and new books', high: false },
+  { id: 'account', name: 'Account', high: true },
+];
+
+async function ensureChannels() {
+  if (Platform.OS !== 'android') return;
+  await Promise.all(
+    CHANNELS.map((c) =>
+      Notifications.setNotificationChannelAsync(c.id, {
+        name: c.name,
+        importance: c.high ? Notifications.AndroidImportance.HIGH : Notifications.AndroidImportance.DEFAULT,
+      }),
+    ),
+  );
+}
+
+// Show pushes that arrive while the app is open too (without this they are silently dropped).
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
 
 /** Fire-and-forget RPC. A Supabase query only runs once `.then` is called, so `void rpc()` sends nothing. */
 export function send(query: PromiseLike<unknown>) {
