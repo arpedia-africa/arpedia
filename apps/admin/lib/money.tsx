@@ -74,7 +74,7 @@ export function avClass(id: string) {
 export const PLATFORM: Record<string, string> = { play: 'Google Play', app_store: 'App Store', web: 'Web' };
 
 /** Plan and top-up names for the Item and Plan columns. */
-export const planName = (code: string | null | undefined) => (code ? code[0]!.toUpperCase() + code.slice(1) : '');
+export { planName } from './plan-name';
 
 /** Money screens: the signed-in staff member, or the s-no-access page when the role cannot open this page. */
 export async function guard(page: string, label: string): Promise<{ staff: Staff; denied: ReactNode | null }> {

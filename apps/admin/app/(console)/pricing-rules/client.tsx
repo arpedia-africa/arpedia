@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { naira, planCheck, type PlanInfo } from '@arpedia/core';
+import { naira, planCheck, priceForPages, type PlanInfo, type PlanPeriod, type PlanTier } from '@arpedia/core';
 import { Icon } from '@/components/icon';
 import { OfflineNote, useOnline } from '@/components/online';
 import { useToast } from '@/components/toast';
-import { describeChange, nairaDec, num, RULE_LABEL, ruleValue, type Plan, type Rules, type Topup } from '../pricing/format';
+import { describeChange, nairaDec, num, planPeriodCredits, RULE_LABEL, ruleValue, sortPlans, type Plan, type Rules, type Topup } from '../pricing/format';
 import { Otp } from '../pricing/otp';
 import { previewRules, saveRules, undoRules, type RulesPreview } from './actions';
 
@@ -34,7 +34,8 @@ const toForm = (r: Rules): Form => ({
   preview: String(r.preview_pct),
   split: String(r.split_pages),
   undo: String(r.undo_minutes),
-  author: (r.author_rate_kobo / 100).toFixed(2),
+  // Up to 4 decimals so the saved ₦11.1111 survives a round trip (₦11.11 shown on screens).
+  author: String(Number((r.author_rate_kobo / 100).toFixed(4))),
   rollover: String(r.rollover_cap_plans),
   pause: String(r.pause_max_months),
   autoUnlock: r.auto_unlock_default,
@@ -51,7 +52,7 @@ function toRules(f: Form): Edits | null {
     preview_pct: n(f.preview),
     split_pages: n(f.split),
     undo_minutes: n(f.undo),
-    author_rate_kobo: Math.round(n(f.author) * 100),
+    author_rate_kobo: Math.round(n(f.author) * 10000) / 100,
     rollover_cap_plans: n(f.rollover),
     pause_max_months: n(f.pause),
     auto_unlock_default: f.autoUnlock,
@@ -128,7 +129,9 @@ export function RulesForm({
 
   // Plan check (rule 26) on the draft: every plan at its Play price, and the top-ups.
   const infos: PlanInfo[] = plans.map(p => ({
-    code: p.code,
+    code: p.code as PlanInfo['code'],
+    tier: (p.tier ?? p.code.split('_')[0]) as PlanTier,
+    period: (p.period ?? p.code.split('_')[1]) as PlanPeriod,
     months: p.months,
     credits: p.credits,
     bonusCredits: p.bonus_credits,
@@ -142,12 +145,12 @@ export function RulesForm({
   );
   const planOk = checks.every(c => c.ok);
   const rows = [
-    ...plans.map(p => {
+    ...sortPlans(plans).map(p => {
       const c = checks.find(x => x.code === p.code && x.store === 'play')!;
       return {
         key: p.code,
         name: p.name,
-        small: `${naira(p.price_play_kobo)} · ${num(p.total_credits)} credits`,
+        small: `${naira(p.price_play_kobo)} · ${num(planPeriodCredits(p))} credits`,
         net: c.netPerCreditKobo,
       };
     }),
@@ -169,7 +172,16 @@ export function RulesForm({
   const value = draft.credit_value_kobo;
   const words = draft.words_per_page;
   const exPages = example ? Math.ceil(example.words / words) : 0;
-  const exCredits = example ? Math.max(Math.ceil((example.words / words) * cpp), 1) : 0;
+  const preview = draft.preview_pct;
+  // priceForPages throws on a half-typed rule (0 credits a page, 100% preview): show nothing odd then.
+  const bookCredits = (pages: number) => {
+    try {
+      return priceForPages(pages, cpp, preview);
+    } catch {
+      return 1;
+    }
+  };
+  const exCredits = example ? bookCredits(exPages) : 0;
 
   const review = () => {
     if (!canSave) return show('Only a Super admin can save pricing rules.');
@@ -306,12 +318,12 @@ export function RulesForm({
                     {example ? (
                       <>
                         <b>{`${num(example.words)} words → ${num(exPages)} pages → ${num(exCredits)} credits (${naira(exCredits * value)})`}</b>
-                        <span>{`${example.title}. The book total is rounded up to a whole credit; a 600-page book is ${num(Math.max(Math.ceil(600 * cpp), 1))} credits (${naira(Math.max(Math.ceil(600 * cpp), 1) * value)}).`}</span>
+                        <span>{`${example.title}. The free preview is not charged and the book total is rounded down to a whole credit; a 600-page book is ${num(bookCredits(600))} credits (${naira(bookCredits(600) * value)}).`}</span>
                       </>
                     ) : (
                       <>
-                        <b>{`A 250-page book is ${num(Math.max(Math.ceil(250 * cpp), 1))} credits (${naira(Math.max(Math.ceil(250 * cpp), 1) * value)})`}</b>
-                        <span>The book total is rounded up to a whole credit.</span>
+                        <b>{`A 250-page book is ${num(bookCredits(250))} credits (${naira(bookCredits(250) * value)})`}</b>
+                        <span>The free preview is not charged. The book total is rounded down to a whole credit.</span>
                       </>
                     )}
                   </div>
@@ -391,7 +403,7 @@ export function RulesForm({
                         <span className="suf">per credit spent</span>
                       </div>
                       <span className="hint">
-                        {`${nairaDec(cpp * draft.author_rate_kobo)} a page · ${naira(Math.max(Math.ceil(250 * cpp), 1) * draft.author_rate_kobo)} for a full read of a 250-page book`}
+                        {`${nairaDec(Math.round(cpp * (1 - preview / 100) * draft.author_rate_kobo))} a page · ${naira(Math.round(bookCredits(250) * draft.author_rate_kobo))} for a full read of a 250-page book`}
                       </span>
                     </div>
                     <div className="f">

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { creditsToNaira } from '@arpedia/core';
+import { AUTHOR_RATE, creditsToNaira } from '@arpedia/core';
 import { Icon } from '@/components/icon';
 import { NoAccess } from '@/components/no-access';
 import { serverSupabase } from '@/lib/supabase/server';
@@ -227,10 +227,10 @@ export default async function AuthorPage({ params }: { params: Promise<{ id: str
                   <dt>{`${monthName(lastKey)}`}</dt>
                   <dd>
                     {last && last.tips_credits > 0
-                      ? `${n0(last.tips_credits)} credits (${naira(last.tips_credits * 300)} value)`
+                      ? `${n0(last.tips_credits)} credits (${naira(creditsToNaira(last.tips_credits) * 100)} value)`
                       : 'None'}
                   </dd>
-                  <dt>Author earns, ₦1.60 a credit</dt>
+                  <dt>{`Author earns, ₦${AUTHOR_RATE.toFixed(2)} a credit`}</dt>
                   <dd>{naira(last?.tips_kobo ?? 0)}</dd>
                   {social && (
                     <>

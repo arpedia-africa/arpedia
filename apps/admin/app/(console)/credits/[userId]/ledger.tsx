@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ledgerDate, ledgerDay, ledgerStamp, naira } from '@arpedia/core';
+import { creditsToNaira, ledgerDate, ledgerDay, ledgerStamp, naira } from '@arpedia/core';
 import { Icon } from '@/components/icon';
 import { Chips, Empty, avClass, guard, initials, n0, planName } from '@/lib/money';
 import { serverSupabase } from '@/lib/supabase/server';
@@ -138,7 +138,7 @@ export async function LedgerScreen({ userId, type, done }: { userId: string; typ
             <div className="ph__meta">
               <span>
                 Balance <b>{n0(balance)}</b>
-                {` (about ${naira(balance * 300)})`}
+                {` (about ${naira(creditsToNaira(balance) * 100)})`}
               </span>
               <span>
                 Plan grant <b>{n0(planGrant)}</b>

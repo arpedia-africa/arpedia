@@ -15,7 +15,7 @@ export default async function NewPromoPage() {
   if (!rules) throw new Error('No pricing rules found');
   return (
     <NewPromoForm
-      plan={plans.find(p => p.code === 'quarterly') ?? plans[0] ?? null}
+      plan={plans.find(p => p.code === 'standard_monthly') ?? plans[0] ?? null}
       creditValueKobo={rules.credit_value_kobo}
       authorRateKobo={rules.author_rate_kobo}
     />

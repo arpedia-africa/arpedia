@@ -45,6 +45,9 @@ describe('hits', () => {
       avatar: { text: 'NE' },
     });
     expect(readerHit({ ...base, plan: null, country: null }, country).detail).toBe('ngozi@example.com · No plan');
+    expect(readerHit({ ...base, plan: { plan: 'standard_yearly', status: 'active' } }, country).detail).toContain(
+      'Standard · yearly plan',
+    );
     expect(readerHit({ ...base, plan: { plan: 'monthly', status: 'expired' } }, country).detail).toContain(
       'Monthly plan · lapsed',
     );

@@ -45,7 +45,7 @@ export interface Campaign {
 
 const AUDIENCES: { kind: AudienceKind; label: string; help: string }[] = [
   { kind: 'all', label: 'All readers', help: 'Everyone with push turned on' },
-  { kind: 'subscribers', label: 'Subscribers', help: 'Active Monthly, Quarterly or Yearly plan' },
+  { kind: 'subscribers', label: 'Subscribers', help: 'Has an active plan (any tier)' },
   { kind: 'lapsed_30', label: 'Lapsed 30 days', help: 'No app open in the last 30 days' },
   { kind: 'genre', label: 'Genre readers', help: 'Picked this genre, or read two or more books in it' },
   { kind: 'authors', label: 'Authors', help: 'Approved authors only' },

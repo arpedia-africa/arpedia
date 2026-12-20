@@ -7,6 +7,8 @@ import { requireStaff } from '@/lib/staff';
 import { serverSupabase } from '@/lib/supabase/server';
 import { Menu } from '../books/menu';
 import { RowLink } from '../books/row';
+import { PLAN_PERIODS, PLAN_TIERS } from '@arpedia/core';
+import { planName } from '@/lib/plan-name';
 import { countryName, initials, lastSeen, planCell, day, tone, type Plan } from './shared';
 
 export const metadata: Metadata = { title: 'Readers · Arpedia Admin' };
@@ -22,9 +24,8 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 
 const FILTERS: { key: string; value: string; label: string }[] = [
-  { key: 'plan', value: 'monthly', label: 'Plan: Monthly' },
-  { key: 'plan', value: 'quarterly', label: 'Plan: Quarterly' },
-  { key: 'plan', value: 'yearly', label: 'Plan: Yearly' },
+  // The reader list matches the exact plan code, so every tier and period is listed.
+  ...PLAN_TIERS.flatMap(t => PLAN_PERIODS.map(per => ({ key: 'plan', value: `${t}_${per}`, label: `Plan: ${planName(`${t}_${per}`)}` }))),
   { key: 'platform', value: 'android', label: 'Platform: Android' },
   { key: 'platform', value: 'ios', label: 'Platform: iPhone' },
   { key: 'country', value: 'NG', label: 'Country: Nigeria' },
