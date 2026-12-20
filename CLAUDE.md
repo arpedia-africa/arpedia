@@ -33,8 +33,9 @@ African subscription reading community: Android app (Expo), web admin console (N
   - If the reader turns on large text in Android settings, wrapping is allowed (accessibility comes first), but nothing may clip or overlap.
   - Check every screen at 320 and 375dp (owner decision, 21 Nov: 360 dropped to save device time).
 - **Money:**
-  - 1 credit = ₦3; book price = ceil(standard pages ÷ 2); standard page = 250 words.
-  - Authors earn ₦1.60 per credit spent on their books.
+  - Credit packs are ₦20 a credit; book price = floor(standard pages × 0.9 × 0.4), minimum 1 (first 10% free, 0.4 credits a paid page); standard page = 250 words. A 250-page book is 90 credits.
+  - Authors earn 1111.11 kobo (about ₦11.11) per credit spent on their books: ₦1,000 for 90 credits. The rate has kobo fractions; each ledger row rounds to the kobo.
+  - Plans: Mini 25, Starter 50, Standard 150, Avid Reader 300 credits a month (₦525, ₦1,050, ₦3,000, ₦6,000); quarterly 5% off, yearly 10% off; credits granted every month.
   - Every credit movement is a row in the append-only `credit_ledger`, written only inside a Postgres function in one transaction. Never update balances directly.
 - **Access:** RLS on every table. The client never writes money, entitlement or moderation fields. Staff writes go through RPCs that also write `audit_log`.
 - **Books:**

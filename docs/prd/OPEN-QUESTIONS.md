@@ -33,7 +33,7 @@ Every question raised while writing the flow files, each with the default we bui
 | 20 | Daily cap on tips | No cap; presets 20 / 50 / 100 credits | 03 |
 | 21 | Unpublishing with "Remove access" | Refunds credits paid for that book and reverses the author's earnings | 12 |
 | 22 | Very short books (under about 10 pages) | Free to read, gift-only | 12 |
-| 23 | Credit value editable in admin | Locked at ₦3 (Play prices are fixed) | 16 |
+| 23 | Credit value editable in admin | Locked at ₦20 since pricing v2 (Play prices are fixed) | 16 |
 | 24 | Changing the author rate forces a new author agreement | Yes | 16 |
 | 25 | Approval needed to save pricing rules | Step-up code for rules; a second person for plan prices | 16 |
 
@@ -41,7 +41,7 @@ Every question raised while writing the flow files, each with the default we bui
 | # | Question | Default | Flow |
 |---|---|---|---|
 | 26 ★ | When does October get paid (prototypes disagree) | 30-day hold after month end, so October pays 15 Dec | 13 |
-| 27 | Tips pay the author ₦1.60 a credit like everything else | Yes | 13 |
+| 27 | Tips pay the author the author rate (₦11.11 a credit since pricing v2) like everything else | Yes | 13 |
 | 28 | Who pays Flutterwave transfer fees | Arpedia | 13 |
 | 29 | Pay part of a run when the Flutterwave balance is short | Yes, the rest waits | 13 |
 | 30 | Earnings on a book under a copyright claim | Paid up to the claim date, frozen after until decided | 13 |
@@ -131,4 +131,8 @@ Every question raised while writing the flow files, each with the default we bui
 | 98 | Second reviewer for big campaigns | Above 10,000 readers | 15 |
 | 99 | Reading reminder pushes | Add to the automatic list, off by default | 15 |
 | 100 | Install numbers source | Play Console export | 15 |
+| 102 | Store fee used in the plan check (pricing v2) | 30% until the owner confirms the real Play and App Store rate | 09 |
+| 103 | Message to an author, tips and gift minimum after pricing v2 | 1 credit; tips 5, 10 or 20 (default 10); gift minimum 2 credits | 03, 08 |
+| 104 | Balances held before pricing v2 | Converted by naira value: round(old × 3 ÷ 20), one ledger row per bucket | 09 |
+| 105 | Rollover cap after pricing v2 | One month's credits of the plan; Mini readers top up with a pack for a 90-credit book | 09 |
 | 101 ★ | iOS under a partner's Apple account: how Apple's payouts for iOS sales reach Arpedia, and whose name shows as seller | Written agreement with the partner before the first iOS release | 09, 17 |

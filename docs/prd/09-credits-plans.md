@@ -26,10 +26,19 @@ A reader can subscribe, receive credits, top up, pause or cancel, and always see
 
 ## Behaviour
 **Plans and prices**
-1. Plans (in-app / web): Monthly ₦900 / ₦800 = 300 credits; Quarterly ₦2,400 / ₦2,100 = 800; Yearly ₦8,400 / ₦7,500 = 3,000 (includes 200 bonus). Per month: ₦900, ₦800, ₦700. Same as v25 in structure; **New:** per-month ladder and credits at ₦3 each.
+1. **Pricing v2 (Dec 2026, Dr. Adaeze):** four plans, each billed monthly, quarterly (5% off, rounded to ₦50) or yearly (10% off), same price in-app and on the web. Codes are `<tier>_<period>`.
+
+   | Plan | Credits a month | Monthly | Quarterly | Yearly |
+   |---|---|---|---|---|
+   | Mini | 25 | ₦525 | ₦1,500 | ₦5,670 |
+   | Starter | 50 | ₦1,050 | ₦3,000 | ₦11,340 |
+   | Standard (Most popular) | 150 | ₦3,000 | ₦8,550 | ₦32,400 |
+   | Avid Reader | 300 | ₦6,000 | ₦17,100 | ₦64,800 |
+
+   Credits are granted every month on every plan (`plans.credits` is per month). The old Monthly, Quarterly and Yearly plans are inactive and kept for history.
 2. In-app prices are set in Google Play Console; web prices are set in admin and apply to new web checkouts immediately. Existing subscribers keep their price until their next renewal.
-3. Paywall copy states the price, billing period and "Billed by Google Play every N months until you cancel" before the Continue button. Quarterly is badged Most popular, Yearly Best value.
-4. Book equivalents ("about 6 books") are computed from the 125-credit example book and shown as approximate (`≈`).
+3. Paywall copy states the price, billing period and "Billed by Google Play every N months until you cancel" before the Continue button. Standard is badged Most popular and preselected; a billing switch (Monthly, Quarterly −5%, Yearly −10%) sits above the four plan cards.
+4. Book equivalents are computed from the 90-credit example book (250 pages) and shown as approximate (`≈`). Plan cards use Dr. Adaeze's guide: short stories up to 69–70 pages (25 credits), novellas up to 139 (50), novels up to 208 (74).
 
 **Subscribe (`s-checkout`)**
 5. Subscribe calls the RevenueCat SDK purchase for the plan's store product. Access starts when RevenueCat reports the entitlement active in the app; credits appear when the server has processed the purchase event (normally under 10 seconds).
@@ -38,11 +47,11 @@ A reader can subscribe, receive credits, top up, pause or cancel, and always see
 8. Web checkout (Flutterwave) is a hosted page opened from the web app or the reader's account page; the app itself never offers it (Google Play policy). Web subscribers manage their plan from the web account page.
 
 **Credits and ledger**
-9. On first purchase and on every successful renewal the plan's credits are granted once (`plan_grant`). A second event for the same store transaction id grants nothing.
-10. **Top-ups** are for subscribers only, at ₦3 a credit: 200 for ₦600, 500 for ₦1,500, 1,000 for ₦3,000. The app hides the top-up buttons and shows "Top-ups are for subscribers. See plans" when there is no active subscription. Top-up credits never expire while the account is open.
-11. **Rollover:** at each renewal, unused credits of the plan just ended carry over one period, capped at one plan's worth of the plan being renewed into (Quarterly: 800). Credits already rolled over once and still unspent expire at that renewal. Excess over the cap expires. Each expiry is a ledger row.
+9. On first purchase and on every successful renewal one month of the plan's credits is granted once (`plan_grant`); quarterly and yearly plans get the following months from the hourly `job_monthly_plan_grants`, each counted on the purchase so a refund claws back only what was granted. A second event for the same store transaction id grants nothing.
+10. **Credit packs (top-ups)** are for subscribers only, at ₦20 a credit: 25 for ₦500, 50 for ₦1,000, 150 for ₦3,000, 300 for ₦6,000. The app hides the top-up buttons and shows "Top-ups are for subscribers. See plans" when there is no active subscription. Top-up credits never expire while the account is open.
+11. **Rollover:** at each monthly grant, unused credits of the month just ended carry over one month, capped at one month's credits of the plan (Standard: 150). Credits already rolled over once and still unspent expire at that renewal. Excess over the cap expires. Each expiry is a ledger row.
 12. Spend order: rolled-over credits first, then current-period plan credits, then promo bonus, then top-up credits. Expiring credits are always used before non-expiring ones.
-13. The Credits screen shows one available balance with the split: this period (with refill date), rolled over (with "use by" date), and top-up if any. Balance is also shown as about N books (balance ÷ 125, rounded down).
+13. The Credits screen shows one available balance with the split: this period (with refill date), rolled over (with "use by" date), and top-up if any. Balance is also shown as about N books (balance ÷ 90, rounded down).
 14. History groups pay-as-you-read chapter charges under their book as one line ("Harmattan Letters · 36 of 125 paid"), expandable to chapters. Dates are readable ("12 Nov 2026, 09:14"). **Fixed** from v25: raw timestamps.
 15. Messages to authors cost 5 credits and tips start at 10 (presets 10, 25, 50, 100), shown on the Credits screen under "What credits buy". Gifts are whole credits, minimum 10, and gifted credits cannot be gifted on within 24 hours. Both are spent through `spend_credits`; their screens are in other flows.
 
@@ -59,12 +68,12 @@ A reader can subscribe, receive credits, top up, pause or cancel, and always see
 
 **Admin pricing**
 23. `s-pricing`: staff edit plan name, badge, web price, credits per period and effective date. In-app prices are read-only here (they live in the stores) but the product id is shown. Saving needs Super admin or Finance and a fresh 2-step code, and writes an audit log row and a price-change history entry.
-24. `s-pricing-rules`: staff edit words per standard page (250), credits per page (0.5), credit value (₦3), free preview % (10), split-chapters-over pages (20), undo window minutes (10), author rate (₦1.60), rollover cap (1 plan), pause months (1 to 3), auto-unlock next chapter default (on). Saving needs Super admin and a 2-step code.
+24. `s-pricing-rules`: staff edit words per standard page (250), credits per paid page (0.4, after the free preview, rounded down), credit value (₦20), free preview % (10), split-chapters-over pages (20), undo window minutes (10), author rate (₦1.60), rollover cap (1 plan), pause months (1 to 3), auto-unlock next chapter default (on). Saving needs Super admin and a 2-step code.
 25. Before saving, `s-pricing-rules-confirm` shows how many books change price, the average before and after, the biggest change, and the plan check. Changes take effect at 00:00 WAT the next day. Books already unlocked and chapters already paid keep their price; readers part-way through pay as you read keep the price they started with.
 26. **Plan check:** for every plan and top-up, `net per credit = price × (1 − store fee) ÷ credits` must exceed the author rate. Store fee defaults to 15%. If any plan fails, Save is disabled. Yearly is the tightest (₦2.38, ₦2.21 if VAT is withheld).
 
 **Admin money screens**
-27. `s-credits` (admin): key numbers are credits issued, spent, unspent (owed, ₦ at ₦3) and expiring this month. Anomalies list gift loops and many transfers in a short time; **Freeze gifting** is one tap with Undo.
+27. `s-credits` (admin): key numbers are credits issued, spent, unspent (owed, ₦ at ₦20) and expiring this month. Anomalies list gift loops and many transfers in a short time; **Freeze gifting** is one tap with Undo.
 28. Staff credit grants over 500 need a second approver (Finance or Super admin). Grants of 500 or less need only a reason. Both write a `staff_adjust` ledger row and an audit log row. The grantor and approver cannot be the same person.
 29. `s-user-credits`: full ledger with reference ids and running balance, filterable by type. Grant credits is in the header. Export ledger produces a CSV.
 30. `s-unlock-return`: Support returns a pay-as-you-read chapter charge after the reader's own 10-minute undo has ended. Reason required (skipped by mistake, chapter did not open, wrong book). The chapter locks again, the credits return to the buckets they came from, and the author is not paid for it.
@@ -94,7 +103,7 @@ A reader can subscribe, receive credits, top up, pause or cancel, and always see
 Extends README tables `subscriptions` and `credit_ledger`. Money is stored in kobo (`bigint`), credits as `integer`. All times `timestamptz`; periods are shown in WAT.
 
 **`plans`** `code text pk` (monthly, quarterly, yearly) · `name` · `months int` · `credits int` · `bonus_credits int` · `price_play_kobo` · `price_web_kobo` · `play_product_id` · `badge text null` · `active bool` · `effective_from timestamptz`. Price changes insert a new row version (`plan_price_versions`: plan, price_web_kobo, effective_from, changed_by).
-**`topup_products`** `code` (topup_200 …) · `credits` · `price_kobo` · `play_product_id` · `active`.
+**`topup_products`** `code` (credits_25 …; the old topup_200 … are inactive) · `credits` · `price_kobo` · `play_product_id` · `active`.
 **`pricing_rule_versions`** `id` · `effective_at timestamptz` · `rules jsonb` (words_per_page, credits_per_page, credit_value_kobo, preview_pct, split_pages, undo_minutes, author_rate_kobo, rollover_cap_plans, pause_max_months, auto_unlock_default) · `changed_by` · `approved_by` · `note`. The current version is the latest with `effective_at <= now()`.
 **`subscriptions`** (extended) adds: `user_id` · `plan_code` · `store text` (play, web) · `status text` (active, grace, billing_retry, paused, cancelled, expired, refunded) · `auto_renew bool` · `period_start` · `period_end` · `pause_until timestamptz null` · `last_event_at` · `store_original_txn_id text` · `flutterwave_plan_id text null` · `pending_plan_code text null` (change at renewal) · `reminder_sent_for timestamptz null`.
 **`payment_events`** `id` · `provider text` (revenuecat, flutterwave) · `event_id text` · `event_type` · `occurred_at` · `payload jsonb` · `received_at` · `processed_at null` · `error text null` · unique `(provider, event_id)`.

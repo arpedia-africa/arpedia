@@ -993,6 +993,11 @@ a.stat{cursor:pointer}
 .pw-plan .gets b{display:block;font-size:13.5px}
 .pw-plan .dot{position:absolute;top:14px;right:12px;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #C7CBD1}
 .pw-plan.is-selected .dot{box-shadow:inset 0 0 0 6px var(--org)}
+.pw-period{padding:20px 16px 0}
+.pw-period .seg button{display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+.pw-save{font-size:11px;font-weight:800;color:var(--org-ink)}
+.pw-plans--4{padding-top:22px;row-gap:20px}
+.pw-plans--4 .pm{font-size:24px}
 .pw-more{display:block;text-align:center;font-size:13.5px;font-weight:700;color:var(--org-ink);padding:12px 0 0;text-decoration:none;cursor:pointer}
 .pw-how{margin:22px 16px 0;padding:16px;border-radius:18px;background:var(--surface)}
 .pw-how h3{font-family:var(--f-d);font-weight:800;font-size:16px;margin-bottom:12px}
@@ -1019,7 +1024,7 @@ a.stat{cursor:pointer}
 .pw-row .dot{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #C7CBD1;flex:0 0 auto}
 .pw-row.is-selected .dot{box-shadow:inset 0 0 0 6px var(--org)}
 </style>
-<section class="screen" id="s-plans-onboard" data-flow="1" data-name="Subscribe" data-sb="org" data-note="Rebuilt from paywall research (RevenueCat, Superwall, Blinkist's honest paywall). Short form instead of a long benefits list.|New: personal headline and covers from the genres the reader just picked, so the paywall feels like their shelf is ready rather than an ad.|New: social proof first (rating plus one real-sounding reader quote), then just two plans with the monthly price large; Monthly sits under See monthly plan.|New: an honest 'How it works' timeline (what happens today, when it renews, how to cancel) instead of fine print. We remind readers 3 days before each renewal.|Rule: price labels are honest. The ladder is Monthly ₦900, Quarterly ₦800 and Yearly ₦700 a month, so Yearly is genuinely Best value; Quarterly stays the default as Most popular.|Credits: every credit is worth ₦3, so plans are priced at ₦3 a credit (Yearly adds 200 bonus credits). Books cost half a credit per page, so 125 credits is about one 250-page book.|Same as v25: Browse first (now the ✕) lets new readers skip; prices are Google Play prices (web is cheaper)." hidden>
+<section class="screen" id="s-plans-onboard" data-flow="1" data-name="Subscribe" data-sb="org" data-note="Rebuilt from paywall research (RevenueCat, Superwall, Blinkist's honest paywall). Short form instead of a long benefits list.|New: personal headline and covers from the genres the reader just picked, so the paywall feels like their shelf is ready rather than an ad.|Pricing v2 (Dec 2026): four plans, Mini 25, Starter 50, Standard 150 and Avid Reader 300 credits a month. A billing switch on top picks Monthly, Quarterly (5% off) or Yearly (10% off) once; the four cards then show the price a month for that choice, what the bill is, and what the credits buy. Standard is Most popular and preselected.|Prices a month: Monthly ₦525, ₦1,050, ₦3,000, ₦6,000. Quarterly ₦500, ₦1,000, ₦2,850, ₦5,700 (billed ₦1,500, ₦3,000, ₦8,550, ₦17,100). Yearly ₦473, ₦945, ₦2,700, ₦5,400 (billed ₦5,670, ₦11,340, ₦32,400, ₦64,800).|Credits arrive every month on every plan, also when billed quarterly or yearly. Books: the first 10% is free and the rest costs 0.4 credits a page, so a 250-page novel is 90 credits, a 139-page novella 50 and a 70-page short story 25.|New: an honest 'How it works' timeline (what happens today, when it renews, how to cancel) instead of fine print. We remind readers 3 days before each renewal.|Same as v25: Browse first (now the ✕) lets new readers skip; prices are Google Play prices." hidden>
   <div class="hero pw-hero">
     <div class="hero__bar"><button class="pw-x" data-go="all-set" aria-label="Not now, browse first"><svg class="ico s" aria-hidden="true"><use href="#i-x"/></svg></button><span class="fill"></span><a class="pw-restore" data-go="all-set">Restore</a></div>
     <div class="hero__body">
@@ -1033,32 +1038,36 @@ a.stat{cursor:pointer}
       <div class="pw-stars"><b>★★★★★</b><span><strong>4.8</strong> from 12,400 readers</span></div>
       <blockquote class="pw-quote">“I’ve read 9 books since March. That’s cheaper than buying one paperback.”<cite>Chiamaka, Enugu</cite></blockquote>
     </div>
-    <div class="pw-plans" data-single>
-      <button class="pw-plan is-selected"><span class="pw-badge">Most popular</span><span class="dot"></span><span class="nm">Quarterly</span><span class="pm">₦800<small> /month</small></span><span class="bill">₦2,400 every 3 months</span><span class="gets"><b>800 credits</b>≈ 6 books every quarter</span></button>
-      <button class="pw-plan"><span class="pw-badge pw-badge--quiet">Best value</span><span class="dot"></span><span class="nm">Yearly</span><span class="pm">₦700<small> /month</small></span><span class="bill">₦8,400 once a year</span><span class="gets"><b>3,000 credits</b>≈ 24 books every year</span></button>
+    <div class="pw-period"><div class="seg" data-single><button class="on">Monthly</button><button>Quarterly <span class="pw-save">−5%</span></button><button>Yearly <span class="pw-save">−10%</span></button></div></div>
+    <div class="pw-plans pw-plans--4" data-single>
+      <button class="pw-plan"><span class="dot"></span><span class="nm">Mini</span><span class="pm">₦525<small> /month</small></span><span class="bill">Billed every month</span><span class="gets"><b>25 credits a month</b>1 short story up to 70 pages</span></button>
+      <button class="pw-plan"><span class="dot"></span><span class="nm">Starter</span><span class="pm">₦1,050<small> /month</small></span><span class="bill">Billed every month</span><span class="gets"><b>50 credits a month</b>1 novella or 2 short stories</span></button>
+      <button class="pw-plan is-selected"><span class="pw-badge">Most popular</span><span class="dot"></span><span class="nm">Standard</span><span class="pm">₦3,000<small> /month</small></span><span class="bill">Billed every month</span><span class="gets"><b>150 credits a month</b>2 novels, 3 novellas or 6 short stories</span></button>
+      <button class="pw-plan"><span class="dot"></span><span class="nm">Avid Reader</span><span class="pm">₦6,000<small> /month</small></span><span class="bill">Billed every month</span><span class="gets"><b>300 credits a month</b>4 novels, 6 novellas or 12 short stories</span></button>
     </div>
-    <a class="pw-more" data-go="plans-all">See monthly plan</a>
+    <a class="pw-more" data-go="plans-all">Compare plans</a>
     <div class="pw-how"><h3>How it works</h3>
       <div class="pw-steps">
-        <div class="pw-step on"><b>Today</b>800 credits land in your account. Unlock a whole book, or pay as you read, chapter by chapter. Same price either way, and the first 10% is always free.</div>
-        <div class="pw-step"><b>Every renewal</b>Your credits refill. Anything unused rolls over for one more period.</div>
-        <div class="pw-step"><b>Day 87</b>We remind you 3 days before your plan renews.</div>
+        <div class="pw-step on"><b>Today</b>150 credits land in your account. Unlock a whole book, or pay as you read, chapter by chapter. Same price either way, and the first 10% is always free.</div>
+        <div class="pw-step"><b>Every month</b>150 more credits arrive. Anything unused rolls over for one more month.</div>
+        <div class="pw-step"><b>Day 27</b>We remind you 3 days before your plan renews.</div>
         <div class="pw-step"><b>Anytime</b>Pause or cancel in two taps. Books you unlocked stay in your library for good.</div>
       </div>
     </div>
   </div>
   <div class="pw-foot">
-    <a class="btn btn-p block" data-go="checkout">Continue · ₦2,400</a>
-    <p class="pw-fine">Billed by Google Play every 3 months until you cancel. <a data-go="all-set">Terms</a> · <a data-go="all-set">Privacy</a></p>
+    <a class="btn btn-p block" data-go="checkout">Continue · ₦3,000</a>
+    <p class="pw-fine">Billed by Google Play every month until you cancel. <a data-go="all-set">Terms</a> · <a data-go="all-set">Privacy</a></p>
   </div>
 </section>
-<section class="screen sheet" id="s-plans-all" data-base="plans-onboard" data-flow="1" data-name="All plans" data-note="New: Monthly lives here so the main paywall shows only two choices (fewer choices converts better). Each row shows the monthly price so plans are easy to compare: ₦900, ₦800, ₦700. Credits are ₦3 each on every plan; Yearly adds 200 bonus." hidden>
+<section class="screen sheet" id="s-plans-all" data-base="plans-onboard" data-flow="1" data-name="Compare plans" data-note="Pricing v2: the four plans side by side for the billing choice on the paywall (Monthly shown), with Dr. Adaeze's guide to what each plan reads: short stories up to 69–70 pages, novellas up to 139 and novels up to 208. Quarterly and yearly rows show the bill for the period and the price a month." hidden>
   <a class="backdrop" data-go="plans-onboard" aria-label="Close"></a>
-  <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>All plans</h2><button class="ib" data-go="plans-onboard" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div></div>
+  <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>Compare plans</h2><button class="ib" data-go="plans-onboard" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div></div>
     <div class="pw-list" data-single>
-      <button class="pw-row"><span class="dot"></span><span class="grow"><b>Monthly</b><small>300 credits · ≈ 2 books a month</small></span><span class="pr">₦900<small>every month</small></span></button>
-      <button class="pw-row is-selected"><span class="dot"></span><span class="grow"><b>Quarterly · Most popular</b><small>800 credits ≈ 6 books · ₦800 a month</small></span><span class="pr">₦2,400<small>every 3 months</small></span></button>
-      <button class="pw-row"><span class="dot"></span><span class="grow"><b>Yearly · Best value</b><small>3,000 credits ≈ 24 books · ₦700 a month</small></span><span class="pr">₦8,400<small>once a year</small></span></button>
+      <button class="pw-row"><span class="dot"></span><span class="grow"><b>Mini</b><small>25 credits a month · 1 short story up to 70 pages, or 2 up to 35</small></span><span class="pr">₦525<small>every month</small></span></button>
+      <button class="pw-row"><span class="dot"></span><span class="grow"><b>Starter</b><small>50 credits a month · 1 novella up to 139 pages, or 2 short stories up to 69</small></span><span class="pr">₦1,050<small>every month</small></span></button>
+      <button class="pw-row is-selected"><span class="dot"></span><span class="grow"><b>Standard · Most popular</b><small>150 credits a month · 2 novels up to 208 pages, 3 novellas or 6 short stories</small></span><span class="pr">₦3,000<small>every month</small></span></button>
+      <button class="pw-row"><span class="dot"></span><span class="grow"><b>Avid Reader</b><small>300 credits a month · 4 novels up to 208 pages, 6 novellas or 12 short stories</small></span><span class="pr">₦6,000<small>every month</small></span></button>
     </div>
     <div style="padding:0 16px 20px"><a class="btn btn-p block lg" data-go="plans-onboard">Choose plan</a></div>
   </div>
@@ -1071,14 +1080,14 @@ a.stat{cursor:pointer}
       
       <h1 class="hero__title hero__title--xl">You're all set!</h1>
       <p class="hero__sub">Subscription active. Time to find your next read.</p>
-      <span class="h8"><span class="pill night"><svg class="ico xs" aria-hidden="true"><use href="#i-coin"/></svg>800 credits added</span><span class="pill">Quarterly · renews 12 Feb</span></span>
+      <span class="h8"><span class="pill night"><svg class="ico xs" aria-hidden="true"><use href="#i-coin"/></svg>150 credits added</span><span class="pill">Standard · renews 12 Feb</span></span>
     </div>
   </div>
   <div class="body">
     <div class="section">
       <div class="section__head"><h2 class="section__title">Start here</h2></div>
       <div class="group">
-        <a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c1 x40"><b>Harmattan Letters</b></span></span><span class="cell__body"><span class="cell__title">Read the #2 book this week</span><span class="cell__sub">Harmattan Letters · 125 credits</span></span><span class="cell__trail"><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a>
+        <a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c1 x40"><b>Harmattan Letters</b></span></span><span class="cell__body"><span class="cell__title">Read the #2 book this week</span><span class="cell__sub">Harmattan Letters · 90 credits</span></span><span class="cell__trail"><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a>
         <a class="cell cell--tap" data-go="channel"><span class="cell__body"><span class="cell__title">Join Grace Readers</span><span class="cell__sub">1,240 members · reading chapter 8</span></span><span class="cell__trail"><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a>
         <a class="cell cell--tap" data-go="author"><span class="cell__lead"><span class="av m">IN</span></span><span class="cell__body"><span class="cell__title">Follow Ifeoma Nwachukwu</span><span class="cell__sub">Christian fiction · 3 books</span></span><span class="cell__trail"><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a>
       </div>
@@ -1091,7 +1100,7 @@ a.stat{cursor:pointer}
 <section class="screen" id="s-home" data-flow="2" data-name="Home" data-sb="org" data-note="Same rails and order as v25: Trending this week, Arpedia authors, New arrivals, Top 10 books, Recommended for you.|New: orange greeting band with search, credits and alerts; Top 10 sits on its own sunflower band with big rank numbers.|Fixed: Explore has a clear way in (grid button and Browse genres).|Removed: Continue reading; it lives in Library." hidden>
   <div class="body">
     <div class="hero">
-      <div class="hero__bar"><span class="wm"><svg width="30" height="30" aria-hidden="true"><use href="#i-appicon"/></svg><span class="wmk wmk--night" role="img" aria-label="arpedia" style="height:22px"></span></span><a class="pill night" data-go="credits" aria-label="840 credits"><svg class="ico xs" aria-hidden="true"><use href="#i-coin"/></svg>840</a><button class="ib" data-go="explore" aria-label="Explore"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg></button><button class="ib has-dot" data-go="notifications" aria-label="Notifications, 3 new"><svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg></button></div>
+      <div class="hero__bar"><span class="wm"><svg width="30" height="30" aria-hidden="true"><use href="#i-appicon"/></svg><span class="wmk wmk--night" role="img" aria-label="arpedia" style="height:22px"></span></span><a class="pill night" data-go="credits" aria-label="126 credits"><svg class="ico xs" aria-hidden="true"><use href="#i-coin"/></svg>126</a><button class="ib" data-go="explore" aria-label="Explore"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg></button><button class="ib has-dot" data-go="notifications" aria-label="Notifications, 3 new"><svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg></button></div>
       <div class="hero__body">
         <h1 class="hero__title">Good evening, Ngozi.</h1>
         <a class="search" data-go="search"><svg class="ico s" aria-hidden="true"><use href="#i-search"/></svg>Search books, authors, topics</a>
@@ -1125,7 +1134,7 @@ a.stat{cursor:pointer}
   </div>
   <div class="body body-end">
     <div class="group group--flush">
-      <a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">1</span></span><span class="cell__lead"><span class="cv c3 x48"><b>The Alignment</b></span></span><span class="cell__body"><span class="cell__title">The Alignment</span><span class="cell__sub t-brand t-strong">Adaeze Rosemary Possible</span><span class="cell__sub">Christian romance · 13 hr read · 184 cr</span></span><span class="cell__trail"><span class="pill grey">—</span></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">2</span></span><span class="cell__lead"><span class="cv c1 x48"><b>Harmattan Letters</b></span></span><span class="cell__body"><span class="cell__title">Harmattan Letters</span><span class="cell__sub t-brand t-strong">Ifeoma Nwachukwu</span><span class="cell__sub">Christian &amp; Faith · 6 hr read · 125 cr</span></span><span class="cell__trail"><span class="pill ok">▲ 3</span></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">3</span></span><span class="cell__lead"><span class="cv c2 x48"><b>Still Waters, Lagos</b></span></span><span class="cell__body"><span class="cell__title">Still Waters, Lagos</span><span class="cell__sub t-brand t-strong">Chioma Okafor</span><span class="cell__sub">Romance · 3 hr read · 60 cr</span></span><span class="cell__trail"><span class="pill ok">New</span></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">4</span></span><span class="cell__lead"><span class="cv c4 x48"><b>Seven Bridges to Jos</b></span></span><span class="cell__body"><span class="cell__title">Seven Bridges to Jos</span><span class="cell__sub t-brand t-strong">Musa Danladi</span><span class="cell__sub">Drama · 9 hr read · 196 cr</span></span><span class="cell__trail"><span class="pill err">▼ 1</span></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">5</span></span><span class="cell__lead"><span class="cv c5 x48"><b>Ruth of Ibadan</b></span></span><span class="cell__body"><span class="cell__title">Ruth of Ibadan</span><span class="cell__sub t-brand t-strong">Tolu Adebayo</span><span class="cell__sub">Christian &amp; Faith · 5 hr read · 117 cr</span></span><span class="cell__trail"><span class="pill grey">—</span></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">6</span></span><span class="cell__lead"><span class="cv c6 x48"><b>A House Called Grace</b></span></span><span class="cell__body"><span class="cell__title">A House Called Grace</span><span class="cell__sub t-brand t-strong">Kemi Ogunleye</span><span class="cell__sub">Drama · 5 hr read · 110 cr</span></span><span class="cell__trail"><span class="pill ok">▲ 2</span></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">7</span></span><span class="cell__lead"><span class="cv c7 x48"><b>Psalms for the Danfo</b></span></span><span class="cell__body"><span class="cell__title">Psalms for the Danfo</span><span class="cell__sub t-brand t-strong">Emeka Obi</span><span class="cell__sub">Fiction · 2 hr read · 44 cr</span></span><span class="cell__trail"><span class="pill err">▼ 2</span></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">8</span></span><span class="cell__lead"><span class="cv c8 x48"><b>Bread on Water</b></span></span><span class="cell__body"><span class="cell__title">Bread on Water</span><span class="cell__sub t-brand t-strong">Halima Bello</span><span class="cell__sub">Nonfiction · 4 hr read · 96 cr</span></span><span class="cell__trail"><span class="pill ok">New</span></span></a>
+      <a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">1</span></span><span class="cell__lead"><span class="cv c3 x48"><b>The Alignment</b></span></span><span class="cell__body"><span class="cell__title">The Alignment</span><span class="cell__sub t-brand t-strong">Adaeze Rosemary Possible</span><span class="cell__sub">Christian romance · 13 hr read · 132 cr</span></span><span class="cell__trail"><span class="pill grey">—</span></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">2</span></span><span class="cell__lead"><span class="cv c1 x48"><b>Harmattan Letters</b></span></span><span class="cell__body"><span class="cell__title">Harmattan Letters</span><span class="cell__sub t-brand t-strong">Ifeoma Nwachukwu</span><span class="cell__sub">Christian &amp; Faith · 6 hr read · 90 cr</span></span><span class="cell__trail"><span class="pill ok">▲ 3</span></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">3</span></span><span class="cell__lead"><span class="cv c2 x48"><b>Still Waters, Lagos</b></span></span><span class="cell__body"><span class="cell__title">Still Waters, Lagos</span><span class="cell__sub t-brand t-strong">Chioma Okafor</span><span class="cell__sub">Romance · 3 hr read · 43 cr</span></span><span class="cell__trail"><span class="pill ok">New</span></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">4</span></span><span class="cell__lead"><span class="cv c4 x48"><b>Seven Bridges to Jos</b></span></span><span class="cell__body"><span class="cell__title">Seven Bridges to Jos</span><span class="cell__sub t-brand t-strong">Musa Danladi</span><span class="cell__sub">Drama · 9 hr read · 141 cr</span></span><span class="cell__trail"><span class="pill err">▼ 1</span></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">5</span></span><span class="cell__lead"><span class="cv c5 x48"><b>Ruth of Ibadan</b></span></span><span class="cell__body"><span class="cell__title">Ruth of Ibadan</span><span class="cell__sub t-brand t-strong">Tolu Adebayo</span><span class="cell__sub">Christian &amp; Faith · 5 hr read · 84 cr</span></span><span class="cell__trail"><span class="pill grey">—</span></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">6</span></span><span class="cell__lead"><span class="cv c6 x48"><b>A House Called Grace</b></span></span><span class="cell__body"><span class="cell__title">A House Called Grace</span><span class="cell__sub t-brand t-strong">Kemi Ogunleye</span><span class="cell__sub">Drama · 5 hr read · 79 cr</span></span><span class="cell__trail"><span class="pill ok">▲ 2</span></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">7</span></span><span class="cell__lead"><span class="cv c7 x48"><b>Psalms for the Danfo</b></span></span><span class="cell__body"><span class="cell__title">Psalms for the Danfo</span><span class="cell__sub t-brand t-strong">Emeka Obi</span><span class="cell__sub">Fiction · 2 hr read · 31 cr</span></span><span class="cell__trail"><span class="pill err">▼ 2</span></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="rank-n">8</span></span><span class="cell__lead"><span class="cv c8 x48"><b>Bread on Water</b></span></span><span class="cell__body"><span class="cell__title">Bread on Water</span><span class="cell__sub t-brand t-strong">Halima Bello</span><span class="cell__sub">Nonfiction · 4 hr read · 69 cr</span></span><span class="cell__trail"><span class="pill ok">New</span></span></a>
     </div>
   </div>
 </section>
@@ -1142,7 +1151,7 @@ a.stat{cursor:pointer}
     <div class="chips pt16" data-single><button class="chip on">All</button><button class="chip">Christian &amp; Faith</button><button class="chip">Drama</button><button class="chip">Fiction</button><button class="chip">Nonfiction</button><button class="chip">Romance</button></div>
     <div class="section">
       <div class="section__head"><div class="v2"><h2 class="section__title">Browse catalogue</h2><p class="section__sub t-brand t-strong">10 books</p></div><button class="section__link h6">Most read<svg class="ico xs" aria-hidden="true"><use href="#i-chevd"/></svg></button></div>
-      <div class="group group--flush"><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c3 x48"><b>The Alignment</b></span></span><span class="cell__body"><span class="cell__title">The Alignment</span><span class="cell__sub t-brand t-strong">Adaeze Rosemary Possible</span><span class="cell__sub">Christian romance · 13 hr read</span></span><span class="cell__trail"><span class="pill grey">184 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c1 x48"><b>Harmattan Letters</b></span></span><span class="cell__body"><span class="cell__title">Harmattan Letters</span><span class="cell__sub t-brand t-strong">Ifeoma Nwachukwu</span><span class="cell__sub">Christian &amp; Faith · 6 hr read</span></span><span class="cell__trail"><span class="pill grey">125 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c2 x48"><b>Still Waters, Lagos</b></span></span><span class="cell__body"><span class="cell__title">Still Waters, Lagos</span><span class="cell__sub t-brand t-strong">Chioma Okafor</span><span class="cell__sub">Romance · 3 hr read</span></span><span class="cell__trail"><span class="pill grey">60 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c4 x48"><b>Seven Bridges to Jos</b></span></span><span class="cell__body"><span class="cell__title">Seven Bridges to Jos</span><span class="cell__sub t-brand t-strong">Musa Danladi</span><span class="cell__sub">Drama · 9 hr read</span></span><span class="cell__trail"><span class="pill grey">196 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c5 x48"><b>Ruth of Ibadan</b></span></span><span class="cell__body"><span class="cell__title">Ruth of Ibadan</span><span class="cell__sub t-brand t-strong">Tolu Adebayo</span><span class="cell__sub">Christian &amp; Faith · 5 hr read</span></span><span class="cell__trail"><span class="pill grey">117 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c6 x48"><b>A House Called Grace</b></span></span><span class="cell__body"><span class="cell__title">A House Called Grace</span><span class="cell__sub t-brand t-strong">Kemi Ogunleye</span><span class="cell__sub">Drama · 5 hr read</span></span><span class="cell__trail"><span class="pill grey">110 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c7 x48"><b>Psalms for the Danfo</b></span></span><span class="cell__body"><span class="cell__title">Psalms for the Danfo</span><span class="cell__sub t-brand t-strong">Emeka Obi</span><span class="cell__sub">Fiction · 2 hr read</span></span><span class="cell__trail"><span class="pill grey">44 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c8 x48"><b>Bread on Water</b></span></span><span class="cell__body"><span class="cell__title">Bread on Water</span><span class="cell__sub t-brand t-strong">Halima Bello</span><span class="cell__sub">Nonfiction · 4 hr read</span></span><span class="cell__trail"><span class="pill grey">96 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a></div>
+      <div class="group group--flush"><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c3 x48"><b>The Alignment</b></span></span><span class="cell__body"><span class="cell__title">The Alignment</span><span class="cell__sub t-brand t-strong">Adaeze Rosemary Possible</span><span class="cell__sub">Christian romance · 13 hr read</span></span><span class="cell__trail"><span class="pill grey">132 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c1 x48"><b>Harmattan Letters</b></span></span><span class="cell__body"><span class="cell__title">Harmattan Letters</span><span class="cell__sub t-brand t-strong">Ifeoma Nwachukwu</span><span class="cell__sub">Christian &amp; Faith · 6 hr read</span></span><span class="cell__trail"><span class="pill grey">90 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c2 x48"><b>Still Waters, Lagos</b></span></span><span class="cell__body"><span class="cell__title">Still Waters, Lagos</span><span class="cell__sub t-brand t-strong">Chioma Okafor</span><span class="cell__sub">Romance · 3 hr read</span></span><span class="cell__trail"><span class="pill grey">43 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c4 x48"><b>Seven Bridges to Jos</b></span></span><span class="cell__body"><span class="cell__title">Seven Bridges to Jos</span><span class="cell__sub t-brand t-strong">Musa Danladi</span><span class="cell__sub">Drama · 9 hr read</span></span><span class="cell__trail"><span class="pill grey">141 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c5 x48"><b>Ruth of Ibadan</b></span></span><span class="cell__body"><span class="cell__title">Ruth of Ibadan</span><span class="cell__sub t-brand t-strong">Tolu Adebayo</span><span class="cell__sub">Christian &amp; Faith · 5 hr read</span></span><span class="cell__trail"><span class="pill grey">84 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c6 x48"><b>A House Called Grace</b></span></span><span class="cell__body"><span class="cell__title">A House Called Grace</span><span class="cell__sub t-brand t-strong">Kemi Ogunleye</span><span class="cell__sub">Drama · 5 hr read</span></span><span class="cell__trail"><span class="pill grey">79 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c7 x48"><b>Psalms for the Danfo</b></span></span><span class="cell__body"><span class="cell__title">Psalms for the Danfo</span><span class="cell__sub t-brand t-strong">Emeka Obi</span><span class="cell__sub">Fiction · 2 hr read</span></span><span class="cell__trail"><span class="pill grey">31 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="book"><span class="cell__lead"><span class="cv c8 x48"><b>Bread on Water</b></span></span><span class="cell__body"><span class="cell__title">Bread on Water</span><span class="cell__sub t-brand t-strong">Halima Bello</span><span class="cell__sub">Nonfiction · 4 hr read</span></span><span class="cell__trail"><span class="pill grey">69 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a></div>
     </div>
   </div>
 </section>
@@ -1153,7 +1162,7 @@ a.stat{cursor:pointer}
     <div class="ph"><h2>Filter by genre</h2><button class="ib" data-go="explore" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div class="pb">
       <div class="option-list" data-single><button class="option option--compact is-selected"><span class="radio"></span><span class="option__body"><span class="option__title">All</span></span><span class="option__trail t-muted">10</span></button><button class="option option--compact"><span class="radio"></span><span class="option__body"><span class="option__title">Christian &amp; Faith</span></span><span class="option__trail t-muted">3</span></button><button class="option option--compact"><span class="radio"></span><span class="option__body"><span class="option__title">Drama</span></span><span class="option__trail t-muted">2</span></button><button class="option option--compact"><span class="radio"></span><span class="option__body"><span class="option__title">Fiction</span></span><span class="option__trail t-muted">2</span></button><button class="option option--compact"><span class="radio"></span><span class="option__body"><span class="option__title">Nonfiction</span></span><span class="option__trail t-muted">1</span></button><button class="option option--compact"><span class="radio"></span><span class="option__body"><span class="option__title">Romance</span></span><span class="option__trail t-muted">2</span></button></div>
-      <div class="v8"><span class="t-label">Length</span><div class="h8 h-wrap" data-multi><button class="chip">Under 150 pages · up to 75 cr</button><button class="chip">150–300 pages · 75–150 cr</button><button class="chip">300+ pages · 150 cr and up</button></div></div>
+      <div class="v8"><span class="t-label">Length</span><div class="h8 h-wrap" data-multi><button class="chip">Under 150 pages · up to 54 cr</button><button class="chip">150–300 pages · 75–108 cr</button><button class="chip">300+ pages · 150 cr and up</button></div></div>
       <div class="btn-grid"><button class="btn btn-g">Reset</button><a class="btn btn-p" data-go="explore">Show 10 books</a></div>
     </div>
   </div>
@@ -1273,9 +1282,9 @@ a.stat{cursor:pointer}
     <a class="sr-top" data-go="book"><span class="cv c6 x88"><b>A House Called Grace</b><small>Kemi Ogunleye</small></span><span class="sr-top__b"><span class="sr-top__k">Top result</span><h3>A House Called <mark class="hl-y">Grace</mark></h3><span class="by">Kemi Ogunleye</span><span class="meta">★ 4.6 · Christian &amp; Faith · 6 hr read</span><span class="sr-top__acts"><span class="btn btn-p sm">Read free preview</span><span class="sr-top__price">or unlock for <b>110 credits</b></span></span></span></a>
     <div class="sr-head"><h2>Books</h2><span>4</span></div>
     <div class="sr-list">
-      <a class="sr-row" data-go="book"><span class="cv c1 x48"><b>Harmattan Letters</b></span><span class="sr-row__b"><b>Harmattan Letters</b><span class="by">Ifeoma Nwachukwu</span><span class=snip>“<mark>Grace</mark> did not ask her to be ready. It came the way harmattan comes.”</span><span class="meta">Christian &amp; Faith · 6 hr read</span></span><span class="pill grey">125 cr</span></a>
-      <a class="sr-row" data-go="book"><span class="cv c8 x48"><b>Bread on Water</b></span><span class="sr-row__b"><b>Bread on Water</b><span class="by">Halima Bello</span><span class=snip>A widow, a bakery in Kano and the slow arithmetic of <mark>grace</mark>.</span><span class="meta">Fiction · 4 hr read</span></span><span class="pill grey">96 cr</span></a>
-      <a class="sr-row" data-go="book"><span class="cv c7 x48"><b>Psalms for the Danfo</b></span><span class="sr-row__b"><b>Psalms for the Danfo</b><span class="by">Emeka Obi</span><span class=snip>“<mark>Grace</mark> on the 4:15 to Obalende” and 40 more poems.</span><span class="meta">Poetry · 2 hr read</span></span><span class="pill grey">44 cr</span></a>
+      <a class="sr-row" data-go="book"><span class="cv c1 x48"><b>Harmattan Letters</b></span><span class="sr-row__b"><b>Harmattan Letters</b><span class="by">Ifeoma Nwachukwu</span><span class=snip>“<mark>Grace</mark> did not ask her to be ready. It came the way harmattan comes.”</span><span class="meta">Christian &amp; Faith · 6 hr read</span></span><span class="pill grey">90 cr</span></a>
+      <a class="sr-row" data-go="book"><span class="cv c8 x48"><b>Bread on Water</b></span><span class="sr-row__b"><b>Bread on Water</b><span class="by">Halima Bello</span><span class=snip>A widow, a bakery in Kano and the slow arithmetic of <mark>grace</mark>.</span><span class="meta">Fiction · 4 hr read</span></span><span class="pill grey">69 cr</span></a>
+      <a class="sr-row" data-go="book"><span class="cv c7 x48"><b>Psalms for the Danfo</b></span><span class="sr-row__b"><b>Psalms for the Danfo</b><span class="by">Emeka Obi</span><span class=snip>“<mark>Grace</mark> on the 4:15 to Obalende” and 40 more poems.</span><span class="meta">Poetry · 2 hr read</span></span><span class="pill grey">31 cr</span></a>
     </div>
     <div class="sr-head"><h2>Authors</h2><span>1</span></div>
     <div class="sr-list"><a class="sr-row" data-go="author"><span class="av r" style="width:48px;height:48px">GE</span><span class="sr-row__b"><b><mark>Grace</mark> Effiong</b><span class="meta">The Prayer Warrior’s Wife · coming soon · 312 waiting</span></span><span class="btn btn-s sm" style="align-self:center">Follow</span></a></div>
@@ -1449,7 +1458,7 @@ a.bk-stat{cursor:pointer}
 </style>
 
 <!-- ===================== FLOW 3 · BOOK PAGE, PREVIEW AND UNLOCK ===================== -->
-<section class="screen" id="s-book" data-flow="3" data-name="Book page" data-sb="org" data-note="Same as v25: save and share, cover, title, author, genre, rating, reads, comments, Start reading, Follow, About, Ratings and reviews, Write a review, and the Discussion that unlocks when you finish.|New: cover on an orange sunflower band; price and your balance show before you spend; Readers also loved on its own band.|New: two ways to pay under the main button, Unlock all (whole book offline, author paid now) or Pay as you read (about 9 credits a chapter, never more than the full price). Prices come from length: half a credit per standard page.|Decluttered: one main button; the file format is gone (readers never need it); Follow sits next to the author's name; tags moved under About; one top review instead of a star row plus a separate Rate section; Download, Gift and Tip moved into the ⋯ menu.|Fixed: one rating everywhere (v25 showed 4.7 here and 4.4 on Reviews)." hidden>
+<section class="screen" id="s-book" data-flow="3" data-name="Book page" data-sb="org" data-note="Same as v25: save and share, cover, title, author, genre, rating, reads, comments, Start reading, Follow, About, Ratings and reviews, Write a review, and the Discussion that unlocks when you finish.|New: cover on an orange sunflower band; price and your balance show before you spend; Readers also loved on its own band.|New: two ways to pay under the main button, Unlock all (whole book offline, author paid now) or Pay as you read (about 6 to 7 credits a chapter, never more than the full price). Prices come from length: the first 10% is free, then 0.4 of a credit per standard page, rounded down.|Decluttered: one main button; the file format is gone (readers never need it); Follow sits next to the author's name; tags moved under About; one top review instead of a star row plus a separate Rate section; Download, Gift and Tip moved into the ⋯ menu.|Fixed: one rating everywhere (v25 showed 4.7 here and 4.4 on Reviews)." hidden>
   <div class="body">
     <div class="hero bk-hero">
       <div class="hero__bar hero__bar--back"><button class="ib" data-go="home" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><span class="fill"></span><button class="ib" aria-label="Save to library"><svg class="ico" aria-hidden="true"><use href="#i-bookmark"/></svg></button><button class="ib" aria-label="Share"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg></button><button class="ib" data-go="book-more" aria-label="More options"><svg class="ico" aria-hidden="true"><use href="#i-more"/></svg></button></div>
@@ -1469,9 +1478,9 @@ a.bk-stat{cursor:pointer}
       <div class="bk-actions">
         <a class="btn btn-p block" data-go="reader">Start reading · first 10% free</a>
         <div class="bk-buy">
-          <a class="bk-opt bk-opt--all" data-go="unlock"><span>Unlock all</span><b>125<small>credits</small></b><i class="bk-seg" aria-hidden="true"></i><em>Whole book, offline</em></a>
-          <a class="bk-opt bk-opt--go" data-go="unlock-paygo"><span>Pay as you read</span><b>≈ 9<small>a chapter</small></b><i class="bk-seg" aria-hidden="true"></i><em>Stop anytime</em></a>
-          <div class="bk-balance"><span>Your balance <b>840 credits</b></span><a data-go="credits">Top up</a></div>
+          <a class="bk-opt bk-opt--all" data-go="unlock"><span>Unlock all</span><b>90<small>credits</small></b><i class="bk-seg" aria-hidden="true"></i><em>Whole book, offline</em></a>
+          <a class="bk-opt bk-opt--go" data-go="unlock-paygo"><span>Pay as you read</span><b>≈ 6<small>a chapter</small></b><i class="bk-seg" aria-hidden="true"></i><em>Stop anytime</em></a>
+          <div class="bk-balance"><span>Your balance <b>126 credits</b></span><a data-go="credits">Top up</a></div>
         </div>
       </div>
       <div class="section">
@@ -1539,7 +1548,7 @@ a.bk-stat{cursor:pointer}
         <div><dt>Genre</dt><dd><a data-go="explore">Christian &amp; Faith</a></dd></div>
         <div><dt>Purchases</dt><dd class="t-num">4,605</dd></div>
         <div><dt>Length</dt><dd>62,400 words · 250 pages</dd></div>
-        <div><dt>Price</dt><dd>125 credits (₦375) · half a credit a page</dd></div>
+        <div><dt>Price</dt><dd>90 credits (₦1,800) · 0.4 credit a page after the free 10%</dd></div>
         <div><dt>Chapters</dt><dd>14 · about 4 h 30 min</dd></div>
         <div><dt>Size</dt><dd>1.4 MB</dd></div>
       </dl>
@@ -1613,31 +1622,31 @@ a.bk-stat{cursor:pointer}
   </div>
 </section>
 
-<section class="screen sheet" id="s-unlock" data-base="book" data-flow="3" data-name="Unlock: whole book" data-note="New: two ways to pay for every book, same total. Unlock all charges the whole price now; Pay as you read charges chapter by chapter.|Price rule: half a credit per standard page of 250 words (a full-page image counts as one page), rounded up. Harmattan Letters is 62,400 words, so 250 pages and 125 credits (₦375 at ₦3 a credit).|Why pick Unlock all: the whole book downloads for offline reading and the author is paid in full today.|Unlocked books stay in your library for good, even if you cancel your plan." hidden>
+<section class="screen sheet" id="s-unlock" data-base="book" data-flow="3" data-name="Unlock: whole book" data-note="New: two ways to pay for every book, same total. Unlock all charges the whole price now; Pay as you read charges chapter by chapter.|Price rule: the first 10% is free, then 0.4 of a credit per standard page of 250 words (a full-page image counts as one page), rounded down. Harmattan Letters is 62,400 words, so 250 pages and 90 credits (₦1,800 at ₦20 a credit).|Why pick Unlock all: the whole book downloads for offline reading and the author is paid in full today.|Unlocked books stay in your library for good, even if you cancel your plan." hidden>
   <a class="backdrop" data-go="book" aria-label="Close"></a>
-  <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>Unlock Harmattan Letters</h2><button class="ib" data-go="book" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div><p class="bk-sheethead__sub">250 pages · 14 chapters · 125 credits</p></div>
+  <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>Unlock Harmattan Letters</h2><button class="ib" data-go="book" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div><p class="bk-sheethead__sub">250 pages · 14 chapters · 90 credits</p></div>
     <div class="pb">
       <div class="seg" data-single><button class="on">Unlock all</button><button data-go="unlock-paygo">Pay as you read</button></div>
       <div class="kv">
-        <div class="kv__row"><span class="kv__k">Your balance</span><span class="kv__v">840 credits</span></div>
-        <div class="kv__row"><span class="kv__k">This book</span><span class="kv__v">− 125</span></div>
-        <div class="kv__row kv__row--total"><span class="kv__k">After unlock</span><span class="kv__v">715 credits</span></div>
+        <div class="kv__row"><span class="kv__k">Your balance</span><span class="kv__v">126 credits</span></div>
+        <div class="kv__row"><span class="kv__k">This book</span><span class="kv__v">− 90</span></div>
+        <div class="kv__row kv__row--total"><span class="kv__k">After unlock</span><span class="kv__v">36 credits</span></div>
       </div>
       <ul class="pay-perks"><li>The whole book downloads for offline reading</li><li>Ifeoma is paid in full today</li><li>Yours to keep, even if you cancel your plan</li></ul>
-      <a class="btn btn-p block" data-go="reader">Unlock for 125 credits</a>
+      <a class="btn btn-p block" data-go="reader">Unlock for 90 credits</a>
     </div>
   </div>
 </section>
 
-<section class="screen sheet" id="s-unlock-paygo" data-base="book" data-flow="3" data-name="Unlock: pay as you read" data-note="New: pay as you read. Same total as Unlock all, charged one chapter at a time.|We take a chapter's credits when you turn past its first page, so a stray swipe into the next chapter costs nothing. Re-reading is free.|The total can never go over the book's price (125 credits). Pay the rest any time and only what is left is charged.|Auto-unlock is on by default; turn it off to be asked at every chapter.|Chapters longer than about 20 pages are split into parts when the book is processed, so each step stays small." hidden>
+<section class="screen sheet" id="s-unlock-paygo" data-base="book" data-flow="3" data-name="Unlock: pay as you read" data-note="New: pay as you read. Same total as Unlock all, charged one chapter at a time.|We take a chapter's credits when you turn past its first page, so a stray swipe into the next chapter costs nothing. Re-reading is free.|The total can never go over the book's price (90 credits). Pay the rest any time and only what is left is charged.|Auto-unlock is on by default; turn it off to be asked at every chapter.|Chapters longer than about 20 pages are split into parts when the book is processed, so each step stays small." hidden>
   <a class="backdrop" data-go="book" aria-label="Close"></a>
-  <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>Pay as you read</h2><button class="ib" data-go="book" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div><p class="bk-sheethead__sub">Harmattan Letters · 125 credits in total</p></div>
+  <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>Pay as you read</h2><button class="ib" data-go="book" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div><p class="bk-sheethead__sub">Harmattan Letters · 90 credits in total</p></div>
     <div class="pb">
       <div class="seg" data-single><button data-go="unlock">Unlock all</button><button class="on">Pay as you read</button></div>
       <div class="kv">
         <div class="kv__row"><span class="kv__k">First 10% (about 25 pages)</span><span class="kv__v">Free</span></div>
-        <div class="kv__row"><span class="kv__k">Each chapter after that</span><span class="kv__v">About 9 credits</span></div>
-        <div class="kv__row kv__row--total"><span class="kv__k">Most you'll ever pay</span><span class="kv__v">125 credits</span></div>
+        <div class="kv__row"><span class="kv__k">Each chapter after that</span><span class="kv__v">About 6 credits</span></div>
+        <div class="kv__row kv__row--total"><span class="kv__k">Most you'll ever pay</span><span class="kv__v">90 credits</span></div>
       </div>
       <p class="t-sm t-soft">We take a chapter's credits when you turn past its first page. Re-reading is free, and you can pay the rest whenever you like.</p>
       <div class="h12"><div class="fill v4"><b class="t-title">Auto-unlock next chapter</b><span class="t-xs t-muted">Off: we ask at the start of each chapter</span></div><button class="toggle on" aria-label="Auto-unlock next chapter" aria-pressed="true"></button></div>
@@ -1646,20 +1655,20 @@ a.bk-stat{cursor:pointer}
   </div>
 </section>
 
-<section class="screen sheet" id="s-unlock-low" data-base="book" data-flow="3" data-name="Unlock: not enough credits" data-note="Shows exactly how many credits are missing and the cheapest fix, priced.|Top-ups are for subscribers only and cost ₦3 a credit, the same as plans, so the plan stays the best way to get credits.|Pay as you read is offered as the free alternative: the balance covers the next few chapters." hidden>
+<section class="screen sheet" id="s-unlock-low" data-base="book" data-flow="3" data-name="Unlock: not enough credits" data-note="Shows exactly how many credits are missing and the cheapest fix, priced.|Top-ups are for subscribers only and are packs at ₦20 a credit, so a plan stays the best way to get credits.|Pay as you read is offered as the free alternative: the balance covers the next few chapters." hidden>
   <a class="backdrop" data-go="book" aria-label="Close"></a>
-  <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>You need 156 more credits</h2><button class="ib" data-go="book" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div><p class="bk-sheethead__sub">Seven Bridges to Jos costs 196 credits</p></div>
+  <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>You need 101 more credits</h2><button class="ib" data-go="book" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div><p class="bk-sheethead__sub">Seven Bridges to Jos costs 141 credits</p></div>
     <div class="pb">
       <div class="kv">
-        <div class="kv__row"><span class="kv__k">Seven Bridges to Jos · 392 pages</span><span class="kv__v">196 credits</span></div>
+        <div class="kv__row"><span class="kv__k">Seven Bridges to Jos · 392 pages</span><span class="kv__v">141 credits</span></div>
         <div class="kv__row"><span class="kv__k">Your balance</span><span class="kv__v">40 credits</span></div>
       </div>
-      <p class="t-sm t-soft">Your plan adds 800 more on 12 February, or top up now. Or switch to pay as you read: your 40 credits cover the next 4 chapters.</p>
+      <p class="t-sm t-soft">Your plan adds 150 more on 12 February, or top up now. Or switch to pay as you read: your 40 credits cover the next 6 chapters.</p>
       <div class="option-list" data-single>
-        <button class="option option--compact is-selected"><span class="radio"></span><span class="option__body"><span class="option__title">200 credits</span><span class="option__sub">Enough for this book</span></span><span class="option__trail">₦600</span></button>
-        <button class="option option--compact"><span class="radio"></span><span class="option__body"><span class="option__title">500 credits</span><span class="option__sub">≈ 4 books</span></span><span class="option__trail">₦1,500</span></button>
+        <button class="option option--compact is-selected"><span class="radio"></span><span class="option__body"><span class="option__title">150 credits</span><span class="option__sub">Enough for this book</span></span><span class="option__trail">₦3,000</span></button>
+        <button class="option option--compact"><span class="radio"></span><span class="option__body"><span class="option__title">300 credits</span><span class="option__sub">≈ 3 books</span></span><span class="option__trail">₦6,000</span></button>
       </div>
-      <a class="btn btn-p block" data-go="pack-sheet">Buy 200 credits · ₦600</a>
+      <a class="btn btn-p block" data-go="pack-sheet">Buy 150 credits · ₦3,000</a>
     </div>
   </div>
 </section>
@@ -1668,9 +1677,9 @@ a.bk-stat{cursor:pointer}
   <a class="backdrop" data-go="book" aria-label="Close"></a>
   <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>Credits come with a plan</h2><button class="ib" data-go="book" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div></div>
     <div class="pb">
-      <p class="t-sm t-soft">A plan gives you credits every time it renews. This book costs 125 credits. Quarterly gives you 800, about 6 books like this one over three months.</p>
+      <p class="t-sm t-soft">A plan gives you credits every time it renews. This book costs 90 credits. Standard gives you 150 credits a month, about 1½ books like this one every month.</p>
       <div class="callout callout--brand"><span>The first 10% of every book stays free, with or without a plan.</span></div>
-      <a class="btn btn-p block" data-go="plans">See plans from ₦700 a month</a>
+      <a class="btn btn-p block" data-go="plans">See plans from ₦525 a month</a>
       <a class="btn btn-g block md" data-go="reader">Keep reading the free 10%</a>
     </div>
   </div>
@@ -1678,7 +1687,7 @@ a.bk-stat{cursor:pointer}
 
 <section class="screen sheet" id="s-gift" data-base="book" data-flow="3" data-name="Gift this book" data-note="Gifts use credits. The friend gets a push and the book in their library." hidden>
   <a class="backdrop" data-go="book" aria-label="Close"></a>
-  <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>Gift Harmattan Letters</h2><button class="ib" data-go="book" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div><p class="bk-sheethead__sub">125 credits from your balance</p></div>
+  <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>Gift Harmattan Letters</h2><button class="ib" data-go="book" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div><p class="bk-sheethead__sub">90 credits from your balance</p></div>
     <div class="pb">
       <div class="field"><svg class="ico s t-muted" aria-hidden="true"><use href="#i-search"/></svg><input id="gift-q" placeholder="Search friends" aria-label="Search friends"></div>
       <div class="option-list option-list--flush" data-single>
@@ -1686,22 +1695,22 @@ a.bk-stat{cursor:pointer}
         <button class="option is-selected"><span class="av sm r">EA</span><span class="option__body"><span class="option__title">Emeka Agu</span><span class="option__sub">In Grace Readers</span></span><span class="radio"></span></button>
       </div>
       <div class="input"><label for="gift-m">Message</label><div class="field"><input id="gift-m" value="Read the third letter and call me."></div></div>
-      <a class="btn btn-p block" data-go="book">Send gift · 125 credits</a>
+      <a class="btn btn-p block" data-go="book">Send gift · 90 credits</a>
     </div>
   </div>
 </section>
 
-<section class="screen sheet" id="s-tip" data-base="book" data-flow="3" data-name="Tip the author" data-note="Tips go to the author's earnings at the same ₦1.60 a credit as book sales. Amounts are presets in credits." hidden>
+<section class="screen sheet" id="s-tip" data-base="book" data-flow="3" data-name="Tip the author" data-note="Tips go to the author's earnings at the same rate as book sales, about ₦11.11 a credit. Amounts are presets in credits." hidden>
   <a class="backdrop" data-go="book" aria-label="Close"></a>
-  <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>Tip Ifeoma</h2><button class="ib" data-go="book" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div><p class="bk-sheethead__sub">₦80 of 50 credits reaches her with her monthly earnings</p></div>
+  <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>Tip Ifeoma</h2><button class="ib" data-go="book" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div><p class="bk-sheethead__sub">₦111 of 10 credits reaches her with her monthly earnings</p></div>
     <div class="pb">
       <div class="amounts" data-single>
+        <button class="amount"><b>5</b><span>credits</span></button>
+        <button class="amount is-selected"><b>10</b><span>credits</span></button>
         <button class="amount"><b>20</b><span>credits</span></button>
-        <button class="amount is-selected"><b>50</b><span>credits</span></button>
-        <button class="amount"><b>100</b><span>credits</span></button>
       </div>
       <div class="field"><input id="tip-m" placeholder="Add a note (optional)" aria-label="Note"></div>
-      <a class="btn btn-p block" data-go="book">Send 50 credits</a>
+      <a class="btn btn-p block" data-go="book">Send 10 credits</a>
     </div>
   </div>
 </section>
@@ -1867,17 +1876,17 @@ a.bk-stat{cursor:pointer}
       <div><span class="pill night">You've read the free 10%</span></div>
       <h2 class="t-h2">Keep going with Danjuma</h2>
       <div class="kv kv--white">
-        <div class="kv__row"><span class="kv__k">Whole book · 392 pages</span><span class="kv__v">196 credits</span></div>
-        <div class="kv__row"><span class="kv__k">Your balance</span><span class="kv__v">840 credits</span></div>
+        <div class="kv__row"><span class="kv__k">Whole book · 392 pages</span><span class="kv__v">141 credits</span></div>
+        <div class="kv__row"><span class="kv__k">Your balance</span><span class="kv__v">200 credits</span></div>
       </div>
-      <a class="btn btn-p block" data-go="reader">Unlock all · 196 credits</a>
-      <a class="btn btn-s block md" data-go="reader-chapter">Pay as you read · about 9 a chapter</a>
+      <a class="btn btn-p block" data-go="reader">Unlock all · 141 credits</a>
+      <a class="btn btn-s block md" data-go="reader-chapter">Pay as you read · about 7 a chapter</a>
       <a class="section__link t-center" data-go="book">Not now, back to the book</a>
     </div>
   </div>
 </section>
 
-<section class="screen rdr" id="s-reader-chapter" data-flow="4" data-name="Pay as you read: next chapter" data-note="New: the pay-as-you-read moment. The card sits at the start of the next chapter, inside the page, never as a popup mid-sentence.|Charging happens when you turn past the chapter's first page, so peeking at the title is free. Re-reading a paid chapter is always free.|Paid so far plus Pay the rest always adds up to the book's price (125). You can never pay more than Unlock all.|With Auto-unlock on, this card is skipped and you only see a small toast with Undo." hidden>
+<section class="screen rdr" id="s-reader-chapter" data-flow="4" data-name="Pay as you read: next chapter" data-note="New: the pay-as-you-read moment. The card sits at the start of the next chapter, inside the page, never as a popup mid-sentence.|Charging happens when you turn past the chapter's first page, so peeking at the title is free. Re-reading a paid chapter is always free.|Paid so far plus Pay the rest always adds up to the book's price (90). You can never pay more than Unlock all.|With Auto-unlock on, this card is skipped and you only see a small toast with Undo." hidden>
   <div class="rd-top"><button class="ib" data-go="book" aria-label="Back to book"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><div class="t"><b>Harmattan Letters</b><span>Pay as you read</span></div><button class="ib" data-go="reader-menu" aria-label="More"><svg class="ico" aria-hidden="true"><use href="#i-more"/></svg></button></div>
   <div class="page v16">
     <p class="first t-muted">She folded the fourth letter back along its old creases and set it on the pile. Outside, the gate squeaked open and shut again.</p>
@@ -1885,12 +1894,12 @@ a.bk-stat{cursor:pointer}
       <span class="t-label">Next up</span>
       <h2 class="t-h2">Chapter 5 · Kerosene and Candles</h2>
       <div class="kv kv--white">
-        <div class="kv__row"><span class="kv__k">This chapter</span><span class="kv__v">9 credits</span></div>
-        <div class="kv__row"><span class="kv__k">Paid so far</span><span class="kv__v">27 of 125</span></div>
-        <div class="kv__row"><span class="kv__k">Your balance</span><span class="kv__v">840 credits</span></div>
+        <div class="kv__row"><span class="kv__k">This chapter</span><span class="kv__v">6 credits</span></div>
+        <div class="kv__row"><span class="kv__k">Paid so far</span><span class="kv__v">20 of 90</span></div>
+        <div class="kv__row"><span class="kv__k">Your balance</span><span class="kv__v">126 credits</span></div>
       </div>
-      <a class="btn btn-p block" data-go="reader-unlocked">Unlock chapter · 9 credits</a>
-      <a class="btn btn-s block md" data-go="pay-rest">Pay the rest · 98 credits</a>
+      <a class="btn btn-p block" data-go="reader-unlocked">Unlock chapter · 6 credits</a>
+      <a class="btn btn-s block md" data-go="pay-rest">Pay the rest · 70 credits</a>
       <div class="pg-auto"><div class="fill v4"><b class="t-title">Auto-unlock next chapter</b><span class="t-xs">Take each chapter's credits as I turn the page</span></div><button class="toggle on" aria-label="Auto-unlock next chapter" aria-pressed="true"></button></div>
     </div>
   </div>
@@ -1905,21 +1914,22 @@ a.bk-stat{cursor:pointer}
     <p>I read the fifth letter by its yellow glow. He had written it in Kaduna during a storm, he said, and the ink had run where the roof leaked onto his desk.</p>
     <p>Some of the words were gone. The ones that stayed were enough.</p>
   </div>
-  <div class="rd-toast" role="status"><span>Chapter 5 unlocked · 9 credits</span><a data-go="reader-chapter">Undo</a></div>
+  <div class="rd-toast" role="status"><span>Chapter 5 unlocked · 6 credits</span><a data-go="reader-chapter">Undo</a></div>
   <div class="rd-foot"><span class="t-num">29%</span><div class="bar thin"><i style="width:29%"></i></div><span>14 min left in chapter</span></div>
 </section>
 
-<section class="screen sheet" id="s-reader-chapter-low" data-base="reader-chapter" data-flow="4" data-name="Pay as you read: not enough credits" data-note="New: when the balance can't cover the next chapter, reading pauses at the chapter break, never mid-page.|Your place is saved; after a top-up you go straight back to page 1 of the chapter.|Top-ups are for subscribers only, at ₦3 a credit." hidden>
+<section class="screen sheet" id="s-reader-chapter-low" data-base="reader-chapter" data-flow="4" data-name="Pay as you read: not enough credits" data-note="New: when the balance can't cover the next chapter, reading pauses at the chapter break, never mid-page.|Your place is saved; after a top-up you go straight back to page 1 of the chapter.|Top-ups are for subscribers only, at ₦20 a credit." hidden>
   <a class="backdrop" data-go="reader-chapter" aria-label="Close"></a>
-  <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>Not enough credits for Chapter 5</h2><button class="ib" data-go="reader-chapter" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div><p class="bk-sheethead__sub">You have 4 credits · this chapter is 9</p></div>
+  <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>Not enough credits for Chapter 5</h2><button class="ib" data-go="reader-chapter" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div><p class="bk-sheethead__sub">You have 4 credits · this chapter is 6</p></div>
     <div class="pb">
-      <p class="t-sm t-soft">Your place is saved. Top up and you'll be back on page 1 of Chapter 5. Your plan adds 800 credits on 12 February.</p>
+      <p class="t-sm t-soft">Your place is saved. Top up and you'll be back on page 1 of Chapter 5. Your plan adds 150 credits on 12 February.</p>
       <div class="option-list" data-single>
-        <button class="option option--compact is-selected"><span class="radio"></span><span class="option__body"><span class="option__title">200 credits</span><span class="option__sub">The rest of this book and more</span></span><span class="option__trail">₦600</span></button>
-        <button class="option option--compact"><span class="radio"></span><span class="option__body"><span class="option__title">500 credits</span><span class="option__sub">≈ 4 books</span></span><span class="option__trail">₦1,500</span></button>
-        <button class="option option--compact"><span class="radio"></span><span class="option__body"><span class="option__title">1,000 credits</span><span class="option__sub">≈ 8 books</span></span><span class="option__trail">₦3,000</span></button>
+        <button class="option option--compact"><span class="radio"></span><span class="option__body"><span class="option__title">25 credits</span><span class="option__sub">About 4 chapters</span></span><span class="option__trail">₦500</span></button>
+        <button class="option option--compact is-selected"><span class="radio"></span><span class="option__body"><span class="option__title">50 credits</span><span class="option__sub">About 8 chapters</span></span><span class="option__trail">₦1,000</span></button>
+        <button class="option option--compact"><span class="radio"></span><span class="option__body"><span class="option__title">150 credits</span><span class="option__sub">The rest of this book and more</span></span><span class="option__trail">₦3,000</span></button>
+        <button class="option option--compact"><span class="radio"></span><span class="option__body"><span class="option__title">300 credits</span><span class="option__sub">≈ 3 books</span></span><span class="option__trail">₦6,000</span></button>
       </div>
-      <a class="btn btn-p block" data-go="pack-sheet">Top up 200 credits · ₦600</a>
+      <a class="btn btn-p block" data-go="pack-sheet">Top up 50 credits · ₦1,000</a>
       <a class="btn btn-g block md" data-go="library">Read something already unlocked</a>
     </div>
   </div>
@@ -1930,12 +1940,12 @@ a.bk-stat{cursor:pointer}
   <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>Pay the rest</h2><button class="ib" data-go="reader-chapter" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div><p class="bk-sheethead__sub">Harmattan Letters · chapters 5 to 14</p></div>
     <div class="pb">
       <div class="kv">
-        <div class="kv__row"><span class="kv__k">Book price</span><span class="kv__v">125 credits</span></div>
-        <div class="kv__row"><span class="kv__k">Already paid · chapters 2 to 4</span><span class="kv__v">− 27</span></div>
-        <div class="kv__row kv__row--total"><span class="kv__k">Left to pay</span><span class="kv__v">98 credits</span></div>
+        <div class="kv__row"><span class="kv__k">Book price</span><span class="kv__v">90 credits</span></div>
+        <div class="kv__row"><span class="kv__k">Already paid · chapters 2 to 4</span><span class="kv__v">− 20</span></div>
+        <div class="kv__row kv__row--total"><span class="kv__k">Left to pay</span><span class="kv__v">70 credits</span></div>
       </div>
       <ul class="pay-perks"><li>The whole book downloads for offline reading</li><li>No more chapter stops</li></ul>
-      <a class="btn btn-p block" data-go="reader-unlocked">Pay 98 credits</a>
+      <a class="btn btn-p block" data-go="reader-unlocked">Pay 70 credits</a>
     </div>
   </div>
 </section>
@@ -1953,7 +1963,7 @@ a.bk-stat{cursor:pointer}
     <div class="inset v8 pt16"><span class="t-label">Rate this ebook</span><div class="star-input" aria-label="Rate 1 to 5 stars"><button class="ib" aria-label="1 star"><svg class="ico l fill" aria-hidden="true"><use href="#i-star"/></svg></button><button class="ib" aria-label="2 stars"><svg class="ico l fill" aria-hidden="true"><use href="#i-star"/></svg></button><button class="ib" aria-label="3 stars"><svg class="ico l fill" aria-hidden="true"><use href="#i-star"/></svg></button><button class="ib" aria-label="4 stars"><svg class="ico l fill" aria-hidden="true"><use href="#i-star"/></svg></button><button class="ib" aria-label="5 stars"><svg class="ico l fill" aria-hidden="true"><use href="#i-star"/></svg></button></div></div>
     <div class="section"><div class="group">
       <a class="cell cell--tap" data-go="channel"><span class="cell__body"><span class="cell__title">The discussion is open</span><span class="cell__sub">212 readers who finished · spoilers allowed</span></span><svg class="ico s cell__trail" aria-hidden="true"><use href="#i-chev"/></svg></a>
-      <a class="cell cell--tap" data-go="tip"><span class="av m">IN</span><span class="cell__body"><span class="cell__title">Thank Ifeoma with a tip</span><span class="cell__sub">From 20 credits</span></span><svg class="ico s cell__trail" aria-hidden="true"><use href="#i-chev"/></svg></a>
+      <a class="cell cell--tap" data-go="tip"><span class="av m">IN</span><span class="cell__body"><span class="cell__title">Thank Ifeoma with a tip</span><span class="cell__sub">From 5 credits</span></span><svg class="ico s cell__trail" aria-hidden="true"><use href="#i-chev"/></svg></a>
     </div></div>
     <div class="section body-end">
       <div class="section__head"><h3 class="section__title">Read next</h3></div>
@@ -2088,8 +2098,8 @@ a.bk-stat{cursor:pointer}
   <div class="chips lib-shelves"><a class="chip on" data-go="library">Reading 3</a><a class="chip" data-go="library-saved">Saved 5</a><a class="chip" data-go="library-finished">Finished 14</a><a class="chip" data-go="library-offline">Offline 1</a></div>
   <div class="group group--flush pt8">
     <a class="cell cell--tap cell--top" data-go="reader"><span class="cell__lead"><span class="cv c1 x64"><b>Harmattan Letters</b><small>Ifeoma Nwachukwu</small></span></span><span class="cell__body v8"><span class="v4"><span class="cell__title">Harmattan Letters</span><span class="cell__sub t-brand t-strong">Ifeoma Nwachukwu</span><span class="cell__sub">Chapter 7 of 14 · unlocked</span></span><span class="bar"><i style="width:34%"></i></span><span class="h8 t-xs t-muted t-num">34% · 2 h 10 min left<span class="pill ok push">Offline</span></span></span></a>
-    <a class="cell cell--tap cell--top" data-go="reader"><span class="cell__lead"><span class="cv c3 x64"><b>The Alignment</b><small>Adaeze Rosemary Possible</small></span></span><span class="cell__body v8"><span class="v4"><span class="cell__title">The Alignment</span><span class="cell__sub t-brand t-strong">Adaeze Rosemary Possible</span><span class="cell__sub">Pay as you read · Paid 132 of 184 credits</span></span><span class="bar"><i style="width:72%"></i></span><span class="h8 t-xs t-muted t-num">72% · 1 h left<span class="lib-paygo push" data-go="pay-rest-lib">Pay the rest · 52</span></span></span></a>
-    <a class="cell cell--tap cell--top" data-go="preview-end"><span class="cell__lead"><span class="cv c4 x64"><b>Seven Bridges to Jos</b><small>Musa Danladi</small></span></span><span class="cell__body v8"><span class="v4"><span class="cell__title">Seven Bridges to Jos</span><span class="cell__sub t-brand t-strong">Musa Danladi</span><span class="cell__sub">Free preview finished</span></span><span class="bar"><i style="width:10%"></i></span><span class="h8 t-xs t-muted t-num">10% read<span class="t-brand t-strong push">Unlock · 196 credits</span></span></span></a>
+    <a class="cell cell--tap cell--top" data-go="reader"><span class="cell__lead"><span class="cv c3 x64"><b>The Alignment</b><small>Adaeze Rosemary Possible</small></span></span><span class="cell__body v8"><span class="v4"><span class="cell__title">The Alignment</span><span class="cell__sub t-brand t-strong">Adaeze Rosemary Possible</span><span class="cell__sub">Pay as you read · Paid 95 of 132 credits</span></span><span class="bar"><i style="width:72%"></i></span><span class="h8 t-xs t-muted t-num">72% · 1 h left<span class="lib-paygo push" data-go="pay-rest-lib">Pay the rest · 37</span></span></span></a>
+    <a class="cell cell--tap cell--top" data-go="preview-end"><span class="cell__lead"><span class="cv c4 x64"><b>Seven Bridges to Jos</b><small>Musa Danladi</small></span></span><span class="cell__body v8"><span class="v4"><span class="cell__title">Seven Bridges to Jos</span><span class="cell__sub t-brand t-strong">Musa Danladi</span><span class="cell__sub">Free preview finished</span></span><span class="bar"><i style="width:10%"></i></span><span class="h8 t-xs t-muted t-num">10% read<span class="t-brand t-strong push">Unlock · 141 credits</span></span></span></a>
   </div>
   </div>
   <nav class="tabbar"><a class="tab" data-go="home"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Home</a><a class="tab on" data-go="library"><svg class="ico" aria-hidden="true"><use href="#i-lib"/></svg>Library</a><a class="tab" data-go="community"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg>Community</a><a class="tab" data-go="profile"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>Profile</a></nav>
@@ -2100,12 +2110,12 @@ a.bk-stat{cursor:pointer}
   <div class="panel bk-bold"><div class="bk-sheethead"><div class="grab"></div><div class="ph"><h2>Pay the rest</h2><button class="ib" data-go="library-list" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div><p class="bk-sheethead__sub">The Alignment · 368 pages</p></div>
     <div class="pb">
       <div class="kv">
-        <div class="kv__row"><span class="kv__k">Book price</span><span class="kv__v">184 credits</span></div>
-        <div class="kv__row"><span class="kv__k">Already paid</span><span class="kv__v">− 132</span></div>
-        <div class="kv__row kv__row--total"><span class="kv__k">Left to pay</span><span class="kv__v">52 credits</span></div>
+        <div class="kv__row"><span class="kv__k">Book price</span><span class="kv__v">132 credits</span></div>
+        <div class="kv__row"><span class="kv__k">Already paid</span><span class="kv__v">− 95</span></div>
+        <div class="kv__row kv__row--total"><span class="kv__k">Left to pay</span><span class="kv__v">37 credits</span></div>
       </div>
       <p class="t-sm t-soft">The whole book downloads for offline reading, and you won't stop at chapter breaks again.</p>
-      <a class="btn btn-p block" data-go="library-list">Pay 52 credits</a>
+      <a class="btn btn-p block" data-go="library-list">Pay 37 credits</a>
     </div>
   </div>
 </section>
@@ -2119,9 +2129,9 @@ a.bk-stat{cursor:pointer}
   <div class="chips lib-shelves"><a class="chip" data-go="library">Reading 3</a><a class="chip on" data-go="library-saved">Saved 5</a><a class="chip" data-go="library-finished">Finished 14</a><a class="chip" data-go="library-offline">Offline 1</a></div>
   <div class="section__head"><h2 class="section__title">Saved</h2><span class="t-sm t-soft">5 books</span></div>
   <div class="lib-grid">
-    <a class="lib-book" data-go="book"><span class="lib-cover"><span class="cv c6"><b>A House Called Grace</b><small>Kemi Ogunleye</small></span><span class="lib-more"><svg class="ico xs" aria-hidden="true"><use href="#i-more"/></svg></span></span><b>A House Called Grace</b><span class="lib-au">Kemi Ogunleye</span><span class="lib-state">110 credits</span></a>
-    <a class="lib-book" data-go="book"><span class="lib-cover"><span class="cv c5"><b>Ruth of Ibadan</b><small>Tolu Adebayo</small></span><span class="lib-more"><svg class="ico xs" aria-hidden="true"><use href="#i-more"/></svg></span></span><b>Ruth of Ibadan</b><span class="lib-au">Tolu Adebayo</span><span class="lib-state">117 credits</span></a>
-    <a class="lib-book" data-go="book"><span class="lib-cover"><span class="cv c7"><b>Psalms for the Danfo</b><small>Emeka Obi</small></span><span class="lib-more"><svg class="ico xs" aria-hidden="true"><use href="#i-more"/></svg></span></span><b>Psalms for the Danfo</b><span class="lib-au">Emeka Obi</span><span class="lib-state">44 credits</span></a>
+    <a class="lib-book" data-go="book"><span class="lib-cover"><span class="cv c6"><b>A House Called Grace</b><small>Kemi Ogunleye</small></span><span class="lib-more"><svg class="ico xs" aria-hidden="true"><use href="#i-more"/></svg></span></span><b>A House Called Grace</b><span class="lib-au">Kemi Ogunleye</span><span class="lib-state">79 credits</span></a>
+    <a class="lib-book" data-go="book"><span class="lib-cover"><span class="cv c5"><b>Ruth of Ibadan</b><small>Tolu Adebayo</small></span><span class="lib-more"><svg class="ico xs" aria-hidden="true"><use href="#i-more"/></svg></span></span><b>Ruth of Ibadan</b><span class="lib-au">Tolu Adebayo</span><span class="lib-state">84 credits</span></a>
+    <a class="lib-book" data-go="book"><span class="lib-cover"><span class="cv c7"><b>Psalms for the Danfo</b><small>Emeka Obi</small></span><span class="lib-more"><svg class="ico xs" aria-hidden="true"><use href="#i-more"/></svg></span></span><b>Psalms for the Danfo</b><span class="lib-au">Emeka Obi</span><span class="lib-state">31 credits</span></a>
     <a class="lib-book" data-go="book"><span class="lib-cover"><span class="cv c2"><b>Still Waters, Lagos</b><small>Chioma Okafor</small></span><span class="lib-more"><svg class="ico xs" aria-hidden="true"><use href="#i-more"/></svg></span></span><b>Still Waters, Lagos</b><span class="lib-au">Chioma Okafor</span><span class="lib-state">Unlocked</span></a>
     <a class="lib-book" data-go="book"><span class="lib-cover"><span class="cv c8"><b>Bread on Water</b><small>Halima Bello</small></span><span class="lib-more"><svg class="ico xs" aria-hidden="true"><use href="#i-more"/></svg></span></span><b>Bread on Water</b><span class="lib-au">Halima Bello</span><span class="lib-state">Out 4 December</span></a>
   </div>
@@ -2382,7 +2392,7 @@ a.bk-stat{cursor:pointer}
 </section>
 
 <!-- ===================== FLOW 8 · AUTHORS ===================== -->
-<section class="screen" id="s-author" data-flow="8" data-sb="org" data-name="Author profile" data-note="Same as v25: photo, name, books and posts count with location, bio, Following and Message, the author's community card, and Posts, Books and About tabs.|New: orange band; Message shows its 5-credit cost; Tip sits beside it.|Fixed: post times read '2 days ago' (v25 showed '2h ago ago')." hidden>
+<section class="screen" id="s-author" data-flow="8" data-sb="org" data-name="Author profile" data-note="Same as v25: photo, name, books and posts count with location, bio, Following and Message, the author's community card, and Posts, Books and About tabs.|New: orange band; Message shows its 1-credit cost; Tip sits beside it.|Fixed: post times read '2 days ago' (v25 showed '2h ago ago')." hidden>
   <div class="body body-end">
     <div class="hero">
       <div class="hero__bar hero__bar--back"><button class="ib" data-go="home" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><span class="fill"></span><button class="ib" aria-label="Share"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg></button></div>
@@ -2445,28 +2455,28 @@ a.bk-stat{cursor:pointer}
   <div class="composer"><div class="field"><input id="ac-in" placeholder="Message the community…" aria-label="Message"></div><button class="send" aria-label="Send"><svg class="ico s" aria-hidden="true"><use href="#i-send"/></svg></button></div>
 </section>
 
-<section class="screen sheet" id="s-dm-confirm" data-base="author" data-flow="8" data-name="Message an author" data-note="Same as v25 rule: messages to an author cost 5 credits each and are private.|New: cost explained once, before the first message, with your balance." hidden>
+<section class="screen sheet" id="s-dm-confirm" data-base="author" data-flow="8" data-name="Message an author" data-note="Same as v25 rule: messages to an author cost 1 credit each and are private.|New: cost explained once, before the first message, with your balance." hidden>
   <a class="backdrop" data-go="author" aria-label="Close"></a>
   <div class="panel"><div class="grab"></div>
     <div class="ph"><h2>Message Ifeoma</h2><button class="ib" data-go="author" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div class="pb">
-      <p class="t-sm t-soft">Messages to this author cost 5 credits each. They're private: only Ifeoma sees them. Her replies are free.</p>
-      <div class="kv"><div class="kv__row"><span class="kv__k">Your balance</span><span class="kv__v">840 credits</span></div><div class="kv__row"><span class="kv__k">Per message</span><span class="kv__v">5 credits</span></div></div>
+      <p class="t-sm t-soft">Messages to this author cost 1 credit each. They're private: only Ifeoma sees them. Her replies are free.</p>
+      <div class="kv"><div class="kv__row"><span class="kv__k">Your balance</span><span class="kv__v">126 credits</span></div><div class="kv__row"><span class="kv__k">Per message</span><span class="kv__v">1 credit</span></div></div>
       <a class="btn btn-p block" data-go="dm">Start private chat</a>
     </div>
   </div>
 </section>
 
-<section class="screen" id="s-dm" data-flow="8" data-sb="org" data-name="Private message" data-note="Same as v25: author header with Private · Author, a View profile card, the 5-credit notice, and Write a private message.|New: orange header; each sent message shows its cost; report or block from the menu (missing in v25)." hidden>
+<section class="screen" id="s-dm" data-flow="8" data-sb="org" data-name="Private message" data-note="Same as v25: author header with Private · Author, a View profile card, the 1-credit notice, and Write a private message.|New: orange header; each sent message shows its cost; report or block from the menu (missing in v25)." hidden>
   <div class="com-head"><button class="ib" data-go="community" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><div class="com-who"><span class="av m">IN</span><div class="fill"><b>Ifeoma Nwachukwu</b><small>Private · Author · usually replies within a day</small></div></div><a class="ib" data-go="report" aria-label="Report or block"><svg class="ico" aria-hidden="true"><use href="#i-more"/></svg></a></div>
   <div class="body"><div class="com-intro"><span class="av m">IN</span><b>Ifeoma Nwachukwu</b><span class="t-xs t-muted">Private chat · Author</span><a class="btn btn-g sm" data-go="author">View profile</a>
-    <div class="callout callout--quiet"><span class="t-xs">Messages to this author cost 5 credits each. Private, only the author sees them.</span></div></div>
+    <div class="callout callout--quiet"><span class="t-xs">Messages to this author cost 1 credit each. Private, only the author sees them.</span></div></div>
     <div class="chat">
     <span class="day">Today</span>
-    <div class="msg me"><div class="bub">Hi Ifeoma! Is the man who fixes the gate the same one from the third letter? I can't sleep 😅<span class="tm">09:14 · 5 credits</span></div></div>
+    <div class="msg me"><div class="bub">Hi Ifeoma! Is the man who fixes the gate the same one from the third letter? I can't sleep 😅<span class="tm">09:14 · 1 credit</span></div></div>
     <div class="msg"><span class="av sm m">IN</span><div class="bub">Thank you Ngozi! Chapter 12 will answer that 😊 Keep reading.<span class="tm">11:20</span></div></div>
   </div></div>
-  <div class="composer"><div class="field"><input id="dm-in" placeholder="Write a private message…" aria-label="Message"></div><button class="send" aria-label="Send for 5 credits"><svg class="ico s" aria-hidden="true"><use href="#i-send"/></svg></button></div>
+  <div class="composer"><div class="field"><input id="dm-in" placeholder="Write a private message…" aria-label="Message"></div><button class="send" aria-label="Send for 1 credit"><svg class="ico s" aria-hidden="true"><use href="#i-send"/></svg></button></div>
 </section>
 <style>
 /* ---- worker C: subscription, profile, studio ---- */
@@ -2545,37 +2555,37 @@ a.bk-stat{cursor:pointer}
 
 <!-- ===================== FLOW 9 · CREDITS AND PLANS ===================== -->
 
-<section class="screen" id="s-credits" data-flow="9" data-name="Credits" data-sb="org" data-note="Same as v25: available balance, what credits do, top-ups and transactions.|New: one credit is worth ₦3 everywhere. Plans and top-ups both cost ₦3 a credit, so prices are easy to compare; books cost half a credit per page.|New: balance shows as books (≈ 6 books), and splits this period's plan credits from rolled-over credits.|Rule: unused credits roll over for one more period, up to one plan's worth. Top-ups are for subscribers only.|New: history groups pay-as-you-read chapter charges under their book, so a run of small charges reads as one line.|Fixed: transaction dates are readable (v25 showed raw timestamps)." hidden>
+<section class="screen" id="s-credits" data-flow="9" data-name="Credits" data-sb="org" data-note="Same as v25: available balance, what credits do, top-ups and transactions.|New: one credit is worth about ₦20 everywhere. Plans and top-up packs both work out at about ₦20 a credit, so prices are easy to compare; books are free for the first 10%, then cost 0.4 of a credit per page, rounded down.|New: balance shows as books (≈ 1 book), and splits this period's plan credits from rolled-over credits.|Rule: unused credits roll over for one more month, up to one plan's worth. Top-ups are for subscribers only.|New: history groups pay-as-you-read chapter charges under their book, so a run of small charges reads as one line.|Fixed: transaction dates are readable (v25 showed raw timestamps)." hidden>
   <div class="body">
     <div class="hero">
       <div class="hero__bar hero__bar--back"><button class="ib" data-go="profile" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><span class="fill"></span><a class="pill night" data-go="plans"><svg class="ico xs" aria-hidden="true"><use href="#i-cal"/></svg>Your plan</a></div>
       <div class="hero__body">
         <span class="t-label">Available balance</span>
-        <span class="sub-balance">840<small>credits</small></span>
-        <p class="hero__sub">≈ 6 books. Unlock a whole book or pay as you read, chapter by chapter.</p>
-        <div class="st-grid"><div class="hero-panel"><span class="stat__value">800</span><span class="t-xs">This quarter · refills 12 Feb</span></div><div class="hero-panel"><span class="stat__value">40</span><span class="t-xs">Rolled over · use by 12 Feb</span></div></div>
+        <span class="sub-balance">126<small>credits</small></span>
+        <p class="hero__sub">≈ 1 book. Unlock a whole book or pay as you read, chapter by chapter.</p>
+        <div class="st-grid"><div class="hero-panel"><span class="stat__value">100</span><span class="t-xs">This month · refills 12 Feb</span></div><div class="hero-panel"><span class="stat__value">26</span><span class="t-xs">Rolled over · use by 12 Feb</span></div></div>
       </div>
     </div>
     <div class="section">
-      <div class="section__head"><h2 class="section__title">Top up</h2><span class="t-sm t-soft">₦3 a credit · for subscribers</span></div>
+      <div class="section__head"><h2 class="section__title">Top up</h2><span class="t-sm t-soft">₦20 a credit · for subscribers</span></div>
       <div class="inset v12">
-        <div class="option-list" data-single><button class="option"><span class="option__body"><span class="option__title">200 credits</span><span class="option__sub">≈ 1½ books</span></span><span class="option__trail">₦600</span></button><button class="option is-selected"><span class="option__body"><span class="option__title">500 credits</span><span class="option__sub">≈ 4 books</span></span><span class="option__trail">₦1,500</span></button><button class="option"><span class="option__body"><span class="option__title">1,000 credits</span><span class="option__sub">≈ 8 books</span></span><span class="option__trail">₦3,000</span></button></div>
-        <p class="cn-note">Unused credits roll over for one more quarter, up to 800. Books you unlock stay yours for good, even if you cancel.</p>
-        <a class="btn btn-p block" data-go="pack-sheet">Buy 500 credits · ₦1,500</a>
+        <div class="option-list" data-single><button class="option"><span class="option__body"><span class="option__title">25 credits</span><span class="option__sub">A few chapters</span></span><span class="option__trail">₦500</span></button><button class="option"><span class="option__body"><span class="option__title">50 credits</span><span class="option__sub">≈ ½ a book</span></span><span class="option__trail">₦1,000</span></button><button class="option is-selected"><span class="option__body"><span class="option__title">150 credits</span><span class="option__sub">≈ 1½ books</span></span><span class="option__trail">₦3,000</span></button><button class="option"><span class="option__body"><span class="option__title">300 credits</span><span class="option__sub">≈ 3 books</span></span><span class="option__trail">₦6,000</span></button></div>
+        <p class="cn-note">Unused credits roll over for one more month, up to 150. Books you unlock stay yours for good, even if you cancel.</p>
+        <a class="btn btn-p block" data-go="pack-sheet">Buy 150 credits · ₦3,000</a>
       </div>
     </div>
     <div class="section">
       <div class="section__head"><h2 class="section__title">What credits buy</h2></div>
       <div class="group">
-        <div class="cell"><div class="cell__body"><span class="cell__title">Books</span><span class="cell__sub">Half a credit a page · a 250-page book is 125</span></div><span class="cell__trail"><span class="t-strong">All at once or as you read</span></span></div>
-        <div class="cell"><div class="cell__body"><span class="cell__title">Messages to authors</span><span class="cell__sub">Replies are free</span></div><span class="cell__trail"><span class="t-num t-strong">5 each</span></span></div>
-        <div class="cell"><div class="cell__body"><span class="cell__title">Tips</span><span class="cell__sub">₦1.60 of each credit reaches the author</span></div><span class="cell__trail"><span class="t-num t-strong">From 20</span></span></div>
+        <div class="cell"><div class="cell__body"><span class="cell__title">Books</span><span class="cell__sub">First 10% free, then 0.4 credit a page · a 250-page book is 90</span></div><span class="cell__trail"><span class="t-strong">All at once or as you read</span></span></div>
+        <div class="cell"><div class="cell__body"><span class="cell__title">Messages to authors</span><span class="cell__sub">Replies are free</span></div><span class="cell__trail"><span class="t-num t-strong">1 each</span></span></div>
+        <div class="cell"><div class="cell__body"><span class="cell__title">Tips</span><span class="cell__sub">About ₦11 of each credit reaches the author</span></div><span class="cell__trail"><span class="t-num t-strong">From 5</span></span></div>
         <div class="cell"><div class="cell__body"><span class="cell__title">Gifts</span><span class="cell__sub">A book for a friend</span></div><span class="cell__trail"><span class="t-strong">Book price</span></span></div>
       </div>
     </div>
     <div class="section body-end">
       <div class="section__head"><h2 class="section__title">Transactions</h2></div>
-      <div class="group"><div class="cell"><div class="cell__body"><span class="cell__title">Harmattan Letters</span><span class="cell__sub">Pay as you read · 36 of 125 paid</span></div><span class="cell__trail sub-amt minus">−36 cr</span></div><div class="cell cell--child"><div class="cell__body"><span class="cell__title cell__title--reg">Chapter 5</span><span class="cell__sub">13 Nov, 21:40</span></div><span class="cell__trail sub-amt minus">−9</span></div><div class="cell cell--child"><div class="cell__body"><span class="cell__title cell__title--reg">Chapter 4</span><span class="cell__sub">12 Nov, 22:05</span></div><span class="cell__trail sub-amt minus">−9</span></div><div class="cell cell--child"><div class="cell__body"><span class="cell__title cell__title--reg">Chapter 3</span><span class="cell__sub">11 Nov, 21:12</span></div><span class="cell__trail sub-amt minus">−9</span></div><div class="cell cell--child"><div class="cell__body"><span class="cell__title cell__title--reg">Chapter 2</span><span class="cell__sub">10 Nov, 20:30</span></div><span class="cell__trail sub-amt minus">−9</span></div></div><div class="group"><div class="cell"><div class="cell__body"><span class="cell__title cell__title--reg">Message to Ifeoma Nwachukwu</span><span class="cell__sub">12 Nov 2026, 09:14</span></div><span class="cell__trail sub-amt minus">−5 cr</span></div><div class="cell"><div class="cell__body"><span class="cell__title cell__title--reg">Plan credits · Quarterly</span><span class="cell__sub">12 Nov 2026</span></div><span class="cell__trail sub-amt plus">+800 cr</span></div><div class="cell"><div class="cell__body"><span class="cell__title cell__title--reg">Rolled over from last quarter</span><span class="cell__sub">12 Nov 2026 · unused credits carried in</span></div><span class="cell__trail sub-amt plus">+40 cr</span></div><div class="cell"><div class="cell__body"><span class="cell__title cell__title--reg">Unlocked all · A House Called Grace</span><span class="cell__sub">2 Nov 2026, 13:32</span></div><span class="cell__trail sub-amt minus">−110 cr</span></div><div class="cell"><div class="cell__body"><span class="cell__title cell__title--reg">Top-up · 200 credits</span><span class="cell__sub">29 Oct 2026, 18:10</span></div><span class="cell__trail sub-amt plus">+200 cr</span></div></div>
+      <div class="group"><div class="cell"><div class="cell__body"><span class="cell__title">Harmattan Letters</span><span class="cell__sub">Pay as you read · 26 of 90 paid</span></div><span class="cell__trail sub-amt minus">−26 cr</span></div><div class="cell cell--child"><div class="cell__body"><span class="cell__title cell__title--reg">Chapter 5</span><span class="cell__sub">13 Nov, 21:40</span></div><span class="cell__trail sub-amt minus">−6</span></div><div class="cell cell--child"><div class="cell__body"><span class="cell__title cell__title--reg">Chapter 4</span><span class="cell__sub">12 Nov, 22:05</span></div><span class="cell__trail sub-amt minus">−7</span></div><div class="cell cell--child"><div class="cell__body"><span class="cell__title cell__title--reg">Chapter 3</span><span class="cell__sub">11 Nov, 21:12</span></div><span class="cell__trail sub-amt minus">−7</span></div><div class="cell cell--child"><div class="cell__body"><span class="cell__title cell__title--reg">Chapter 2</span><span class="cell__sub">10 Nov, 20:30</span></div><span class="cell__trail sub-amt minus">−6</span></div></div><div class="group"><div class="cell"><div class="cell__body"><span class="cell__title cell__title--reg">Message to Ifeoma Nwachukwu</span><span class="cell__sub">12 Nov 2026, 09:14</span></div><span class="cell__trail sub-amt minus">−1 cr</span></div><div class="cell"><div class="cell__body"><span class="cell__title cell__title--reg">Plan credits · Standard</span><span class="cell__sub">12 Nov 2026</span></div><span class="cell__trail sub-amt plus">+150 cr</span></div><div class="cell"><div class="cell__body"><span class="cell__title cell__title--reg">Rolled over from last month</span><span class="cell__sub">12 Nov 2026 · unused credits carried in</span></div><span class="cell__trail sub-amt plus">+26 cr</span></div><div class="cell"><div class="cell__body"><span class="cell__title cell__title--reg">Unlocked all · A House Called Grace</span><span class="cell__sub">2 Nov 2026, 13:32</span></div><span class="cell__trail sub-amt minus">−79 cr</span></div><div class="cell"><div class="cell__body"><span class="cell__title cell__title--reg">Top-up · 50 credits</span><span class="cell__sub">29 Oct 2026, 18:10</span></div><span class="cell__trail sub-amt plus">+50 cr</span></div></div>
     </div>
   </div>
 </section>
@@ -2585,34 +2595,34 @@ a.bk-stat{cursor:pointer}
   <div class="panel"><div class="grab"></div>
     <div class="pb">
       <div class="h8 t-xs t-soft"><span class="t-strong">Google Play</span><span class="push">ngozi.eze@example.com</span></div>
-      <div class="sheet-sum"><svg width="44" height="44" aria-hidden="true"><use href="#i-appicon"/></svg><div class="fill v4"><span class="t-title">500 credits · top-up</span><span class="t-xs t-muted">Arpedia Reads · one-time</span></div><span class="t-title t-num">₦1,500</span></div>
+      <div class="sheet-sum"><svg width="44" height="44" aria-hidden="true"><use href="#i-appicon"/></svg><div class="fill v4"><span class="t-title">150 credits · top-up</span><span class="t-xs t-muted">Arpedia Reads · one-time</span></div><span class="t-title t-num">₦3,000</span></div>
       <div class="h8 t-sm"><svg class="ico s" aria-hidden="true"><use href="#i-wallet"/></svg><span class="fill">Verve ···· 4417</span><svg class="ico s t-muted" aria-hidden="true"><use href="#i-chev"/></svg></div>
       <a class="btn btn-play block" data-go="credits">Buy</a>
     </div>
   </div>
 </section>
 
-<section class="screen" id="s-plans" data-flow="9" data-name="Your plan" data-sb="org" data-note="Same as v25 Subscription page: the plan list with prices and the Subscribe button, opened from Settings.|New: your current plan, renewal date and price sit on top; switching and cancelling happen in Google Play, and the screen says so.|New: plan ladder is ₦900, ₦800 and ₦700 a month, all at ₦3 a credit (Yearly adds 200 bonus credits), so Yearly is honestly Best value.|New: Pause or cancel leads to a pause offer first." hidden>
-  <div class="hero sub-hero"><div class="hero__bar hero__bar--back"><button class="ib" data-go="account" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><span class="fill"></span></div><div class="hero__body"><h1 class="hero__title">Your plan</h1><p class="hero__sub">Quarterly · 800 credits every 3 months</p><span class="h8"><span class="pill night">Active</span><span class="pill">Renews 12 Feb 2027 · ₦2,400</span></span></div></div>
+<section class="screen" id="s-plans" data-flow="9" data-name="Your plan" data-sb="org" data-note="Same as v25 Subscription page: the plan list with prices and the Subscribe button, opened from Settings.|New: your current plan, renewal date and price sit on top; switching and cancelling happen in Google Play, and the screen says so.|New: plans are Mini 25 credits (₦525 a month), Starter 50 (₦1,050), Standard 150 (₦3,000, Most popular) and Avid Reader 300 (₦6,000). Standard is shown here with its three billing periods: monthly ₦3,000, quarterly ₦8,550 (5% off) and yearly ₦32,400 (10% off), so Yearly is honestly Best value. Credits arrive every month on every plan; unused ones roll over for one more month.|New: Pause or cancel leads to a pause offer first." hidden>
+  <div class="hero sub-hero"><div class="hero__bar hero__bar--back"><button class="ib" data-go="account" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><span class="fill"></span></div><div class="hero__body"><h1 class="hero__title">Your plan</h1><p class="hero__sub">Standard · 150 credits every month, billed every 3 months</p><span class="h8"><span class="pill night">Active</span><span class="pill">Renews 12 Feb 2027 · ₦8,550</span></span></div></div>
   <div class="body onb-sheet">
     <div class="sub-pad v16 body-end">
-      <div class="option-list" data-single><button class="option"><span class="radio"></span><span class="option__body"><span class="option__title">Monthly </span><span class="option__sub">300 credits ≈ 2 books · ₦900 a month</span></span><span class="option__trail">₦900</span></button><button class="option"><span class="radio"></span><span class="option__body"><span class="option__title">Quarterly <span class="pill night">Current</span></span><span class="option__sub">800 credits ≈ 6 books · ₦800 a month</span></span><span class="option__trail">₦2,400</span></button><button class="option is-selected"><span class="radio"></span><span class="option__body"><span class="option__title">Yearly <span class="pill ok">Best value</span></span><span class="option__sub">3,000 credits ≈ 24 books · ₦700 a month</span></span><span class="option__trail">₦8,400</span></button></div>
-      <ul class="sub-benefits"><li><svg class="ico xs" aria-hidden="true"><use href="#i-check"/></svg>Credits refill every renewal; unused ones roll over once</li><li><svg class="ico xs" aria-hidden="true"><use href="#i-check"/></svg>Unlock whole books or pay as you read</li><li><svg class="ico xs" aria-hidden="true"><use href="#i-check"/></svg>First 10% of every book free</li><li><svg class="ico xs" aria-hidden="true"><use href="#i-check"/></svg>Offline reading, book rooms and clubs</li><li><svg class="ico xs" aria-hidden="true"><use href="#i-check"/></svg>Message authors for 5 credits; cancel anytime</li></ul>
+      <div class="option-list" data-single><button class="option"><span class="radio"></span><span class="option__body"><span class="option__title">Monthly </span><span class="option__sub">150 credits a month ≈ 1½ books · ₦3,000 a month</span></span><span class="option__trail">₦3,000</span></button><button class="option"><span class="radio"></span><span class="option__body"><span class="option__title">Quarterly <span class="pill night">Current</span></span><span class="option__sub">150 credits a month · 5% off, ₦2,850 a month</span></span><span class="option__trail">₦8,550</span></button><button class="option is-selected"><span class="radio"></span><span class="option__body"><span class="option__title">Yearly <span class="pill ok">Best value</span></span><span class="option__sub">150 credits a month · 10% off, ₦2,700 a month</span></span><span class="option__trail">₦32,400</span></button></div>
+      <ul class="sub-benefits"><li><svg class="ico xs" aria-hidden="true"><use href="#i-check"/></svg>Credits arrive every month; unused ones roll over for one more month</li><li><svg class="ico xs" aria-hidden="true"><use href="#i-check"/></svg>Unlock whole books or pay as you read</li><li><svg class="ico xs" aria-hidden="true"><use href="#i-check"/></svg>First 10% of every book free</li><li><svg class="ico xs" aria-hidden="true"><use href="#i-check"/></svg>Offline reading, book rooms and clubs</li><li><svg class="ico xs" aria-hidden="true"><use href="#i-check"/></svg>Message authors for 1 credit; cancel anytime</li></ul>
       <div class="callout callout--info"><span>Books you unlock stay in your library for good, even if you cancel.</span></div>
       <p class="sub-legal">Renews automatically at the end of each period. Cancel anytime in Google Play; your library, history and progress stay.</p><p class="sub-links"><a>Terms of Service</a> · <a>Privacy Policy</a></p>
     </div>
   </div>
-  <div class="foot"><a class="btn btn-p block" data-go="checkout">Switch to Yearly · ₦8,400</a><a class="link t-sm t-center" data-go="plan-cancel">Pause or cancel plan</a></div>
+  <div class="foot"><a class="btn btn-p block" data-go="checkout">Switch to Yearly · ₦32,400</a><a class="link t-sm t-center" data-go="plan-cancel">Pause or cancel plan</a></div>
 </section>
 
 <section class="screen" id="s-checkout" data-flow="9" data-name="Secure checkout" data-sb="org" data-note="Same as v25: Pay amount, plan name, Subscribe with Google Play, Restore purchases, one-charge note, Terms and Privacy.|New: a summary of what the plan gives before paying." hidden>
-  <div class="hero sub-hero"><div class="hero__bar hero__bar--back"><button class="ib" data-go="plans-onboard" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><span class="t-strong">Secure checkout</span><span class="fill"></span><svg class="ico s" aria-hidden="true"><use href="#i-lock"/></svg></div><div class="hero__body"><span class="sub-pay">Pay ₦2,400</span><p class="hero__sub">Arpedia Quarterly · every 3 months</p></div></div>
+  <div class="hero sub-hero"><div class="hero__bar hero__bar--back"><button class="ib" data-go="plans-onboard" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><span class="t-strong">Secure checkout</span><span class="fill"></span><svg class="ico s" aria-hidden="true"><use href="#i-lock"/></svg></div><div class="hero__body"><span class="sub-pay">Pay ₦8,550</span><p class="hero__sub">Arpedia Standard · every 3 months</p></div></div>
   <div class="body onb-sheet">
     <div class="sub-pad v16 body-end">
       <div class="kv">
-        <div class="kv__row"><span class="kv__k">Credits every 3 months</span><span class="kv__v">800</span></div>
-        <div class="kv__row"><span class="kv__k">About</span><span class="kv__v">6 books of 250 pages</span></div>
-        <div class="kv__row kv__row--total"><span class="kv__k">Today</span><span class="kv__v">₦2,400</span></div>
+        <div class="kv__row"><span class="kv__k">Credits every month</span><span class="kv__v">150</span></div>
+        <div class="kv__row"><span class="kv__k">About</span><span class="kv__v">1½ books of 250 pages</span></div>
+        <div class="kv__row kv__row--total"><span class="kv__k">Today</span><span class="kv__v">₦8,550</span></div>
       </div>
       <a class="btn btn-p block" data-go="play-sheet"><svg class="ico s" aria-hidden="true"><use href="#i-arrow"/></svg>Subscribe with Google Play</a>
       <button class="link t-center">Restore purchases</button>
@@ -2627,8 +2637,8 @@ a.bk-stat{cursor:pointer}
   <div class="panel"><div class="grab"></div>
     <div class="pb">
       <div class="h8 t-xs t-soft"><span class="t-strong">Google Play</span><span class="push">ngozi.eze@example.com</span></div>
-      <div class="sheet-sum"><svg width="44" height="44" aria-hidden="true"><use href="#i-appicon"/></svg><div class="fill v4"><span class="t-title">Arpedia Quarterly</span><span class="t-xs t-muted">Arpedia Reads</span></div><span class="t-title t-num">₦2,400</span></div>
-      <div class="callout callout--quiet"><span>₦2,400 every 3 months. Cancel any time in Google Play.</span></div>
+      <div class="sheet-sum"><svg width="44" height="44" aria-hidden="true"><use href="#i-appicon"/></svg><div class="fill v4"><span class="t-title">Arpedia Standard</span><span class="t-xs t-muted">Arpedia Reads</span></div><span class="t-title t-num">₦8,550</span></div>
+      <div class="callout callout--quiet"><span>₦8,550 every 3 months. Cancel any time in Google Play.</span></div>
       <div class="h8 t-sm"><svg class="ico s" aria-hidden="true"><use href="#i-wallet"/></svg><span class="fill">Verve ···· 4417</span><svg class="ico s t-muted" aria-hidden="true"><use href="#i-chev"/></svg></div>
       <a class="btn btn-play block" data-go="all-set">Subscribe</a>
     </div>
@@ -2636,14 +2646,14 @@ a.bk-stat{cursor:pointer}
 </section>
 
 <section class="screen" id="s-plan-cancel" data-flow="9" data-name="Pause or cancel" data-sb="org" data-note="New: cancelling starts with a pause offer (1 to 3 months). Pausing keeps every credit, including rolled-over ones.|Honest about what is lost: cancelling ends the plan at the end of the period and rolled-over credits expire then. Credits from this period stay usable until the period ends.|Books already unlocked stay in the library for good either way.|The final cancel still happens in Google Play; we never hide the way out." hidden>
-  <div class="hero sub-hero"><div class="hero__bar hero__bar--back"><button class="ib" data-go="plans" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><span class="fill"></span></div><div class="hero__body"><h1 class="hero__title">Take a break instead?</h1><p class="hero__sub">Pause your plan and keep all 840 credits.</p></div></div>
+  <div class="hero sub-hero"><div class="hero__bar hero__bar--back"><button class="ib" data-go="plans" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><span class="fill"></span></div><div class="hero__body"><h1 class="hero__title">Take a break instead?</h1><p class="hero__sub">Pause your plan and keep all 126 credits.</p></div></div>
   <div class="body onb-sheet">
     <div class="sub-pad v16 body-end">
       <div class="v8"><span class="t-label">Pause for</span><div class="seg" data-single><button class="on">1 month</button><button>2 months</button><button>3 months</button></div></div>
       <p class="t-sm t-soft">Billing stops and starts again on 12 March. Your credits, rollover and library stay exactly as they are.</p>
       <div class="kv">
-        <div class="kv__row"><span class="kv__k">If you cancel, you keep</span><span class="kv__v">800 credits until 12 Feb</span></div>
-        <div class="kv__row"><span class="kv__k">If you cancel, you lose</span><span class="kv__v">40 rolled-over credits</span></div>
+        <div class="kv__row"><span class="kv__k">If you cancel, you keep</span><span class="kv__v">100 credits until 12 Feb</span></div>
+        <div class="kv__row"><span class="kv__k">If you cancel, you lose</span><span class="kv__v">26 rolled-over credits</span></div>
         <div class="kv__row kv__row--total"><span class="kv__k">Books you unlocked</span><span class="kv__v">Stay yours</span></div>
       </div>
     </div>
@@ -2734,8 +2744,8 @@ a.bk-stat{cursor:pointer}
     <div class="section"><div class="group-label">Reading</div><div class="group"><a class="cell cell--tap" data-go="interests"><div class="cell__body"><span class="cell__title">Preferences</span></div><span class="cell__trail"><span class="t-sm t-soft">3 selected</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="reader-settings"><div class="cell__body"><span class="cell__title">Navigation</span></div><span class="cell__trail"><span class="t-sm t-soft">Swipe pages</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a></div></div>
     <div class="section"><div class="group-label">Default reader theme</div><div class="inset"><div class="swatches" data-single><button class="swatch swatch--light is-selected">Light</button><button class="swatch swatch--sepia">Sepia</button><button class="swatch swatch--dark">Dark</button></div></div></div>
     <div class="section"><div class="group-label">Storage</div><div class="group"><a class="cell cell--tap" data-go="library-offline"><div class="cell__body"><span class="cell__title">Downloads</span><span class="cell__sub">2 books · 4.8 MB · Wi-Fi only</span></div><span class="cell__trail"><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a></div></div>
-    <div class="section"><div class="group-label">Payments</div><div class="group"><a class="cell cell--tap" data-go="credits"><div class="cell__body"><span class="cell__title">Credits</span></div><span class="cell__trail"><span class="t-sm t-soft t-num">840 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="plans"><div class="cell__body"><span class="cell__title">Subscription</span></div><span class="cell__trail"><span class="pill ok">Active</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a></div></div>
-    <div class="section"><div class="group-label">App</div><div class="group"><a class="cell cell--tap" data-go="theme-settings"><div class="cell__body"><span class="cell__title">App colour</span><span class="cell__sub">Sunflower, Palm, Plum or Night</span></div><span class="cell__trail"><span class="t-sm t-soft" data-theme-name>Sunflower</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><div class="cell"><div class="cell__body"><span class="cell__title">Invite friends</span><span class="cell__sub">Share your link · you both get 50 credits</span></div></div><a class="cell cell--tap" data-go="about"><div class="cell__body"><span class="cell__title">About Arpedia</span><span class="cell__sub">Version 1.0.0</span></div><span class="cell__trail"><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="about"><div class="cell__body"><span class="cell__title">Help and support</span><span class="cell__sub">support@arpedia.africa</span></div><span class="cell__trail"><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a></div></div>
+    <div class="section"><div class="group-label">Payments</div><div class="group"><a class="cell cell--tap" data-go="credits"><div class="cell__body"><span class="cell__title">Credits</span></div><span class="cell__trail"><span class="t-sm t-soft t-num">126 cr</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="plans"><div class="cell__body"><span class="cell__title">Subscription</span></div><span class="cell__trail"><span class="pill ok">Active</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a></div></div>
+    <div class="section"><div class="group-label">App</div><div class="group"><a class="cell cell--tap" data-go="theme-settings"><div class="cell__body"><span class="cell__title">App colour</span><span class="cell__sub">Sunflower, Palm, Plum or Night</span></div><span class="cell__trail"><span class="t-sm t-soft" data-theme-name>Sunflower</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><div class="cell"><div class="cell__body"><span class="cell__title">Invite friends</span><span class="cell__sub">Share your link · you both get 10 credits</span></div></div><a class="cell cell--tap" data-go="about"><div class="cell__body"><span class="cell__title">About Arpedia</span><span class="cell__sub">Version 1.0.0</span></div><span class="cell__trail"><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a><a class="cell cell--tap" data-go="about"><div class="cell__body"><span class="cell__title">Help and support</span><span class="cell__sub">support@arpedia.africa</span></div><span class="cell__trail"><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a></div></div>
     <div class="pro-session body-end"><a class="btn btn-g block" data-go="login"><svg class="ico s" aria-hidden="true"><use href="#i-out"/></svg>Log out</a><a class="pro-danger" data-go="delete-account">Delete account</a></div>
   </div>
 </section>
@@ -2822,7 +2832,7 @@ a.bk-stat{cursor:pointer}
   <div class="hero sub-hero"><div class="hero__bar hero__bar--back"><button class="ib" data-go="account" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><span class="fill"></span></div><div class="hero__body"><h1 class="hero__title">Delete account</h1><p class="hero__sub">This can't be undone.</p></div></div>
   <div class="body">
     <div class="inset v16 pt16 body-end">
-      <div class="callout callout--err"><span>Your 840 credits, 14 finished books, 86 highlights and all messages will be deleted.</span></div>
+      <div class="callout callout--err"><span>Your 126 credits, 14 finished books, 86 highlights and all messages will be deleted.</span></div>
       <div class="callout callout--warn"><span>Your Quarterly plan keeps billing until you cancel it in Google Play.</span></div>
       <div class="input"><label for="da-c">Type DELETE to confirm</label><div class="field"><input id="da-c" value="DELE"></div></div>
     </div>
@@ -2832,7 +2842,7 @@ a.bk-stat{cursor:pointer}
 
 <!-- ===================== FLOW 11 · AUTHOR STUDIO ===================== -->
 
-<section class="screen" id="s-become-author" data-flow="11" data-name="Become an author" data-sb="org" data-note="Same as v25: Share your stories with Arpedia readers, author access is reviewed, How it works in 3 steps, Start application.|New: what you earn (₦1.60 for every credit readers spend on your books), what to have ready, and how long review takes." hidden>
+<section class="screen" id="s-become-author" data-flow="11" data-name="Become an author" data-sb="org" data-note="Same as v25: Share your stories with Arpedia readers, author access is reviewed, How it works in 3 steps, Start application.|New: what you earn (about ₦11.11 for every credit readers spend on your books), what to have ready, and how long review takes." hidden>
   <div class="hero sub-hero">
     <div class="hero__bar hero__bar--back"><button class="ib" data-go="profile" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button></div>
     <div class="hero__body"><h1 class="hero__title">Share your stories with Arpedia readers.</h1><p class="hero__sub">Author access is reviewed so readers can trust every publishing profile.</p></div>
@@ -2845,7 +2855,7 @@ a.bk-stat{cursor:pointer}
         <li><div><b>Arpedia reviews your application</b><span>About 3 days. You get a notification either way.</span></div></li>
         <li><div><b>Publish books and build your community</b><span>Your club opens the day you're approved.</span></div></li>
       </ol>
-      <div class="callout callout--brand"><span><b>You earn ₦1.60 for every credit readers spend on your books.</b> A 250-page book is 125 credits, so each full read pays you ₦200.</span></div>
+      <div class="callout callout--brand"><span><b>You earn about ₦11.11 for every credit readers spend on your books.</b> A 250-page book is 90 credits, so each full read pays you ₦1,000.</span></div>
       <div class="callout callout--quiet"><span>Have ready: a short bio, a writing sample (up to 10 pages) and your bank details for payouts. About 10 minutes.</span></div>
     </div>
   </div>
@@ -2901,7 +2911,7 @@ a.bk-stat{cursor:pointer}
         <div class="kv__row"><span class="kv__k">Writes</span><span class="kv__v">Christian fiction, African stories</span></div>
         <div class="kv__row"><span class="kv__k">Sample</span><span class="kv__v">the-gatekeeper-ch1.docx</span></div>
       </div>
-      <label class="h12 h-top t-sm"><button class="toggle on" aria-label="I agree" aria-pressed="true"></button><span>I own the rights to what I publish, and I agree to the Arpedia author terms: I earn ₦1.60 for every credit readers spend on my books.</span></label>
+      <label class="h12 h-top t-sm"><button class="toggle on" aria-label="I agree" aria-pressed="true"></button><span>I own the rights to what I publish, and I agree to the Arpedia author terms: I earn about ₦11.11 for every credit readers spend on my books.</span></label>
     </div>
   </div>
   <div class="foot"><a class="btn btn-p block" data-go="apply-sent">Send application</a><a class="link t-center" data-go="apply">Edit details</a></div>
@@ -2924,13 +2934,13 @@ a.bk-stat{cursor:pointer}
   <div class="foot flat"><a class="btn btn-g block" data-go="studio">Preview Author Studio</a></div>
 </section>
 
-<section class="screen" id="s-studio" data-flow="11" data-name="Author Studio" data-sb="org" data-note="Same as v25: Hi with Your work this month and Reader mode; Published books, Total reads, Followers, Est. royalty; Submit a book for review, New post; Private messages, My community chat, My Books, Posts and comments, Royalties, Author profile settings.|Fixed: approval shows as a banner in the Studio, not a system popup; reads and earnings agree (v25 showed 0 reads next to ₦86,400).|New: stats on the orange band, and earnings per book at ₦1.60 a credit." hidden>
+<section class="screen" id="s-studio" data-flow="11" data-name="Author Studio" data-sb="org" data-note="Same as v25: Hi with Your work this month and Reader mode; Published books, Total reads, Followers, Est. royalty; Submit a book for review, New post; Private messages, My community chat, My Books, Posts and comments, Royalties, Author profile settings.|Fixed: approval shows as a banner in the Studio, not a system popup; reads and earnings agree (v25 showed 0 reads next to ₦86,400).|New: stats on the orange band, and earnings per book at about ₦11.11 a credit." hidden>
   <div class="body">
     <div class="hero">
       <div class="hero__bar"><div class="fill v4"><span class="t-xs t-strong">Author Studio</span><span class="t-h2">Hi, Ifeoma</span></div><a class="btn btn-n sm" data-go="home">Reader mode</a></div>
       <div class="hero__body">
         <p class="hero__sub">Your work this month.</p>
-        <div class="st-grid"><div class="hero-panel"><span class="stat__value">2</span><span class="t-xs">Published books</span></div><div class="hero-panel"><span class="stat__value">41.2k</span><span class="t-xs">Minutes read</span></div><div class="hero-panel"><span class="stat__value">3.4k</span><span class="t-xs">Followers</span></div><div class="hero-panel"><span class="stat__value">₦184,304</span><span class="t-xs">Earned this month</span></div></div>
+        <div class="st-grid"><div class="hero-panel"><span class="stat__value">2</span><span class="t-xs">Published books</span></div><div class="hero-panel"><span class="stat__value">41.2k</span><span class="t-xs">Minutes read</span></div><div class="hero-panel"><span class="stat__value">3.4k</span><span class="t-xs">Followers</span></div><div class="hero-panel"><span class="stat__value">₦184,400</span><span class="t-xs">Earned this month</span></div></div>
       </div>
     </div>
     <div class="inset pt16"><div class="st-approved"><div class="fill"><b>You're approved as an Arpedia author</b><span>Create your public profile, upload books and manage your reader community.</span></div><button class="ib" aria-label="Dismiss"><svg class="ico s" aria-hidden="true"><use href="#i-x"/></svg></button></div></div>
@@ -2941,8 +2951,8 @@ a.bk-stat{cursor:pointer}
     <div class="section">
       <div class="section__head"><h2 class="section__title">Earnings by book</h2><a class="section__link" data-go="studio-royalties">Details</a></div>
       <div class="inset v8">
-        <div class="v4"><div class="h8 t-xs"><span class="fill t-strong">Harmattan Letters</span><span class="t-num t-strong">₦143,760</span></div><div class="bar"><i style="width:78%"></i></div><span class="t-xs t-muted">89,850 credits spent</span></div>
-        <div class="v4"><div class="h8 t-xs"><span class="fill t-strong">Morning Prayers, Volume 1</span><span class="t-num t-strong">₦40,544</span></div><div class="bar"><i style="width:22%"></i></div><span class="t-xs t-muted">25,340 credits spent</span></div>
+        <div class="v4"><div class="h8 t-xs"><span class="fill t-strong">Harmattan Letters</span><span class="t-num t-strong">₦143,800</span></div><div class="bar"><i style="width:78%"></i></div><span class="t-xs t-muted">12,942 credits spent</span></div>
+        <div class="v4"><div class="h8 t-xs"><span class="fill t-strong">Morning Prayers, Volume 1</span><span class="t-num t-strong">₦40,600</span></div><div class="bar"><i style="width:22%"></i></div><span class="t-xs t-muted">3,654 credits spent</span></div>
       </div>
     </div>
     <div class="section body-end">
@@ -2952,7 +2962,7 @@ a.bk-stat{cursor:pointer}
         <a class="cell cell--tap" data-go="channel"><div class="cell__body"><span class="cell__title">My community chat</span><span class="cell__sub">Ifeoma's Readers · 860 members</span></div><span class="cell__trail"><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a>
         <a class="cell cell--tap" data-go="studio-books"><div class="cell__body"><span class="cell__title">My Books</span><span class="cell__sub">2 live · 1 in review</span></div><span class="cell__trail"><span class="t-num">3</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a>
         <a class="cell cell--tap" data-go="post"><div class="cell__body"><span class="cell__title">Posts and comments</span><span class="cell__sub">12 new comments</span></div><span class="cell__trail"><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a>
-        <a class="cell cell--tap" data-go="studio-royalties"><div class="cell__body"><span class="cell__title">Earnings</span><span class="cell__sub">Next payout 15 Dec</span></div><span class="cell__trail"><span class="t-num t-strong">₦162,752</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a>
+        <a class="cell cell--tap" data-go="studio-royalties"><div class="cell__body"><span class="cell__title">Earnings</span><span class="cell__sub">Next payout 15 Dec</span></div><span class="cell__trail"><span class="t-num t-strong">₦161,900</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a>
         <a class="cell cell--tap" data-go="studio-profile"><div class="cell__body"><span class="cell__title">Author profile settings</span></div><span class="cell__trail"><span class="pill ok">Public</span><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a>
         <a class="cell cell--tap" data-go="studio-payout"><div class="cell__body"><span class="cell__title">Payout account</span><span class="cell__sub">GTBank ···· 2291 · verified</span></div><span class="cell__trail"><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a>
         <a class="cell cell--tap" data-go="studio-community"><div class="cell__body"><span class="cell__title">Club settings</span><span class="cell__sub">Who can post, slow mode</span></div><span class="cell__trail"><svg class="ico s" aria-hidden="true"><use href="#i-chev"/></svg></span></a>
@@ -3040,7 +3050,7 @@ a.bk-stat{cursor:pointer}
   <div class="foot flat"><a class="btn btn-p block" data-go="studio-chapters">Chapters are ready</a><a class="link t-center" data-go="studio">Leave and notify me</a></div>
 </section>
 
-<section class="screen" id="s-studio-chapters" data-flow="11" data-sb="org" data-name="Submit a book, 3 Chapters" data-note="Same as v25: staff decided the chapters while formatting.|New: you confirm the detected chapters, rename or merge them, and see the price readers pay and why.|New: price is automatic, half a credit per standard page of 250 words (each full-page image counts as one page).|New: books with no chapters, or chapters longer than about 20 pages, are split into parts automatically so pay-as-you-read steps stay small.|Fixed: problems like a missing title or an oversized image are flagged in plain words and mostly fixed for you." hidden>
+<section class="screen" id="s-studio-chapters" data-flow="11" data-sb="org" data-name="Submit a book, 3 Chapters" data-note="Same as v25: staff decided the chapters while formatting.|New: you confirm the detected chapters, rename or merge them, and see the price readers pay and why.|New: price is automatic: the first 10% is free, then 0.4 of a credit per standard page of 250 words, rounded down (each full-page image counts as one page).|New: books with no chapters, or chapters longer than about 20 pages, are split into parts automatically so pay-as-you-read steps stay small.|Fixed: problems like a missing title or an oversized image are flagged in plain words and mostly fixed for you." hidden>
   <div class="hero sub-hero"><div class="hero__bar hero__bar--back"><button class="ib" data-go="studio-processing" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><span class="fill"></span><span class="t-xs t-strong">Step 3 of 5</span></div><div class="hero__body"><h1 class="hero__title">Check your chapters</h1><p class="hero__sub">We found 22 chapters in Market Day in Onitsha.</p><div class="st-flow" role="progressbar" aria-valuenow="3" aria-valuemin="1" aria-valuemax="5"><i style="width:60%"></i></div></div></div>
   <div class="body">
     <div class="inset pt16 v16 body-end">
@@ -3054,15 +3064,15 @@ a.bk-stat{cursor:pointer}
       <div class="kv">
         <div class="kv__row"><span class="kv__k">Total length</span><span class="kv__v t-num">62,400 words</span></div>
         <div class="kv__row"><span class="kv__k">Standard pages (250 words each)</span><span class="kv__v t-num">250 pages</span></div>
-        <div class="kv__row kv__row--total"><span class="kv__k">Readers pay</span><span class="kv__v t-num">125 credits · ₦375</span></div>
+        <div class="kv__row kv__row--total"><span class="kv__k">Readers pay</span><span class="kv__v t-num">90 credits · ₦1,800</span></div>
       </div>
-      <p class="t-sm t-soft">Price is set by length, not by you: half a credit per page, rounded up. Readers see the first 10% free, then unlock the whole book or pay as they read, chapter by chapter. Either way the total is the same.</p>
+      <p class="t-sm t-soft">Price is set by length, not by you: 0.4 of a credit per page after the first 10%, rounded down. Readers see the first 10% free, then unlock the whole book or pay as they read, chapter by chapter. Either way the total is the same.</p>
     </div>
   </div>
   <div class="foot flat"><a class="btn btn-p block" data-go="studio-preview">Looks right, continue</a></div>
 </section>
 
-<section class="screen" id="s-studio-preview" data-flow="11" data-sb="org" data-name="Submit a book, 4 Preview" data-note="Same as v25: you could not see the finished book before staff published it.|New: swipe through real pages, see a readiness score and a plain checklist, then submit.|Fixed: the free preview cut-off is shown so you know exactly where readers stop.|New: the automatic price and what you earn per full read (₦1.60 a credit) sit above the submit button." hidden>
+<section class="screen" id="s-studio-preview" data-flow="11" data-sb="org" data-name="Submit a book, 4 Preview" data-note="Same as v25: you could not see the finished book before staff published it.|New: swipe through real pages, see a readiness score and a plain checklist, then submit.|Fixed: the free preview cut-off is shown so you know exactly where readers stop.|New: the automatic price and what you earn per full read (about ₦11.11 a credit) sit above the submit button." hidden>
   <div class="hero sub-hero"><div class="hero__bar hero__bar--back"><button class="ib" data-go="studio-chapters" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><span class="fill"></span><span class="t-xs t-strong">Step 4 of 5</span></div><div class="hero__body"><h1 class="hero__title">Preview on a phone</h1><p class="hero__sub">Swipe to see how readers will see it.</p><div class="st-flow" role="progressbar" aria-valuenow="4" aria-valuemin="1" aria-valuemax="5"><i style="width:80%"></i></div></div></div>
   <div class="body">
     <div class="inset pt16 v16 body-end">
@@ -3083,8 +3093,8 @@ a.bk-stat{cursor:pointer}
         <li><span>Chapter 4 title</span><span>Still to add</span></li>
       </ul>
       <div class="kv">
-        <div class="kv__row"><span class="kv__k">62,400 words → 250 pages</span><span class="kv__v">125 credits (₦375)</span></div>
-        <div class="kv__row kv__row--total"><span class="kv__k">You earn per full read</span><span class="kv__v">₦200</span></div>
+        <div class="kv__row"><span class="kv__k">62,400 words → 250 pages</span><span class="kv__v">90 credits (₦1,800)</span></div>
+        <div class="kv__row kv__row--total"><span class="kv__k">You earn per full read</span><span class="kv__v">₦1,000</span></div>
       </div>
       <label class="h12 h-top t-sm"><button class="toggle" aria-label="I agree" aria-pressed="false"></button><span>I own the rights to this book and agree to the Arpedia author terms.</span></label>
     </div>
@@ -3099,7 +3109,7 @@ a.bk-stat{cursor:pointer}
   </div>
   <div class="body">
     <div class="inset pt24 body-end">
-      <div class="kv"><div class="kv__row"><span class="kv__k">62,400 words → 250 pages</span><span class="kv__v">125 credits (₦375)</span></div><div class="kv__row"><span class="kv__k">You earn</span><span class="kv__v">₦1.60 a credit · ₦200 a full read</span></div></div>
+      <div class="kv"><div class="kv__row"><span class="kv__k">62,400 words → 250 pages</span><span class="kv__v">90 credits (₦1,800)</span></div><div class="kv__row"><span class="kv__k">You earn</span><span class="kv__v">about ₦11.11 a credit · ₦1,000 a full read</span></div></div>
       <span class="t-label pt16">What happens next</span>
       <div class="timeline pt8">
         <div class="timeline__step is-done"><div class="v4"><span class="t-title">Submitted</span><span class="t-xs t-muted">12 November</span></div></div>
@@ -3137,21 +3147,21 @@ a.bk-stat{cursor:pointer}
   </div>
 </section>
 
-<section class="screen" id="s-studio-royalties" data-flow="11" data-sb="org" data-name="Earnings" data-note="New: no pool and no reading-time maths. You earn a fixed ₦1.60 for every credit readers spend on your books.|Split shows Unlock all (paid in full up front) and Pay as you read (paid chapter by chapter). A pay-as-you-read reader who stops halfway pays half, and the screen says so plainly.|Same 30-day hold before payout, to cover refunds and the 10-minute Undo on chapters. Payout history has statuses." hidden>
-  <div class="hero sub-hero"><div class="hero__bar hero__bar--back"><button class="ib" data-go="studio" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><span class="fill"></span></div><div class="hero__body"><h1 class="hero__title">Earnings</h1><p class="hero__sub">October · paid after a 30-day hold</p><span class="sub-balance">₦162,752</span></div></div>
+<section class="screen" id="s-studio-royalties" data-flow="11" data-sb="org" data-name="Earnings" data-note="New: no pool and no reading-time maths. You earn about ₦11.11 for every credit readers spend on your books.|Split shows Unlock all (paid in full up front) and Pay as you read (paid chapter by chapter). A pay-as-you-read reader who stops halfway pays half, and the screen says so plainly.|Same 30-day hold before payout, to cover refunds and the 10-minute Undo on chapters. Payout history has statuses." hidden>
+  <div class="hero sub-hero"><div class="hero__bar hero__bar--back"><button class="ib" data-go="studio" aria-label="Back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button><span class="fill"></span></div><div class="hero__body"><h1 class="hero__title">Earnings</h1><p class="hero__sub">October · paid after a 30-day hold</p><span class="sub-balance">₦161,900</span></div></div>
   <div class="body">
     <div class="inset v8 pt16">
       <div class="kv">
-        <div class="kv__row"><span class="kv__k">Unlock all · 78,400 credits</span><span class="kv__v">₦125,440</span></div>
-        <div class="kv__row"><span class="kv__k">Pay as you read · 23,320 credits</span><span class="kv__v">₦37,312</span></div>
-        <div class="kv__row kv__row--total"><span class="kv__k">101,720 credits × ₦1.60</span><span class="kv__v">₦162,752</span></div>
+        <div class="kv__row"><span class="kv__k">Unlock all · 11,250 credits</span><span class="kv__v">₦125,000</span></div>
+        <div class="kv__row"><span class="kv__k">Pay as you read · 3,321 credits</span><span class="kv__v">₦36,900</span></div>
+        <div class="kv__row kv__row--total"><span class="kv__k">14,571 credits × about ₦11.11</span><span class="kv__v">₦161,900</span></div>
       </div>
       <p class="t-xs t-muted">Readers who pay as they read pay chapter by chapter, so someone who stops halfway pays half. Readers who unlock all pay the whole price up front. Your own reading and refunds don't count. Minimum payout ₦1,000.</p>
     </div>
     <div class="section body-end">
       <div class="section__head"><h3 class="section__title">Payouts</h3></div>
       <div class="group">
-        <div class="cell"><div class="cell__body"><span class="cell__title">October</span><span class="cell__sub">To GTBank ···· 2291</span></div><div class="v4"><span class="t-title t-num">₦162,752</span><span class="pill warn">Releases 15 Dec</span></div></div>
+        <div class="cell"><div class="cell__body"><span class="cell__title">October</span><span class="cell__sub">To GTBank ···· 2291</span></div><div class="v4"><span class="t-title t-num">₦161,900</span><span class="pill warn">Releases 15 Dec</span></div></div>
         <div class="cell"><div class="cell__body"><span class="cell__title">September</span><span class="cell__sub">Paid 15 Nov</span></div><div class="v4"><span class="t-title t-num">₦98,400</span><span class="pill ok">Paid</span></div></div>
       </div>
     </div>

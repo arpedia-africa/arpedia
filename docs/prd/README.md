@@ -28,14 +28,14 @@ A subscription reading community for African readers on real Android phones. Mem
 
 ## Rules that apply to every flow
 **Money and credits**
-- 1 credit = ₦3. Book price = ceil(standard pages ÷ 2) credits. Standard page = 250 words; a full-page image counts as 1 page. Price is computed at processing time and stored on the book revision.
+- Credit packs are ₦20 a credit. Book price = floor(standard pages × (1 − 10% preview) × 0.4) credits, minimum 1 (250 pages → 90 credits). Standard page = 250 words; a full-page image counts as 1 page. Price is computed at processing time and stored on the book revision.
 - Readers pay upfront (**Unlock all**) or **Pay as you read**: a chapter's credits are taken when the reader moves past that chapter's first page. The total never exceeds the upfront price. **Pay the rest** is available at any time. Re-reading is free. Undo within 10 minutes. Auto-unlock next chapter is on by default.
 - Free preview: the first 10% of every book.
 - Chapters over about 20 pages, or books without chapters, are split into parts at processing time. Chapter charges are spread so they add up exactly to the book price.
-- Plans: Monthly ₦900 = 300 credits, Quarterly ₦2,400 = 800 credits, Yearly ₦8,400 = 3,000 credits (200 bonus). Web prices are slightly lower. Credits refill on renewal.
-- Top-ups for subscribers only, at ₦3 a credit: 200 for ₦600, 500 for ₦1,500, 1,000 for ₦3,000.
-- Unused plan credits roll over one period, capped at one plan's worth. On cancel, rolled-over credits expire at period end. Pause for 1–3 months is offered before cancel. Unlocked books stay in the library forever.
-- Authors earn a fixed **₦1.60 per credit** spent on their book (unlocks, chapters, tips, author messages), paid monthly. Undone chapter charges are not paid.
+- Plans (pricing v2, Dec 2026): Mini 25, Starter 50, Standard 150 (Most popular) and Avid Reader 300 credits a month at ₦525, ₦1,050, ₦3,000 and ₦6,000. Each can be billed monthly, quarterly (5% off, rounded to ₦50: ₦1,500, ₦3,000, ₦8,550, ₦17,100) or yearly (10% off: ₦5,670, ₦11,340, ₦32,400, ₦64,800). Credits are granted every month, also on quarterly and yearly plans. Web prices are the same.
+- Credit packs (top-ups) for subscribers only, at ₦20 a credit: 25 for ₦500, 50 for ₦1,000, 150 for ₦3,000, 300 for ₦6,000.
+- Unused plan credits roll over one month, capped at one month's credits. On cancel, rolled-over credits expire at period end. Pause for 1–3 months is offered before cancel. Unlocked books stay in the library forever.
+- Authors earn a fixed **1111.11 kobo (about ₦11.11) per credit**, ₦1,000 for a 90-credit book, spent on their book (unlocks, chapters, tips, author messages), paid monthly. Undone chapter charges are not paid.
 - Every credit movement is an append-only row in the **credit ledger**. Balances are derived from the ledger, never edited directly. All spending happens in a single Postgres function (RPC) inside one transaction.
 
 **Experience**

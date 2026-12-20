@@ -191,13 +191,13 @@ const Terms = () => (
     <h2>2. Plans, billing and reading credits</h2>
     <ul>
       <li>
-        A paid plan (monthly, quarterly or yearly) gives you reading credits on every renewal. You use credits
+        A paid plan (Mini, Starter, Standard or Avid Reader, billed monthly, quarterly or yearly) gives you reading credits every month, also when you pay for several months at once. You use credits
         to unlock books, either the whole book at once or chapter by chapter as you read. Every book has a
         free preview of its first 10%. Prices are shown in the app and on our website, in Nigerian naira.
       </li>
       <li>
-        One credit is worth ₦3. A book costs half a credit for every standard page (250 words), rounded up,
-        and the price is shown before you unlock.
+        A book costs 0.4 credits for every standard page (250 words) after its free preview, rounded down,
+        with a minimum of 1 credit, and the price is shown before you unlock. Credit packs cost ₦20 a credit.
       </li>
       <li>
         In the iOS and Android apps, subscriptions are purchased and billed by the Apple App Store or Google
@@ -210,7 +210,7 @@ const Terms = () => (
       </li>
       <li>
         Credits are not cash, cannot be transferred or withdrawn, and have the use-by rules shown in the app:
-        unused plan credits roll over for one period, up to one plan&apos;s worth, and expire after that.
+        unused plan credits roll over for one month, up to one month&apos;s worth, and expire after that.
         Top-up credits (for subscribers) stay while your account is open. Books you have unlocked stay in your
         library.
       </li>
@@ -255,8 +255,8 @@ const Terms = () => (
     <p>
       Authors who publish on Arpedia confirm that they own or control the rights to what they upload and that
       it does not infringe anyone else&apos;s rights. Every upload is checked before it goes live and we may
-      decline or remove a book. Authors earn a fixed ₦1.60 for every credit readers spend on their books, paid
-      monthly under the Author Agreement shown to authors in the app. Earnings may be held or adjusted where
+      decline or remove a book. Authors earn a fixed ₦11.11 for every credit readers spend on their books (₦1,000 for 90
+      credits), paid monthly under the Author Agreement shown to authors in the app. Earnings may be held or adjusted where
       there is a rights dispute, fraud, or a legal requirement. Rights holders who believe their work is on
       Arpedia without permission should follow our <a href="/legal/copyright">copyright notice process</a>.
     </p>
@@ -409,8 +409,8 @@ const AuthorAgreement = () => (
       decline or remove a book.
     </p>
     <p>
-      Authors earn a fixed ₦1.60 for every credit readers spend on their books, paid monthly. For example, a
-      book priced at 125 credits earns ₦200 each time a reader unlocks it in full. Earnings may be held or
+      Authors earn a fixed ₦11.11 for every credit readers spend on their books, paid monthly. For example, a
+      book priced at 90 credits earns ₦1,000 each time a reader unlocks it in full. Earnings may be held or
       adjusted where there is a rights dispute, fraud, or a legal requirement.
     </p>
     <p>

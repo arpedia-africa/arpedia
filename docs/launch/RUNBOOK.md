@@ -154,12 +154,24 @@ The app buys through RevenueCat (`react-native-purchases`) and logs in to it wit
 
 | Play product id | Type | Base plan | Price (Nigeria) | Credits |
 |---|---|---|---|---|
-| `arpedia_monthly` | Subscription | `p1m`, auto-renewing, 1 month | ₦900 | 300 |
-| `arpedia_quarterly` | Subscription | `p3m`, auto-renewing, 3 months | ₦2,400 | 800 |
-| `arpedia_yearly` | Subscription | `p1y`, auto-renewing, 1 year | ₦8,400 | 3,000 (incl. 200 bonus) |
-| `arpedia_topup_200` | In-app product (consumable) | – | ₦600 | 200 |
-| `arpedia_topup_500` | In-app product (consumable) | – | ₦1,500 | 500 |
-| `arpedia_topup_1000` | In-app product (consumable) | – | ₦3,000 | 1,000 |
+| `arpedia_mini_monthly` | Subscription | `p1m`, auto-renewing, 1 month | ₦525 | 25 a month |
+| `arpedia_mini_quarterly` | Subscription | `p3m`, auto-renewing, 3 months | ₦1,500 | 25 a month |
+| `arpedia_mini_yearly` | Subscription | `p1y`, auto-renewing, 1 year | ₦5,670 | 25 a month |
+| `arpedia_starter_monthly` | Subscription | `p1m` | ₦1,050 | 50 a month |
+| `arpedia_starter_quarterly` | Subscription | `p3m` | ₦3,000 | 50 a month |
+| `arpedia_starter_yearly` | Subscription | `p1y` | ₦11,340 | 50 a month |
+| `arpedia_standard_monthly` | Subscription | `p1m` | ₦3,000 | 150 a month |
+| `arpedia_standard_quarterly` | Subscription | `p3m` | ₦8,550 | 150 a month |
+| `arpedia_standard_yearly` | Subscription | `p1y` | ₦32,400 | 150 a month |
+| `arpedia_avid_monthly` | Subscription | `p1m` | ₦6,000 | 300 a month |
+| `arpedia_avid_quarterly` | Subscription | `p3m` | ₦17,100 | 300 a month |
+| `arpedia_avid_yearly` | Subscription | `p1y` | ₦64,800 | 300 a month |
+| `arpedia_credits_25` | In-app product (consumable) | – | ₦500 | 25 |
+| `arpedia_credits_50` | In-app product (consumable) | – | ₦1,000 | 50 |
+| `arpedia_credits_150` | In-app product (consumable) | – | ₦3,000 | 150 |
+| `arpedia_credits_300` | In-app product (consumable) | – | ₦6,000 | 300 |
+
+Each plan is its own subscription with one base plan (the server keys on the part before `:`). Quarterly and yearly plans are paid up front, but credits arrive every month (server job).
 
 Base plan ids are free to choose (the server ignores the part after `:`). Turn on subscription pause (flow 09 rule 18) and set the grace period (flow 09 Q8). Add your test Google account under Licence testing.
 
