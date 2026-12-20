@@ -13,20 +13,20 @@ import {
 } from './studio';
 
 describe('bookQuote', () => {
-  it('prices from words and full-page images (pages ÷ 2, rounded up)', () => {
-    expect(bookQuote(62_500)).toMatchObject({ pages: 250, price: 125, naira: 375 });
-    expect(bookQuote(62_501)).toMatchObject({ pages: 251, price: 126 });
-    expect(bookQuote(1_000, 3)).toMatchObject({ pages: 7, price: 4 });
+  it('prices from words and full-page images (0.4 credits a page after the free preview, rounded down)', () => {
+    expect(bookQuote(62_500)).toMatchObject({ pages: 250, price: 90, naira: 1800 });
+    expect(bookQuote(62_501)).toMatchObject({ pages: 251, price: 90 });
+    expect(bookQuote(1_000, 3)).toMatchObject({ pages: 7, price: 2 });
     expect(bookQuote(0)).toMatchObject({ pages: 0, price: 1 });
   });
 });
 
 describe('perReadEarningKobo', () => {
-  it('is price × ₦1.60', () => {
-    expect(perReadEarningKobo(125)).toBe(20_000); // a 250-page book pays ₦200 per full read
-    expect(perReadEarningKobo(1)).toBe(160);
+  it('is price × about ₦11.11', () => {
+    expect(perReadEarningKobo(90)).toBe(100_000); // a 250-page book pays ₦1,000 per full read
+    expect(perReadEarningKobo(1)).toBe(1111);
     expect(perReadEarningKobo(0)).toBe(0);
-    expect(bookQuote(62_500).perReadKobo).toBe(20_000);
+    expect(bookQuote(62_500).perReadKobo).toBe(100_000);
   });
   it('rejects bad prices', () => {
     expect(() => perReadEarningKobo(-1)).toThrow(RangeError);

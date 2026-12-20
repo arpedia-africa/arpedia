@@ -49,12 +49,12 @@ describe('countBook', () => {
     expect(c.words).toBe(62250 + 4);
     expect(c.imagePages).toBe(1);
     expect(c.pages).toBe(250 + 1);
-    expect(c.price).toBe(126);
+    expect(c.price).toBe(90);
   });
   it('matches the flow examples', () => {
     const book = (words: number) => countBook([{ paragraphs: ['w '.repeat(words).trim()] }]);
-    expect([book(62_400).pages, book(62_400).price]).toEqual([250, 125]);
-    expect([book(71_480).pages, book(71_480).price]).toEqual([286, 143]);
+    expect([book(62_400).pages, book(62_400).price]).toEqual([250, 90]);
+    expect([book(71_480).pages, book(71_480).price]).toEqual([286, 102]);
     expect(book(10).price).toBe(1);
   });
 });

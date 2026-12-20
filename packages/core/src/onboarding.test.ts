@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BOOK_CREDITS,
+  DEFAULT_PLAN,
   LAUNCH_PLANS,
   approxBooks,
   laterStep,
@@ -66,11 +68,27 @@ describe('onboarding step order', () => {
 });
 
 describe('paywall maths', () => {
-  it('per-month labels are ₦900, ₦800, ₦700', () => {
-    expect(LAUNCH_PLANS.map(perMonthNaira)).toEqual([900, 800, 700]);
+  it('has 12 launch plans, 4 tiers × 3 periods, defaulting to Standard monthly', () => {
+    expect(LAUNCH_PLANS).toHaveLength(12);
+    expect(LAUNCH_PLANS.map((p) => p.id)).toContain(DEFAULT_PLAN);
+    expect(DEFAULT_PLAN).toBe('standard_monthly');
+    const standard = LAUNCH_PLANS.filter((p) => p.tier === 'standard');
+    expect(standard.map((p) => [p.id, p.name, p.priceNaira, p.credits, p.months])).toEqual([
+      ['standard_monthly', 'Standard', 3000, 150, 1],
+      ['standard_quarterly', 'Standard', 8550, 150, 3],
+      ['standard_yearly', 'Standard', 32400, 150, 12],
+    ]);
+    expect([...new Set(LAUNCH_PLANS.map((p) => p.name))]).toEqual(['Mini', 'Starter', 'Standard', 'Avid Reader']);
   });
-  it('book estimates match the prototype', () => {
-    expect(LAUNCH_PLANS.map((p) => approxBooks(p.credits))).toEqual([2, 6, 24]);
+  it('per-month labels: Standard is ₦3,000, ₦2,850, ₦2,700', () => {
+    expect(LAUNCH_PLANS.filter((p) => p.tier === 'standard').map(perMonthNaira)).toEqual([3000, 2850, 2700]);
+  });
+  it('book estimates from the 90-credit book, at least 1', () => {
+    expect(LAUNCH_PLANS.filter((p) => p.period === 'monthly').map((p) => approxBooks(p.credits))).toEqual([
+      1, 1, 2, 3,
+    ]);
+    expect(BOOK_CREDITS).toBe(90);
+    expect(approxBooks(0)).toBe(1);
   });
   it('reminder is 3 days before renewal', () => {
     expect(renewalDate('2026-11-18', 3)).toBe('2027-02-18');

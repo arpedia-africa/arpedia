@@ -7,10 +7,10 @@ export const WORDS_PER_MINUTE = 230;
 /** Share of the book a reader must reach to review it and join the discussion. */
 export const FINISHED_PERCENT = 95;
 /** Default config `avg_book_price_credits` (rule 28). */
-export const AVG_BOOK_PRICE = 125;
+export const AVG_BOOK_PRICE = 90;
 /** Default config `tip_presets` (rule 36). */
-export const TIP_PRESETS = [20, 50, 100] as const;
-export const TIP_DEFAULT = 50;
+export const TIP_PRESETS = [5, 10, 20] as const;
+export const TIP_DEFAULT = 10;
 /** Longest gift message and tip note. */
 export const NOTE_MAX = 140;
 /** Longest review text. */
@@ -20,11 +20,12 @@ export interface TopupPack {
   credits: number;
   naira: number;
 }
-/** The three fixed top-up packs (rule 28); flow 09 replaces them with the store products. */
+/** The credit packs (rule 28); flow 09 replaces them with the store products. */
 export const TOPUP_PACKS: readonly TopupPack[] = [
-  { credits: 200, naira: 600 },
-  { credits: 500, naira: 1500 },
-  { credits: 1000, naira: 3000 },
+  { credits: 25, naira: 500 },
+  { credits: 50, naira: 1000 },
+  { credits: 150, naira: 3000 },
+  { credits: 300, naira: 6000 },
 ];
 
 /** Reading time in minutes: words ÷ 230 a minute, rounded to the nearest 5 minutes. */
@@ -125,7 +126,7 @@ export function spendSheet(need: number, balance: number, plan: PlanState): Spen
 /** Naira an author receives for a tip, shown live on the tip sheet (rule 36). */
 export const tipNaira = (credits: number) => Math.round(credits * AUTHOR_RATE * 100) / 100;
 
-/** Naira value of credits, e.g. "125 credits (₦375)". */
+/** Naira value of credits, e.g. "90 credits (₦1,800)". */
 export const creditsNaira = (credits: number) => credits * CREDIT_NAIRA;
 
 /** How many books at this price a plan's credits cover, rounded down (rule 31). */

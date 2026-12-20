@@ -2,8 +2,11 @@
 // Studio, the admin console and the payout Worker. The database (close_cycle) is the source of truth;
 // these mirror it so screens and Workers agree with it to the kobo.
 
-/** ₦1.60 per credit, in kobo (rule 1). The live value is `pricing_rule_versions.rules.author_rate_kobo`. */
-export const AUTHOR_RATE_KOBO = 160;
+/**
+ * About ₦11.11 per credit, in kobo (rule 1): ₦1,000 for a 90-credit book. The live value is
+ * `pricing_rule_versions.rules.author_rate_kobo`.
+ */
+export const AUTHOR_RATE_KOBO = 1111.11;
 /** Earning settings defaults (rule 9, 10; `earning_settings`). */
 export const EARNING_DEFAULTS = { holdDays: 30, minPayoutKobo: 100_000, payoutDay: 15 } as const;
 /** Bank names scoring at or above this are verified without a person (rule 22). */
@@ -16,11 +19,16 @@ export const MAX_AUTO_ATTEMPTS = 3;
 
 const WAT_OFFSET_MS = 60 * 60 * 1000; // West Africa Time is UTC+1 all year.
 
-/** Credits × rate in kobo, integers only (no float error). */
+/**
+ * Credits × rate in kobo, rounded to the kobo half away from zero, as Postgres round() does on each
+ * ledger row. The rate may have kobo fractions (1111.11); credits are whole.
+ */
 export function earningKobo(credits: number, rateKobo: number = AUTHOR_RATE_KOBO): number {
-  if (!Number.isSafeInteger(credits) || !Number.isSafeInteger(rateKobo) || rateKobo < 0)
-    throw new RangeError('credits and rate must be whole numbers');
-  return credits * rateKobo;
+  if (!Number.isSafeInteger(credits) || !Number.isFinite(rateKobo) || rateKobo < 0)
+    throw new RangeError('credits must be whole and the rate a number ≥ 0');
+  // Rounded at 6 decimals first so 9 × 1111.11 stays 9999.99, not 9999.990000000002.
+  const exact = Math.round(Math.abs(credits) * rateKobo * 1e6) / 1e6;
+  return Math.sign(credits) * Math.round(exact) || 0;
 }
 
 /** First instant (UTC) of the WAT month containing `at`, and of the next month: [start, end). */

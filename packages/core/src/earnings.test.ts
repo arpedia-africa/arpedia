@@ -16,20 +16,25 @@ import {
 import { chapterPrices } from './pricing';
 
 describe('earning maths', () => {
-  it('credits × ₦1.60 in whole kobo, no float error', () => {
-    expect(earningKobo(1)).toBe(160);
-    expect(earningKobo(530)).toBe(84_800); // ₦848 (open question 2: tips at ₦1.60 too)
-    expect(earningKobo(3)).toBe(480); // 3 × 1.6 = 4.800000000000001 in floats
-    expect(earningKobo(-12)).toBe(-1920); // reversal rows carry the negative amount
+  it('credits × ₦11.1111 rounded to the kobo, half away from zero, no float error', () => {
+    expect(earningKobo(1)).toBe(1111);
+    expect(earningKobo(90)).toBe(100_000); // a 90-credit book earns ₦1,000
+    expect(earningKobo(9)).toBe(10_000); // 9 × 1111.11 = 9999.99, not 9999.990000000002
+    expect(earningKobo(530)).toBe(588_888); // ₦5,888.88 (open question 2: tips at the same rate)
+    expect(earningKobo(3)).toBe(3333); // 3333.33
+    expect(earningKobo(-12)).toBe(-13_333); // reversal rows carry the negative amount
     expect(earningKobo(10, 150)).toBe(1500); // a later rate version
+    expect(earningKobo(1, 0.5)).toBe(1); // half rounds away from zero
+    expect(earningKobo(-1, 0.5)).toBe(-1);
     expect(() => earningKobo(1.5)).toThrow();
   });
 
-  it('pay as you read: chapter earnings never exceed the upfront price, and stopping halfway earns about half', () => {
-    const price = 125;
+  it('pay as you read: chapters round each to the kobo, so the sum is within 1 kobo per chapter of the whole book', () => {
+    const price = 90;
     const parts = chapterPrices(price, [0, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10]);
+    expect(parts.reduce((a, b) => a + b, 0)).toBe(price);
     const all = parts.reduce((a, b) => a + earningKobo(b), 0);
-    expect(all).toBe(earningKobo(price));
+    expect(Math.abs(all - earningKobo(price))).toBeLessThanOrEqual(parts.length);
     // The free chapter and 5 of 10 paid ones: within one credit per chapter of half the price.
     const half = parts.slice(0, 6).reduce((a, b) => a + earningKobo(b), 0);
     expect(Math.abs(half - earningKobo(price) / 2)).toBeLessThanOrEqual(earningKobo(5));

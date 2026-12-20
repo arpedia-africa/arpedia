@@ -5,20 +5,24 @@
 /** VAT withheld on store revenue, for the "margin with VAT withheld" line (rule 33). */
 export const VAT_PCT = 7.5;
 
-/** Book price under the rules: ceil(pages × credits per page), at least 1 (rule 32). */
-export function priceForPages(pages: number, creditsPerPage: number): number {
-  if (!(pages >= 0) || !(creditsPerPage > 0)) throw new RangeError('pages ≥ 0 and credits per page > 0');
-  // Round away float noise first so 250 × 0.5 never becomes 125.00000001 → 126.
-  return Math.max(1, Math.ceil(Math.round(pages * creditsPerPage * 1e6) / 1e6));
+/**
+ * Book price under the rules: floor(pages × (1 − preview %) × credits per page), at least 1 (rule 32).
+ * The free preview is not charged. Mirrors public._book_price.
+ */
+export function priceForPages(pages: number, creditsPerPage: number, previewPct = 10): number {
+  if (!(pages >= 0) || !(creditsPerPage > 0) || !(previewPct >= 0 && previewPct < 100))
+    throw new RangeError('pages ≥ 0, credits per page > 0 and preview 0–99%');
+  // Round away float noise first so 225 × 0.4 never becomes 89.99999999 → 89.
+  return Math.max(1, Math.floor(Math.round(pages * (1 - previewPct / 100) * creditsPerPage * 1e6) / 1e6));
 }
 
 /** The rule 32 live example: words → standard pages → credits → naira. */
 export function priceExample(
   words: number,
-  rules: { wordsPerPage: number; creditsPerPage: number; creditNaira: number },
+  rules: { wordsPerPage: number; creditsPerPage: number; creditNaira: number; previewPct?: number },
 ) {
   const pages = Math.ceil(words / rules.wordsPerPage);
-  const credits = priceForPages(pages, rules.creditsPerPage);
+  const credits = priceForPages(pages, rules.creditsPerPage, rules.previewPct);
   return { pages, credits, naira: credits * rules.creditNaira };
 }
 
