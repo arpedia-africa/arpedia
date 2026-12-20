@@ -60,6 +60,9 @@ grant execute on function pg_temp.as_user(text, interval) to authenticated;
 create table pg_temp.ids (k text primary key, id uuid);
 grant all on pg_temp.ids to authenticated;
 
+-- The rules version in force when the test starts (pricing v2 made it more than 1).
+select set_config('t.v', (select max(version)::text from public.pricing_rule_versions), true);
+
 set local role authenticated;
 
 -- ─── Step-ups ───────────────────────────────────────────────────────────────
@@ -79,44 +82,44 @@ select throws_ok($$select public.verify_stepup('pricing_rules')$$, '42501', null
 
 -- ─── Pricing rules ──────────────────────────────────────────────────────────
 select pg_temp.as_user('16000000-0000-4000-a000-000000000004');
-select is((public.get_pricing_rules() ->> 'version')::int, 1, 'Finance reads the rules (version 1)');
+select is((public.get_pricing_rules() ->> 'version')::int, current_setting('t.v')::int, 'Finance reads the rules (current version)');
 select is((public.get_pricing_rules() ->> 'can_save')::boolean, false, 'Finance cannot save rules');
 select ok((public.preview_pricing_rules('{"credits_per_page": 0.6}') ->> 'books_changed')::int >= 1,
   'Finance previews a change: book prices move');
-select throws_ok($$select public.save_pricing_rules('{"credits_per_page": 0.6}', 1, null)$$, '42501', null,
+select throws_ok($$select public.save_pricing_rules('{"credits_per_page": 0.6}', current_setting('t.v')::int, null)$$, '42501', null,
   'Finance cannot save pricing rules');
 select pg_temp.as_user('16000000-0000-4000-a000-000000000005');
 select throws_ok($$select public.get_pricing_rules()$$, '42501', null, 'a Publisher cannot open pricing rules');
 
 select pg_temp.as_user('16000000-0000-4000-a000-000000000001');
-select throws_ok($$select public.save_pricing_rules('{"credits_per_page": 0.6}', 1, null)$$, 'P0001',
+select throws_ok($$select public.save_pricing_rules('{"credits_per_page": 0.6}', current_setting('t.v')::int, null)$$, 'P0001',
   'stepup_expired', 'saving without a fresh code fails');
 select throws_ok(format($$select public.save_pricing_rules('{"credits_per_page": 0.6}', 0, %L)$$,
   (select id from pg_temp.ids where k = 's1')), 'P0001', 'rules_changed', 'a stale version is refused');
-select throws_ok(format($$select public.save_pricing_rules('{"author_rate_kobo": 300}', 1, %L)$$,
-  (select id from pg_temp.ids where k = 's1')), 'P0001', 'plan_check_failed',
+select throws_ok(format($$select public.save_pricing_rules('{"author_rate_kobo": 1500}', %s, %L)$$,
+  current_setting('t.v'), (select id from pg_temp.ids where k = 's1')), 'P0001', 'plan_check_failed',
   'a plan with margin at or below zero cannot be saved');
-select throws_ok(format($$select public.save_pricing_rules('{"words_per_page": 5}', 1, %L)$$,
-  (select id from pg_temp.ids where k = 's1')), 'P0001', 'bad_rules', 'out-of-range rules are refused');
-insert into pg_temp.ids select 'r2', (public.save_pricing_rules('{"credits_per_page": 0.6}', 1,
+select throws_ok(format($$select public.save_pricing_rules('{"words_per_page": 5}', %s, %L)$$,
+  current_setting('t.v'), (select id from pg_temp.ids where k = 's1')), 'P0001', 'bad_rules', 'out-of-range rules are refused');
+insert into pg_temp.ids select 'r2', (public.save_pricing_rules('{"credits_per_page": 0.6}', current_setting('t.v')::int,
   (select id from pg_temp.ids where k = 's1')) ->> 'id')::uuid;
-select is((select version from public.pricing_rule_versions where id = (select id from pg_temp.ids where k = 'r2')), 2,
-  'saved as version 2');
+select is((select version from public.pricing_rule_versions where id = (select id from pg_temp.ids where k = 'r2')), current_setting('t.v')::int + 1,
+  'saved as the next version');
 select is((select effective_at from public.pricing_rule_versions where id = (select id from pg_temp.ids where k = 'r2')),
   (date_trunc('day', now() at time zone 'Africa/Lagos') + interval '1 day') at time zone 'Africa/Lagos',
   'effective at the next 00:00 WAT');
-select is((public.get_pricing_rules() -> 'active' -> 'rules' ->> 'credits_per_page')::numeric, 0.5,
+select is((public.get_pricing_rules() -> 'active' -> 'rules' ->> 'credits_per_page')::numeric, 0.4,
   'the rules in effect do not change mid-day');
-select throws_ok(format($$select public.save_pricing_rules('{"credits_per_page": 0.7}', 2, %L)$$,
-  (select id from pg_temp.ids where k = 's1')), 'P0001', 'stepup_expired', 'a step-up works only once');
+select throws_ok(format($$select public.save_pricing_rules('{"credits_per_page": 0.7}', %s, %L)$$,
+  (current_setting('t.v')::int + 1), (select id from pg_temp.ids where k = 's1')), 'P0001', 'stepup_expired', 'a step-up works only once');
 select is((select count(*)::int from public.audit_log where action = 'pricing_rules.save'
            and object_id = (select id from pg_temp.ids where k = 'r2')::text), 1, 'the save is audited');
 
 -- A second Super admin who loaded version 1 gets "Rules changed by Sa One".
 select pg_temp.as_user('16000000-0000-4000-a000-000000000002');
 insert into pg_temp.ids values ('s2', public.verify_stepup('pricing_rules'));
-select throws_ok(format($$select public.save_pricing_rules('{"credits_per_page": 0.7}', 1, %L)$$,
-  (select id from pg_temp.ids where k = 's2')), 'P0001', 'rules_changed',
+select throws_ok(format($$select public.save_pricing_rules('{"credits_per_page": 0.7}', %s, %L)$$,
+  current_setting('t.v'), (select id from pg_temp.ids where k = 's2')), 'P0001', 'rules_changed',
   'two Super admins saving at once: the second save fails');
 
 -- Undo before the effective time.
@@ -124,7 +127,7 @@ select pg_temp.as_user('16000000-0000-4000-a000-000000000001');
 select lives_ok(format($$select public.cancel_pricing_rules(%L)$$, (select id from pg_temp.ids where k = 'r2')),
   'Undo works before the effective time');
 select is((public.get_pricing_rules() -> 'scheduled'), 'null'::jsonb, 'nothing is scheduled after Undo');
-select is((public.get_pricing_rules() ->> 'version')::int, 1, 'the version goes back to 1');
+select is((public.get_pricing_rules() ->> 'version')::int, current_setting('t.v')::int, 'the version goes back');
 
 -- Save again (version 3) and let it fall due.
 insert into pg_temp.ids values ('s3', null);
@@ -136,26 +139,26 @@ update public.staff_stepups set verified_at = now() - interval '6 minutes'
   where id = (select id from pg_temp.ids where k = 's2');
 set local role authenticated;
 select pg_temp.as_user('16000000-0000-4000-a000-000000000002');
-select throws_ok(format($$select public.save_pricing_rules('{"credits_per_page": 0.6}', 1, %L)$$,
-  (select id from pg_temp.ids where k = 's2')), 'P0001', 'stepup_expired', 'a step-up expires after 5 minutes');
+select throws_ok(format($$select public.save_pricing_rules('{"credits_per_page": 0.6}', %s, %L)$$,
+  current_setting('t.v'), (select id from pg_temp.ids where k = 's2')), 'P0001', 'stepup_expired', 'a step-up expires after 5 minutes');
 select pg_temp.as_user('16000000-0000-4000-a000-000000000002', '30 seconds');
 update pg_temp.ids set id = public.verify_stepup('pricing_rules') where k = 's3';
-insert into pg_temp.ids select 'r3', (public.save_pricing_rules('{"credits_per_page": 0.6}', 1,
+insert into pg_temp.ids select 'r3', (public.save_pricing_rules('{"credits_per_page": 0.6}', current_setting('t.v')::int,
   (select id from pg_temp.ids where k = 's3')) ->> 'id')::uuid;
-select is((select version from public.pricing_rule_versions where id = (select id from pg_temp.ids where k = 'r3')), 3,
-  'the next save is version 3');
+select is((select version from public.pricing_rule_versions where id = (select id from pg_temp.ids where k = 'r3')), current_setting('t.v')::int + 2,
+  'the next save skips the undone version');
 
 reset role;
 update public.pricing_rule_versions set effective_at = now() - interval '1 minute'
   where id = (select id from pg_temp.ids where k = 'r3');
 select ok(public.apply_pricing_rules() >= 1, 'the 00:00 WAT job reprices live books');
-select is((select price_credits from public.book_revisions where id = '16000000-0000-4000-d000-000000000001'), 150,
-  'price = ceil(250 pages × 0.6) = 150');
+select is((select price_credits from public.book_revisions where id = '16000000-0000-4000-d000-000000000001'), 135,
+  'price = floor(250 pages × 0.9 × 0.6) = 135');
 select is((select array_agg(price_credits order by ord) from public.chapters
-           where revision_id = '16000000-0000-4000-d000-000000000001'), array[0, 60, 90],
+           where revision_id = '16000000-0000-4000-d000-000000000001'), array[0, 54, 81],
   'chapter prices spread by pages and sum to the price');
 select is((select new_credits from public.book_price_history where book_id = '16000000-0000-4000-c000-000000000001'
-           order by id desc limit 1), 150, 'the change is in the price history');
+           order by id desc limit 1), 135, 'the change is in the price history');
 select isnt((select applied_at from public.pricing_rule_versions where id = (select id from pg_temp.ids where k = 'r3')),
   null, 'the row is marked applied');
 select is(public.apply_pricing_rules(), 0, 'the job does nothing twice');

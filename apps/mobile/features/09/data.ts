@@ -446,7 +446,7 @@ export function updatedAgo(ms: number) {
 }
 
 /** "≈ 1½ books": about how many books a pack buys, to the nearest half book. */
-export function booksLabel(credits: number, bookPrice = 125) {
+export function booksLabel(credits: number, bookPrice = 90) {
   const halves = Math.floor((credits / bookPrice) * 2);
   if (halves < 1) return 'Less than a book';
   const whole = Math.floor(halves / 2);

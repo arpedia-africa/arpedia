@@ -60,7 +60,7 @@ grant execute on function pg_temp.as_author(), pg_temp.as_service(), pg_temp.as_
 
 -- Expected values worked out as the owner (the helpers are not granted to authors).
 create temp table expect as
-select (public._rules() ->> 'author_rate_kobo')::int as rate,
+select (public._rules() ->> 'author_rate_kobo')::numeric as rate,
        public._payout_date(public._cycle_end(date_trunc('month', now() at time zone 'Africa/Lagos')::date),
                            20, 10) as open_date;
 grant select on expect to authenticated, service_role;
@@ -71,7 +71,7 @@ select is(public.studio_home() ->> 'payout_account_status', 'not_set', 'no bank 
 select is((public.studio_home() ->> 'min_payout_kobo')::bigint, 200000::bigint, 'home minimum follows settings');
 select is((public.studio_earnings() ->> 'min_payout_kobo')::bigint, 200000::bigint,
   'earnings minimum follows settings');
-select is((public.studio_earnings() ->> 'kobo_per_credit')::int,
+select is((public.studio_earnings() ->> 'kobo_per_credit')::numeric,
   (select rate from expect), 'kobo per credit is the author rate');
 select results_eq($$select (h ->> 'hold_days')::int, (h ->> 'payout_day')::int
                     from (select public.studio_home() h) x$$,

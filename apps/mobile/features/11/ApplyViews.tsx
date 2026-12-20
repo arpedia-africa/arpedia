@@ -58,9 +58,9 @@ export function BecomeAuthorView({ onBack, notice }: { onBack?: () => void; noti
           />
           <Callout tone="brand">
             <Text size={13.5} weight={700}>
-              You earn ₦1.60 for every credit readers spend on your books.
+              You earn about ₦11.11 for every credit readers spend on your books.
             </Text>{' '}
-            A 250-page book is 125 credits, so each full read pays you ₦200.
+            A 250-page book is 90 credits, so each full read pays you ₦1,000.
           </Callout>
           <Callout tone="quiet">
             Have ready: a short bio, a writing sample (up to 10 pages) and your bank details for payouts.
@@ -458,8 +458,8 @@ export function Apply4View({
         >
           <KeyValue rows={rows} />
           <AgreeRow value={agree} onChange={onAgree}>
-            I own the rights to what I publish, and I agree to the Arpedia author terms: I earn ₦1.60 for
-            every credit readers spend on my books.
+            I own the rights to what I publish, and I agree to the Arpedia author terms: I earn about ₦11.11
+            for every credit readers spend on my books.
           </AgreeRow>
           {missing ? <Callout tone="warn">{missing}</Callout> : null}
         </View>

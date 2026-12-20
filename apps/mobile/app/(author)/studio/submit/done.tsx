@@ -94,7 +94,7 @@ export default function SubmitDone() {
           k: `${num(d?.words ?? 0)} words → ${num(d?.pages ?? 0)} pages`,
           v: `${num(price)} credits (₦${num(creditsToNaira(price))})`,
         }}
-        earn={`₦1.60 a credit · ${formatKobo(perReadEarningKobo(price))} a full read`}
+        earn={`₦11.11 a credit · ${formatKobo(perReadEarningKobo(price))} a full read`}
         submittedOn={submittedOn}
         steps={copy.steps}
         onClose={done}

@@ -151,7 +151,7 @@ const steps = (at: number) =>
 
 const num = (n: number) => n.toLocaleString('en-NG');
 
-/** "About 62,500 words · 250 pages. Readers pay about 125 credits (₦375)." The Worker has the final say. */
+/** "About 62,500 words · 250 pages. Readers pay about 90 credits (₦1,800)." The Worker has the final say. */
 const hintLine = (out: ConvertOutcome) =>
   out.converted
     ? `About ${num(out.hints.words)} words · ${num(Math.ceil(out.hints.pages))} pages. Readers pay about ` +

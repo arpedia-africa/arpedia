@@ -217,7 +217,7 @@ export function TopUpSection({
   if (mode !== 'plan' || !pick) {
     return (
       <Section>
-        <Head title="Top up" note="₦3 a credit · for subscribers" />
+        <Head title="Top up" note="₦20 a credit · for subscribers" />
         <Inset>
           <Callout tone="quiet">
             {mode === 'paused'
@@ -232,7 +232,7 @@ export function TopUpSection({
   const cap = plan ? plan.total_credits : null;
   return (
     <Section>
-      <Head title="Top up" note="₦3 a credit · for subscribers" />
+      <Head title="Top up" note="₦20 a credit · for subscribers" />
       <Inset>
         <View accessibilityRole="radiogroup" style={{ gap: s(10) }}>
           {packs.map((p) => (
@@ -331,13 +331,13 @@ export function BuySection({
       <Group>
         <Cell
           title="Books"
-          sub={`Half a credit a page · a 250-page book is ${n(bookPrice)}`}
+          sub={`First 10% free · a 250-page book is ${n(bookPrice)}`}
           trail={trail('All at once or as you read')}
         />
         <Cell title="Messages to authors" sub="Replies are free" trail={trail(`${messageCost} each`, true)} />
         <Cell
           title="Tips"
-          sub="₦1.60 of each credit reaches the author"
+          sub="About ₦11 of each credit reaches the author"
           trail={trail(`From ${tipFrom}`, true)}
         />
         <Cell title="Gifts" sub="A book for a friend" trail={trail('Book price')} />

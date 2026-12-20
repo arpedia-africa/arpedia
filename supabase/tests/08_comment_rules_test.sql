@@ -76,7 +76,7 @@ select throws_ok($$select public.send_author_message('80860000-0000-4000-a000-00
   'a Hide word refuses a paid message');
 select is(public._balance('80860000-0000-4000-a000-000000000001'), 20, 'and nothing is charged');
 select is((public.send_author_message('80860000-0000-4000-a000-000000000002',
-  '80860000-0000-4000-f000-000000000002', 'Kiss me, Ifeoma') ->> 'balance')::int, 15,
+  '80860000-0000-4000-f000-000000000002', 'Kiss me, Ifeoma') ->> 'balance')::int, 19,
   'an adult''s Warn word in the Sexual category is sent');
 
 select pg_temp.as_user('80860000-0000-4000-a000-000000000003');
@@ -86,7 +86,7 @@ select throws_ok($$select public.send_author_message('80860000-0000-4000-a000-00
   'the same message from a reader under 18 is refused');
 select is(public._balance('80860000-0000-4000-a000-000000000003'), 20, 'without a charge');
 select is((public.send_author_message('80860000-0000-4000-a000-000000000002',
-  '80860000-0000-4000-f000-000000000004', 'Loved chapter two') ->> 'balance')::int, 15,
+  '80860000-0000-4000-f000-000000000004', 'Loved chapter two') ->> 'balance')::int, 19,
   'a clean message from the minor goes through');
 
 select * from finish();

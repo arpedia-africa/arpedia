@@ -174,7 +174,7 @@ export default function Credits() {
         onRedeem={doRedeem}
       />
       <BuySection
-        bookPrice={plans.data?.avg_book_price_credits ?? 125}
+        bookPrice={plans.data?.avg_book_price_credits ?? 90}
         messageCost={first?.message_cost ?? 5}
         tipFrom={first?.tip_presets.length ? Math.min(...first.tip_presets) : 10}
       />
