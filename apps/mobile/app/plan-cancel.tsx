@@ -18,6 +18,7 @@ import {
 } from '../features/09/data';
 import { Foot, OfflineNote, SubPad } from '../features/09/parts';
 import { CancelHero, CancelSummary } from '../features/09/PlanViews';
+import { storeText } from '../features/09/storeCopy';
 
 type Months = '1' | '2' | '3';
 
@@ -52,11 +53,21 @@ export default function PlanCancel() {
   const openStore = () => {
     if (sub) void Linking.openURL(manageUrl(sub));
   };
+  // Cancelling happens in the store: cancel_confirmed fires when the plan comes back without renewal.
+  const cancelling = useRef(false);
   const cancel = () => {
     track('cancel_started');
+    cancelling.current = true;
     openStore();
   };
-  const cancelLabel = web ? 'Cancel on the web' : 'Cancel in Google Play';
+  useEffect(() => {
+    if (!cancelling.current || !sub) return;
+    if (sub.status === 'cancelled' || !sub.auto_renew) {
+      cancelling.current = false;
+      track('cancel_confirmed', { plan: sub.plan.code, store: sub.store });
+    }
+  }, [sub, track]);
+  const cancelLabel = web ? 'Cancel on the web' : storeText('Cancel in Google Play');
 
   if (!d) {
     if (q.isError) {
@@ -123,7 +134,7 @@ export default function PlanCancel() {
         footer={
           <Foot>
             <Btn
-              label={web ? 'Resume plan' : 'Resume in Google Play'}
+              label={web ? 'Resume plan' : storeText('Resume in Google Play')}
               block
               loading={resume.isPending}
               disabled={web && !online}
@@ -223,7 +234,7 @@ export default function PlanCancel() {
             <Segmented options={options} value={months} onChange={setMonths} />
           </View>
           <Text size={13.5} color="ink2" style={{ lineHeight: s(13.5) * 1.45 }}>
-            {`Billing stops and starts again on ${longDayMonth(resumeOn)}. Your credits, rollover and library stay exactly as they are.${web ? '' : ' You’ll confirm the pause in Google Play.'}`}
+            {`Billing stops and starts again on ${longDayMonth(resumeOn)}. Your credits, rollover and library stay exactly as they are.${web ? '' : storeText(' You’ll confirm the pause in Google Play.')}`}
           </Text>
           <CancelSummary
             plan={bal?.plan ?? 0}

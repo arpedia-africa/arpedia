@@ -5,6 +5,8 @@
 #   halt         stop the production rollout
 # Needs repo secrets: ANDROID_UPLOAD_KEYSTORE (base64), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
 # ANDROID_KEY_PASSWORD, PLAY_SERVICE_ACCOUNT_JSON (base64), plus EXPO_PUBLIC_* variables.
+# Push: FIREBASE_GOOGLE_SERVICES_JSON (the google-services.json, raw or base64) is written outside the
+# checkout before `expo prebuild`; EXPO_PUBLIC_PUSH=1 only when it has a client for com.arpedia.reader.
 # Approval (flow 17 rule 13): production and halt run in the `production` environment (add the
 # owner as a required reviewer there when the plan allows it) and only for logins listed in the
 # RELEASE_APPROVERS variable (comma-separated), so nobody else can start a rollout.
@@ -39,6 +41,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: release
+    env:
+      EXPO_PUBLIC_APP_ENV: production
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+      EXPO_PUBLIC_CHAT_URL: ${{ vars.EXPO_PUBLIC_CHAT_URL }}
+      EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.SENTRY_DSN_MOBILE }}
+      EXPO_PUBLIC_POSTHOG_KEY: ${{ secrets.POSTHOG_KEY }}
+      EXPO_PUBLIC_POSTHOG_HOST: ${{ secrets.POSTHOG_HOST }}
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+      EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: ${{ secrets.REVENUECAT_ANDROID_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -56,6 +69,20 @@ jobs:
           bundler-cache: true
           working-directory: apps/mobile
       - run: pnpm install --frozen-lockfile
+      - name: Production app settings
+        shell: bash
+        run: |
+          missing=()
+          for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY EXPO_PUBLIC_API_URL \
+            EXPO_PUBLIC_CHAT_URL EXPO_PUBLIC_SENTRY_DSN EXPO_PUBLIC_POSTHOG_KEY \
+            EXPO_PUBLIC_POSTHOG_HOST EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID \
+            EXPO_PUBLIC_REVENUECAT_ANDROID_KEY; do
+            if [ -z "${!name}" ]; then missing+=("$name"); fi
+          done
+          if [ ${#missing[@]} -ne 0 ]; then
+            printf '::error::Missing production app settings: %s\n' "${missing[*]}"
+            exit 1
+          fi
       - name: Signing files
         working-directory: apps/mobile
         env:
@@ -64,19 +91,30 @@ jobs:
         run: |
           echo "$KEYSTORE" | base64 -d > upload.keystore
           echo "$PLAY_JSON" | base64 -d > play.json
+      - name: Firebase file
+        working-directory: apps/mobile
+        env:
+          FIREBASE_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
+        run: |
+          f="$RUNNER_TEMP/google-services.json"
+          if [ -n "$FIREBASE_JSON" ]; then
+            case "$FIREBASE_JSON" in
+              \{*) printf '%s' "$FIREBASE_JSON" > "$f" ;;
+              *) printf '%s' "$FIREBASE_JSON" | base64 -d > "$f" ;;
+            esac
+          fi
+          echo "GOOGLE_SERVICES_JSON=$f" >> "$GITHUB_ENV"
+          push=$(GOOGLE_SERVICES_JSON="$f" node plugins/google-services.js com.arpedia.reader)
+          echo "EXPO_PUBLIC_PUSH=$push" >> "$GITHUB_ENV"
+          if [ "$push" = 1 ]; then echo "Push on"; else echo "::warning::No Firebase client for com.arpedia.reader: this build has no push"; fi
       - name: Build and upload to Play internal
         working-directory: apps/mobile
         env:
-          ANDROID_KEYSTORE_PATH: upload.keystore
+          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/apps/mobile/upload.keystore
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          PLAY_JSON_KEY_PATH: play.json
-          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
-          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
-          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
-          EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
-          EXPO_PUBLIC_POSTHOG_KEY: ${{ vars.EXPO_PUBLIC_POSTHOG_KEY }}
+          PLAY_JSON_KEY_PATH: ${{ github.workspace }}/apps/mobile/play.json
         run: bundle exec fastlane android internal
       - name: Keep the bundle for preflight
         uses: actions/upload-artifact@v4
@@ -87,7 +125,7 @@ jobs:
       - name: Remove signing files
         if: always()
         working-directory: apps/mobile
-        run: rm -f upload.keystore play.json
+        run: rm -f upload.keystore play.json "$RUNNER_TEMP/google-services.json"
 
   promote:
     if: github.event_name == 'workflow_dispatch' && inputs.lane != 'internal'
@@ -121,7 +159,7 @@ jobs:
       - name: fastlane android ${{ inputs.lane }}
         working-directory: apps/mobile
         env:
-          PLAY_JSON_KEY_PATH: play.json
+          PLAY_JSON_KEY_PATH: ${{ github.workspace }}/apps/mobile/play.json
           LANE: ${{ inputs.lane }}
           PERCENT: ${{ inputs.percent }}
         run: |

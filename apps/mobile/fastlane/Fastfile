@@ -5,8 +5,8 @@
 # Android signing (v25 upload key; never committed):
 #   ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #   PLAY_JSON_KEY_PATH (Play service account)
-# iOS (partner team, once the Apple account is added):
-#   APPLE_TEAM_ID, MATCH_PASSWORD, MATCH_GIT_BASIC_AUTHORIZATION, APP_STORE_CONNECT_API_KEY_PATH
+# iOS (Ahuva Limited's Apple team): APPLE_TEAM_ID, APP_STORE_CONNECT_API_KEY_PATH (fastlane's JSON key
+#   file: key_id, issuer_id, key). Optional: MATCH_PASSWORD, MATCH_GIT_BASIC_AUTHORIZATION to sign from match.
 
 default_platform(:android)
 
@@ -71,6 +71,11 @@ platform :android do
       next code
     end
     expo_prebuild("android")
+    gradle_file = File.expand_path("../android/app/build.gradle", __dir__)
+    source = File.read(gradle_file)
+    updated = source.sub(/^([ \t]*versionCode[ \t]+)\d+[ \t]*$/, "\\1#{code}")
+    UI.user_error!("Could not set Android versionCode in generated build.gradle") if updated == source && !source.match?(/^[ \t]*versionCode[ \t]+#{code}[ \t]*$/)
+    File.write(gradle_file, updated)
     keystore = File.expand_path(ENV.fetch("ANDROID_KEYSTORE_PATH"))
     gradle(
       project_dir: "android",
@@ -142,19 +147,36 @@ platform :ios do
   end
 
   desc "Signed build uploaded to TestFlight"
+  # Signing: with MATCH_PASSWORD set, certificates come from the match repo. Without it, Xcode's
+  # automatic signing manages the certificate and profile through the App Store Connect API key
+  # (the key needs the Admin role). The build number is one above TestFlight's newest.
   lane :beta do
+    UI.user_error!("APP_STORE_CONNECT_API_KEY_PATH is required") unless ENV["APP_STORE_CONNECT_API_KEY_PATH"]
     expo_prebuild("ios")
     setup_ci if is_ci
-    api_key = app_store_connect_api_key(key_filepath: ENV["APP_STORE_CONNECT_API_KEY_PATH"]) if ENV["APP_STORE_CONNECT_API_KEY_PATH"]
-    match(
-      type: "appstore",
-      app_identifier: "africa.arpedia.reader",
-      git_url: "https://github.com/arpedia-africa/certificates.git",
-      team_id: ENV.fetch("APPLE_TEAM_ID"),
-      readonly: is_ci,
-      api_key: api_key,
-    )
-    gym(workspace: "ios/Arpedia.xcworkspace", scheme: "Arpedia", export_method: "app-store", clean: true)
+    key_path = File.expand_path(ENV["APP_STORE_CONNECT_API_KEY_PATH"])
+    api_key = app_store_connect_api_key(key_filepath: key_path)
+    team_id = ENV.fetch("APPLE_TEAM_ID")
+    build = (latest_testflight_build_number(api_key: api_key, app_identifier: "africa.arpedia.reader",
+                                            initial_build_number: 0) || 0) + 1
+    increment_build_number(xcodeproj: "ios/Arpedia.xcodeproj", build_number: build.to_s)
+    UI.message("iOS build number #{build}")
+    if ENV["MATCH_PASSWORD"]
+      match(type: "appstore", app_identifier: "africa.arpedia.reader",
+            git_url: "https://github.com/arpedia-africa/certificates.git", team_id: team_id,
+            readonly: is_ci, api_key: api_key)
+      gym(workspace: "ios/Arpedia.xcworkspace", scheme: "Arpedia", export_method: "app-store", clean: true)
+    else
+      key = JSON.parse(File.read(key_path))
+      p8 = File.join(Dir.tmpdir, "AuthKey_#{key['key_id']}.p8")
+      File.write(p8, key["key"])
+      auth = "-allowProvisioningUpdates -authenticationKeyPath #{p8} " \
+             "-authenticationKeyID #{key['key_id']} -authenticationKeyIssuerID #{key['issuer_id']}"
+      gym(workspace: "ios/Arpedia.xcworkspace", scheme: "Arpedia", export_method: "app-store", clean: true,
+          xcargs: "DEVELOPMENT_TEAM=#{team_id} CODE_SIGN_STYLE=Automatic #{auth}",
+          export_xcargs: auth,
+          export_options: { method: "app-store", teamID: team_id, signingStyle: "automatic" })
+    end
     upload(api_key: api_key)
   end
 
@@ -163,8 +185,11 @@ platform :ios do
     pilot(api_key: options[:api_key], skip_waiting_for_build_processing: true)
   end
 
-  desc "Submit the TestFlight build for App Store review (release is still manual)"
+  desc "Submit the newest TestFlight build for App Store review (release is still manual)"
   lane :release do
-    deliver(submit_for_review: true, automatic_release: false, force: true, skip_screenshots: true, skip_metadata: true)
+    api_key = app_store_connect_api_key(key_filepath: File.expand_path(ENV.fetch("APP_STORE_CONNECT_API_KEY_PATH")))
+    deliver(api_key: api_key, app_identifier: "africa.arpedia.reader", submit_for_review: true,
+            automatic_release: false, force: true, skip_binary_upload: true, skip_screenshots: true,
+            skip_metadata: true, precheck_include_in_app_purchases: false)
   end
 end

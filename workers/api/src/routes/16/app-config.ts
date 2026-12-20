@@ -35,6 +35,21 @@ async function load(env: Env): Promise<PublicConfig> {
   return cached.value;
 }
 
+/**
+ * Maintenance mode (rule 26, spec check 16-13), for the routes that must refuse while it is on:
+ * the same cached config the app reads. A config the Worker can't load counts as off, so a database
+ * blip never stops reading by itself.
+ */
+export async function maintenance(env: Env): Promise<{ on: boolean; message: string | null }> {
+  const cfg = await load(env).catch(() => null);
+  return cfg?.maintenance?.on
+    ? { on: true, message: cfg.maintenance.message ?? '' }
+    : { on: false, message: null };
+}
+
+/** Clears the per-isolate cache (tests). */
+export const resetConfigCache = () => void (cached = null);
+
 /** Same bucket as the database's _rollout_bucket: md5("<flag>:<user>"), first 8 hex digits, mod 100. */
 async function bucket(flag: string, userId: string): Promise<number> {
   const digest = await crypto.subtle.digest('MD5', new TextEncoder().encode(`${flag}:${userId}`));

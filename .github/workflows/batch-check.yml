@@ -1,0 +1,191 @@
+# Whole-batch device check on GitHub-hosted Android emulators (owner decision, 1 Dec: move builder B's
+# emulator testing off the coordinator's PC). One job builds the release APK (kit on, x86_64) from the
+# branch; then every flow 17 journey and every flow's own Maestro file runs on its own runner, in
+# parallel, with a fresh local stack: `tools/journeys/run.mjs` does the db reset, the staff steps and
+# the money check, exactly as on the local emulator.
+#   gh workflow run batch-check.yml -f ref=fix/app-batch-3            (everything, 375 and 320 dp)
+#   gh workflow run batch-check.yml -f ref=fix/app-batch-3 -f only="reader,03-unlock" -f widths=375
+# Results: the run summary (one row per check) and a "batch-<check>" artifact each (screenshots,
+# Maestro debug output, logcat, Worker logs).
+# The jobs' check runs attach to the commit the workflow runs from (main by default, or the
+# `--ref` branch). Merge when green counts every failed run on a PR's head, even one a later run
+# passed, so testing CI tools with `--ref <PR branch>` and a red check holds that PR until its next
+# commit (#199, #200 on 2 Dec).
+name: Batch check
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch to check (e.g. fix/app-batch-3)
+        required: true
+        default: fix/app-batch-3
+      only:
+        description: Comma-separated checks to run (journeys such as reader, or flow files such as 03-unlock); empty for all
+        required: false
+        default: ''
+      widths:
+        description: Widths in dp
+        required: false
+        default: '375,320'
+
+concurrency:
+  group: batch-check-${{ inputs.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      checks: ${{ steps.list.outputs.checks }}
+    steps:
+      - id: list
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          all='["reader","payg","community","author","account","00-kit","01-onboarding","02-discovery","03-unlock","04-reading","05-library","06-community","07-rooms","08-authors","09-credits","10-profile","11-author","13-earnings","14-trust"]'
+          if [ -n "$ONLY" ]; then
+            checks=$(printf '%s' "$ONLY" | jq -Rc 'split(",") | map(gsub("^ +| +$"; "")) | map(select(length > 0))')
+          else
+            checks="$all"
+          fi
+          echo "checks=$checks" >> "$GITHUB_OUTPUT"
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            /usr/local/share/powershell /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: pnpm install --frozen-lockfile
+      # The local stack's keys go into the app at build time (127.0.0.1 through adb reverse).
+      - name: Local stack keys for the build
+        run: |
+          pnpm exec supabase start -x studio,mailpit,imgproxy,vector,logflare,supavisor,realtime,storage-api,edge-runtime
+          node tools/dev-vars.mjs --phone
+      - name: Prebuild (CNG)
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_KIT: '1'
+        run: CI=1 npx expo prebuild --platform android --no-install
+      - name: Build release APK (x86_64, kit on)
+        working-directory: apps/mobile/android
+        env:
+          EXPO_PUBLIC_KIT: '1'
+          NODE_ENV: production
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: batch-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 3
+
+  check:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        check: ${{ fromJson(needs.plan.outputs.checks) }}
+    name: ${{ matrix.check }}
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            /usr/local/share/powershell /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Take the batch-check script from this workflow's commit (batch branches may predate it)
+        run: |
+          git fetch --depth=1 origin ${{ github.sha }}
+          git show ${{ github.sha }}:tools/batch-check.sh > tools/batch-check.sh
+          git show ${{ github.sha }}:tools/make-test-epub.mjs > tools/make-test-epub.mjs
+          git show ${{ github.sha }}:tools/journeys/run.mjs > tools/journeys/run.mjs
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Local stack (migrations + seed) and env files
+        run: |
+          pnpm exec supabase start -x studio,mailpit,imgproxy,vector,logflare,supavisor
+          node tools/dev-vars.mjs --phone
+      # One Worker at a time, each with its own inspector port (started together, the second failed
+      # with "Address already in use").
+      - name: Workers (chat :8788, then api :8787)
+        run: |
+          (cd workers/chat && npx wrangler dev --port 8788 --inspector-port 9231 --local > /tmp/chat.log 2>&1 &)
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8788/health && break; sleep 2; done
+          (cd workers/api && npx wrangler dev --port 8787 --inspector-port 9230 --local > /tmp/api.log 2>&1 &)
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8787/health && break; sleep 2; done
+          curl -sf http://127.0.0.1:8787/health || { echo 'api Worker did not start'; tail -40 /tmp/api.log; exit 1; }
+      - uses: actions/download-artifact@v4
+        with:
+          name: batch-apk
+          path: ${{ runner.temp }}
+      - name: Install Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: ${{ matrix.check }} on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_SERIAL: emulator-5554
+          CHECK: ${{ matrix.check }}
+          WIDTHS: ${{ inputs.widths }}
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          # More memory and cores: with the defaults the launcher stopped responding mid-test.
+          ram-size: 4096M
+          cores: 4
+          disable-animations: true
+          script: bash tools/batch-check.sh
+      - name: Summary
+        if: always()
+        run: |
+          { echo "### ${{ matrix.check }} (${{ job.status }})"; echo '```'; tail -60 .shots/batch-check.log 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: batch-${{ matrix.check }}
+          path: |
+            .shots/batch-check.log
+            .shots/journeys/**
+            .shots/maestro/**/*.png
+            .shots/maestro-debug/**
+            .shots/warmup.png
+            .shots/logcat.txt
+            /tmp/api.log
+            /tmp/chat.log
+          if-no-files-found: ignore
+          retention-days: 7

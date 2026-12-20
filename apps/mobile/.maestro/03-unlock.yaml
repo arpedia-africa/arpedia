@@ -1,16 +1,20 @@
 # Flow 03: sign in as Ngozi (840 credits, Quarterly), open Still Waters, Lagos, Unlock all,
-# see the toast and the Unlocked state. Opening the reader past 10% joins this flow with flow 04.
+# see the toast and the Unlocked state, then Start reading and go past the 10% preview (Done when 9).
 # Needs the local stack (Supabase + api Worker) behind the app, freshly reset (`pnpm db:reset`):
 # the first width unlocks the book, the next widths see it already unlocked.
 # Run: maestro test apps/mobile/.maestro/03-unlock.yaml -e WIDTH=375
 # All widths: node tools/maestro-widths.mjs apps/mobile/.maestro/03-unlock.yaml
 appId: com.arpedia.reader
 ---
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: 'Welcome back'
-    timeout: 90000
+# The first cold start on a slow hosted emulator sometimes never draws (2 Dec run): launch again once.
+- retry:
+    maxRetries: 1
+    commands:
+      - launchApp:
+          clearState: true
+      - extendedWaitUntil:
+          visible: 'Welcome back'
+          timeout: 90000
 - tapOn: 'you@example.com'
 - eraseText: 40
 - inputText: 'ngozi@example.com'
@@ -61,3 +65,34 @@ appId: com.arpedia.reader
 - assertNotVisible: 'Unlock all'
 - assertVisible: 'Start reading'
 - takeScreenshot: unlock-${WIDTH}-owned
+
+# Start reading: the owned book opens in the reader. Jump to Chapter 4 (about 20% of 15 chapters,
+# past the free 10%): the page shows, no preview-end card, nothing is charged again.
+- tapOn: 'Start reading'
+- extendedWaitUntil:
+    visible: 'Still Waters, Lagos'
+    timeout: 30000
+- extendedWaitUntil:
+    visible: '\d+%'
+    timeout: 30000
+- tapOn:
+    text: 'OK'
+    optional: true
+- takeScreenshot: unlock-${WIDTH}-reader
+# The middle of the page shows the reader's bars; they hide again after a few idle seconds.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn:
+          point: '50%,50%'
+      - tapOn: 'Chapters'
+      - extendedWaitUntil:
+          visible: 'Chapter 4'
+          timeout: 10000
+- tapOn: 'Chapter 4'
+- extendedWaitUntil:
+    visible: '(1[1-9]|[2-9]\d)%'
+    timeout: 30000
+- assertNotVisible: 'You.ve read the free .*'
+- assertNotVisible: 'Unlock all . .* credits'
+- takeScreenshot: unlock-${WIDTH}-past-preview

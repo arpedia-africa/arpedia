@@ -1,3 +1,4 @@
+import { mailFrom } from '../../lib/mail-from';
 import { createClient } from '@supabase/supabase-js';
 import { Hono } from 'hono';
 import type { Database, StaffRole } from '@arpedia/core';
@@ -62,7 +63,7 @@ async function sendInviteEmail(env: Env, to: string, name: string, role: StaffRo
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: 'Arpedia Admin <admin@arpedia.africa>',
+      ...mailFrom(env, 'Arpedia Admin <admin@arpedia.africa>'),
       to,
       subject: 'You’re invited to Arpedia Admin',
       text:

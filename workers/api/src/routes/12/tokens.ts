@@ -9,8 +9,9 @@ export interface UploadClaim {
   max: number;
   /** Expiry, seconds since the epoch. */
   exp: number;
-  /** 'get': read files under the prefix `k` (previews, desk downloads). Absent: one upload. */
-  use?: 'get';
+  /** 'get': read files under the prefix `k` (previews, desk downloads). 'statement': read the one
+   * statement PDF at `k` (flow 13). Absent: one upload. */
+  use?: 'get' | 'statement';
 }
 
 const enc = new TextEncoder();

@@ -4,7 +4,6 @@ import { naira } from '@arpedia/core';
 import { Icon } from '@/components/icon';
 import { guard } from '@/lib/money';
 import { serverSupabase } from '@/lib/supabase/server';
-import { ToastButton } from '../../books/[id]/book-menu';
 import { AUTO_VERIFY, day, dayTime, monthLabel, past } from '../../royalties/shared';
 import { BankReview } from './client';
 
@@ -24,6 +23,7 @@ interface Account {
   rejected_reason: string | null;
   document_requested_at: string | null;
   id_document_key: string | null;
+  id_document_uploaded_at: string | null;
   payouts_resume_at: string;
   created_at: string;
   queue: string[] | null;
@@ -54,9 +54,9 @@ export default async function BankAccountPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ done?: string }>;
+  searchParams: Promise<{ done?: string; document?: string }>;
 }) {
-  const [{ id }, { done }] = await Promise.all([params, searchParams]);
+  const [{ id }, { done, document: docState }] = await Promise.all([params, searchParams]);
   const { denied } = await guard('bank-accounts', 'Bank accounts');
   if (denied) return denied;
   const supabase = await serverSupabase();
@@ -176,9 +176,17 @@ export default async function BankAccountPage({
     <div className="file">
       <span>
         <b>ID document</b>
-        <small>Uploaded by the author</small>
+        <small>
+          {docState === 'failed'
+            ? 'Couldn’t open it. Try again.'
+            : a.id_document_uploaded_at
+              ? `Uploaded by the author ${day(a.id_document_uploaded_at)}`
+              : 'Uploaded by the author'}
+        </small>
       </span>
-      <ToastButton className="btn btn-g sm" label="Open" message="Opening the ID document in a new tab" />
+      <a className="btn btn-g sm" href={`/bank-accounts/${a.id}/document`} target="_blank" rel="noopener noreferrer">
+        Open
+      </a>
     </div>
   ) : (
     <span className="muted">

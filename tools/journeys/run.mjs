@@ -58,6 +58,33 @@ function sh(cmd, argv) {
   heartbeat();
 }
 
+/** Waits (up to 90 s) until the local REST API answers again after `db:reset`. */
+function restReady() {
+  const devNull = process.platform === 'win32' ? 'NUL' : '/dev/null';
+  // The anon key from the api Worker's .dev.vars (local stack only): without it the gateway answers
+  // 401 before the request reaches the database, which says nothing about readiness.
+  const vars = join(root, 'workers/api/.dev.vars');
+  const anon = existsSync(vars)
+    ? (readFileSync(vars, 'utf8')
+        .match(/^SUPABASE_ANON_KEY=(.+)$/m)?.[1]
+        ?.trim() ?? '')
+    : '';
+  const url = 'http://127.0.0.1:55321/rest/v1/genres?select=id&limit=1';
+  for (let i = 0; i < 45; i++) {
+    let code = '000';
+    try {
+      code = execSync(`curl -s -m 5 -o ${devNull} -w "%{http_code}" -H "apikey: ${anon}" "${url}"`, {
+        encoding: 'utf8',
+      }).trim();
+    } catch {
+      // not up yet
+    }
+    if (!['000', '502', '503'].includes(code)) return;
+    execSync(process.platform === 'win32' ? 'ping -n 3 127.0.0.1 > NUL' : 'sleep 2');
+  }
+  console.error('⚠ the local REST API still answers 503 after 90 s; seeding may fail');
+}
+
 /** The local api and chat Workers must answer, or every step fails in confusing ways. */
 function workersUp() {
   for (const port of [8787, 8788]) {
@@ -81,6 +108,9 @@ function runJourney(name, steps) {
       return false;
     }
     sh('pnpm', ['db:reset']);
+    // After a reset the REST API answers 503 for a few seconds while it reconnects; on slow machines
+    // (hosted CI) seeding then failed. Wait until it serves requests again.
+    restReady();
     // Seal the seed books into the api Worker's local R2 (the reader needs real chapter files).
     sh('node', ['tools/seed-reader-files.mjs']);
     // Staff checks look only at rows the journey wrote (seed rows are older).
@@ -93,7 +123,7 @@ function runJourney(name, steps) {
           mkdirSync(out, { recursive: true });
           // Values an earlier staff step wrote (the published book's id, price and naira).
           const vars = existsSync(varsFile) ? JSON.parse(readFileSync(varsFile, 'utf8')) : {};
-          sh('node', [
+          const argv = [
             'tools/maestro-widths.mjs',
             join(maestroDir, step.maestro),
             w,
@@ -101,7 +131,18 @@ function runJourney(name, steps) {
             serial,
             `--test-output-dir=${out}`,
             ...Object.entries(vars).map(([k, v]) => `--env=${k}=${v}`),
-          ]);
+          ];
+          const started = Date.now();
+          try {
+            sh('node', argv);
+          } catch (e) {
+            // On hosted emulators Maestro sometimes stops before its first command (driver not ready,
+            // 07-rooms on 2 Dec). No app check can fail that fast (the first one waits 90 s), so
+            // run the file once more. Any later failure is real and is not retried.
+            if (Date.now() - started > 20_000) throw e;
+            console.log('↻ Maestro stopped before running a step; trying once more');
+            sh('node', argv);
+          }
         } else {
           sh('node', step.node);
         }

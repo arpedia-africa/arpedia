@@ -15,8 +15,9 @@ import {
   type PillTone,
 } from '@arpedia/ui';
 import { HeroSub } from '../01/parts';
-import { everyLabel, n, type PlanJson, type SubscriptionJson } from './data';
+import { everyLabel, n, planPerMonth, planPrice, type PlanJson, type SubscriptionJson } from './data';
 import { Benefits, Legal, OfflineNote, OptionRow, OptionSkeleton } from './parts';
+import { storeText } from './storeCopy';
 
 // s-plans, s-checkout and s-plan-cancel (`node tools/screen.mjs s-plans s-checkout s-plan-cancel --css`).
 // `.sub-hero .hero__body`: padding-bottom 44.
@@ -75,7 +76,7 @@ export function PlanHero({
           ? `${sub.plan.name} · ${n(sub.plan.total_credits)} credits ${everyLabel(sub.plan.months)}`
           : loading
             ? ''
-            : 'Credits every period. Cancel anytime in Google Play.'
+            : storeText('Credits every period. Cancel anytime in Google Play.')
       }
       bodyStyle={{ paddingBottom: s(44) }}
     >
@@ -91,7 +92,7 @@ export function PlanHero({
   );
 }
 
-const perMonth = (p: PlanJson) => naira(Math.round(p.price_play_kobo / p.months));
+const perMonth = planPerMonth;
 
 /** The plan ladder (`.option-list` with radios): prices as Google Play charges them. */
 export function PlanOptions({
@@ -122,7 +123,7 @@ export function PlanOptions({
                     : undefined
               }
               sub={`${n(p.total_credits)} credits ≈ ${aboutBooks(p.total_credits)} ${aboutBooks(p.total_credits) === 1 ? 'book' : 'books'} · ${perMonth(p)} a month`}
-              trail={naira(p.price_play_kobo)}
+              trail={planPrice(p)}
               selected={p.code === selected}
               onPress={() => onSelect(p.code)}
             />
@@ -159,7 +160,7 @@ export function PlanBody({
         <Callout tone="warn">
           {sub.store === 'web'
             ? 'Update your payment method on your Arpedia web account.'
-            : 'Update your payment method in Google Play'}
+            : storeText('Update your payment method in Google Play')}
         </Callout>
       ) : null}
       {sub?.pending_plan ? (
@@ -174,7 +175,7 @@ export function PlanBody({
       <Benefits items={PLAN_BENEFITS} />
       <Callout tone="info">Books you unlock stay in your library for good, even if you cancel.</Callout>
       <Legal>
-        {`Renews automatically at the end of each period. Cancel anytime in ${sub?.store === 'web' ? 'your web account' : 'Google Play'}; your library, history and progress stay.${differs ? ' A switch takes effect at your next renewal, and this period’s credits stay as they are.' : ''}`}
+        {`Renews automatically at the end of each period. Cancel anytime in ${sub?.store === 'web' ? 'your web account' : storeText('Google Play')}; your library, history and progress stay.${differs ? ' A switch takes effect at your next renewal, and this period’s credits stay as they are.' : ''}`}
       </Legal>
     </>
   );
@@ -209,7 +210,7 @@ export function CheckoutHero({ plan, onBack }: { plan: PlanJson | null; onBack: 
           oneLine
           style={{ letterSpacing: s(44) * -0.03, lineHeight: s(44) }}
         >
-          {`Pay ${naira(plan.price_play_kobo)}`}
+          {`Pay ${planPrice(plan)}`}
         </Text>
       ) : (
         <Skeleton width={s(180)} height={44} radius={10} />
@@ -231,7 +232,7 @@ export function CheckoutSummary({ plan }: { plan: PlanJson | null }) {
       rows={[
         { k: `Credits ${everyLabel(plan.months)}`, v: n(plan.total_credits) },
         { k: 'About', v: `${books} ${books === 1 ? 'book' : 'books'} of 250 pages` },
-        { k: 'Today', v: naira(plan.price_play_kobo), total: true },
+        { k: 'Today', v: planPrice(plan), total: true },
       ]}
     />
   );
@@ -265,12 +266,12 @@ export function CheckoutBody({
       <CheckoutSummary plan={plan} />
       {unavailable ? (
         <>
-          <Callout tone="warn">Google Play is not responding. Try again</Callout>
+          <Callout tone="warn">{storeText('Google Play is not responding. Try again')}</Callout>
           <Btn label="Try again" variant="s" block onPress={onRetry} />
         </>
       ) : null}
       <Btn
-        label="Subscribe with Google Play"
+        label={storeText('Subscribe with Google Play')}
         icon="arrow"
         block
         loading={busy}
@@ -294,8 +295,9 @@ export function CheckoutBody({
         )}
       </View>
       <Legal>
-        One charge through Google Play, no other payment method. Reading access starts as soon as the store
-        confirms the purchase, and renews until you cancel in your Google Play account.
+        {storeText(
+          'One charge through Google Play, no other payment method. Reading access starts as soon as the store confirms the purchase, and renews until you cancel in your Google Play account.',
+        )}
       </Legal>
     </>
   );

@@ -12,7 +12,8 @@ const verify = new Hono<AppEnv>();
 
 const TOKEN = /^[0-9a-f]{48}$/;
 
-function page(title: string, body: string, form = '') {
+/** A small public page in the app's colours (also the appeal page, flow 14). */
+export function page(title: string, body: string, form = '') {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>${title} · Arpedia</title>
@@ -25,6 +26,8 @@ main{background:var(--card);border-radius:16px;padding:28px 24px;max-width:360px
 h1{font-size:22px;margin:0 0 8px}p{color:var(--sub);margin:0 0 20px}
 button{min-height:44px;width:100%;border:0;border-radius:12px;background:var(--accent);color:var(--on);
 font:600 16px system-ui,sans-serif;cursor:pointer}
+textarea{box-sizing:border-box;width:100%;min-height:140px;margin:0 0 16px;padding:12px;border-radius:12px;
+border:1px solid var(--sub);background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;resize:vertical}
 </style></head><body><main><h1>${title}</h1><p>${body}</p>${form}</main></body></html>`;
 }
 

@@ -82,6 +82,16 @@ export interface RevenueCatEvent {
 const RC_STORE: Record<string, NormalizedEvent['store']> = { PLAY_STORE: 'play', APP_STORE: 'app_store' };
 
 /**
+ * The Play product id as stored in `plans` / `topup_products`. RevenueCat names a Google Play
+ * subscription `<subscription id>:<base plan id>` (the app SDK and the webhook alike); one-time
+ * products have no suffix.
+ */
+export function storeProductId(id: string | null | undefined): string | undefined {
+  const v = id?.trim().split(':')[0];
+  return v || undefined;
+}
+
+/**
  * Map one RevenueCat webhook body. `app_user_id` is the Supabase user id (the app logs in to
  * RevenueCat with it). Prices arrive in the purchase currency; only NGN carries gross and fee.
  */
@@ -106,7 +116,7 @@ export function normalizeRevenueCat(body: { event?: RevenueCatEvent }): IngestIn
   const base = {
     user_id: userId,
     store,
-    product_id: e.product_id,
+    product_id: storeProductId(e.product_id),
     txn_id: e.transaction_id ?? undefined,
     original_txn_id: e.original_transaction_id ?? e.transaction_id ?? undefined,
   };
@@ -138,7 +148,7 @@ export function normalizeRevenueCat(body: { event?: RevenueCatEvent }): IngestIn
     case 'BILLING_ISSUE':
       return out('billing_issue');
     case 'PRODUCT_CHANGE':
-      return out('product_change', { new_product_id: e.new_product_id ?? undefined });
+      return out('product_change', { new_product_id: storeProductId(e.new_product_id) });
     case 'SUBSCRIPTION_PAUSED':
       return out('pause', { pause_until: iso(e.auto_resume_at_ms) });
     default:
@@ -246,6 +256,41 @@ export function normalizeFlutterwaveUnpaid(tx: FlutterwaveTx): IngestInput | Ign
       kind: ref.kind,
       ...(ref.kind === 'plan' ? { plan_code: ref.code } : { topup_code: ref.code }),
       gross_kobo: Math.round(tx.amount * 100),
+    },
+  };
+}
+
+/** A Flutterwave refund, as `GET /refunds/{id}` returns it (amounts in naira). */
+export interface FlutterwaveRefund {
+  id: number;
+  tx_id: number;
+  amount_refunded: number;
+  status: string;
+  created_at?: string;
+}
+
+/**
+ * A refund started outside the app, in the Flutterwave dashboard (spec check 09-13). Applied like a
+ * store refund: the paid share comes back off the purchase and its unspent credits are clawed back.
+ * `user_id` is the reader on our own transaction row for `tx_id`, never anything from the webhook.
+ * Keyed by refund id, so a redelivered notice changes nothing.
+ */
+export function normalizeFlutterwaveRefund(refund: FlutterwaveRefund, userId: string): IngestInput | Ignored {
+  if (!/^completed/.test(refund.status)) return { ignore: `refund ${refund.status}` };
+  const kobo = Math.round(refund.amount_refunded * 100);
+  if (!(kobo > 0)) return { ignore: 'refund amount' };
+  const at = refund.created_at ? new Date(refund.created_at) : new Date();
+  return {
+    provider: 'flutterwave',
+    eventId: `refund:${refund.id}`,
+    eventType: 'refund.completed',
+    occurredAt: (Number.isNaN(at.getTime()) ? new Date() : at).toISOString(),
+    normalized: {
+      type: 'refund',
+      user_id: userId,
+      store: 'web',
+      txn_id: String(refund.tx_id),
+      refund_kobo: kobo,
     },
   };
 }

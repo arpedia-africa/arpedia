@@ -2,17 +2,29 @@
 // release the keys a reader is entitled to (wrapped to the device's RSA-OAEP public key), and sign
 // short-lived links to the encrypted files. entitled_chapters runs with the reader's JWT, so the
 // database decides which chapters; the service role only reads the wrapped keys for those.
-import { keyLabel, LICENSE_DAYS, unwrapKey } from '@arpedia/core';
-import { Hono, type Context } from 'hono';
+import { keyLabel, licenceTerms, LICENSE_DAYS, unwrapKey } from '@arpedia/core';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { requireUser } from '../../auth';
 import { serviceDb } from '../../db';
 import type { AppEnv } from '../../env';
+import { keysLimitKey, overLimit } from '../../ratelimit';
 import { rpcError, userDb } from '../12/http';
 import { signUpload } from '../12/tokens';
+import { maintenance } from '../16/app-config';
 
 const reading = new Hono<AppEnv>();
 reading.use('*', requireUser);
+
+// Flow 16 rule 26 (spec check 16-13): maintenance mode blocks reading books that are not on the
+// phone. Keys and file links stop here; downloaded books keep their keys on the phone and open.
+const refuseInMaintenance: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const m = await maintenance(c.env);
+  if (m.on) return c.json({ error: 'maintenance', message: m.message }, 503);
+  await next();
+};
+reading.use('/keys', refuseInMaintenance);
+reading.use('/download', refuseInMaintenance);
 
 const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
 const unb64 = (s: string) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
@@ -64,6 +76,8 @@ const KeysBody = z.object({
   revision_id: z.guid(),
   device_id: z.guid(),
   chapter_uids: z.array(z.guid()).max(500).optional(),
+  /** Reading online (opening the book), not an offline download. */
+  online: z.boolean().optional(),
 });
 
 interface Bundle {
@@ -105,7 +119,7 @@ async function keyBundle(c: Context<AppEnv>, body: z.infer<typeof KeysBody>) {
   if (!device || device.revoked_at) return { error: { code: 'P0001', message: 'bad_device' } };
 
   const issued = Date.now();
-  const validUntil = issued + LICENSE_DAYS * DAY;
+  let validUntil = issued + LICENSE_DAYS * DAY;
   const lic = await db.rpc('worker_record_license', {
     p_user: c.var.user.sub,
     p_device: body.device_id,
@@ -113,7 +127,13 @@ async function keyBundle(c: Context<AppEnv>, body: z.infer<typeof KeysBody>) {
     p_revision: body.revision_id,
     p_valid_until: new Date(validUntil).toISOString(),
   });
-  if (lic.error) return { error: lic.error };
+  if (lic.error) {
+    // Flow 10 rule 31: past the download limit, reading online still works (short, unrecorded).
+    if (lic.error.code !== 'P0001' || lic.error.message !== 'device_limit') return { error: lic.error };
+    const terms = licenceTerms(issued, body.online ?? false, true);
+    if (terms === 'device_limit') return { error: lic.error };
+    validUntil = terms.validUntil;
+  }
 
   // 3. Unwrap with the master key, re-wrap to the device. Plain keys exist only in this request.
   const bundle = await db.rpc('worker_key_bundle', { p_revision: body.revision_id, p_chapter_uids: wanted });
@@ -158,6 +178,8 @@ async function sign(c: Context<AppEnv>, licence: object) {
 reading.post('/keys', async (c) => {
   const body = KeysBody.safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: 'bad_request' }, 400);
+  if (await overLimit(c.env.KEYS_LIMIT, keysLimitKey(c.get('user').sub, body.data.device_id)))
+    return c.json({ error: 'rate_limited' }, 429);
   const r = await keyBundle(c, body.data);
   if (r.error) return fail(c, r.error);
   return c.json({
@@ -176,6 +198,8 @@ const URL_TTL_MINUTES = 10;
 reading.post('/download', async (c) => {
   const body = DownloadBody.safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: 'bad_request' }, 400);
+  if (await overLimit(c.env.KEYS_LIMIT, keysLimitKey(c.get('user').sub, body.data.device_id)))
+    return c.json({ error: 'rate_limited' }, 429);
   const r = await keyBundle(c, body.data);
   if (r.error) return fail(c, r.error);
   if (body.data.scope === 'whole' && !r.allowed.all) return c.json({ error: 'not_owned' }, 403);

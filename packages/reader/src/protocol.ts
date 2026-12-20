@@ -55,6 +55,8 @@ export interface StartPosition {
   para_id?: string;
   /** Words into the paragraph. */
   offset?: number;
+  /** The saved chapter: where the book opens when neither the CFI nor the paragraph resolves (rule 11). */
+  chapter_uid?: string;
 }
 
 export interface DrawAnnotation {
@@ -63,6 +65,21 @@ export interface DrawAnnotation {
   color: HighlightColor;
   cfi_range: string;
   para_id: string | null;
+  /**
+   * Set when the annotation was made on another revision (rule 44): its CFI may point elsewhere, so
+   * the bundle re-anchors it from these when its section opens and answers `annotation.reanchored`.
+   */
+  anchor?: AnnotationAnchor;
+}
+
+/** The durable anchor (rule 41). */
+export interface AnnotationAnchor {
+  chapter_uid: string | null;
+  start_para_id: string | null;
+  start_char: number;
+  end_para_id: string | null;
+  end_char: number;
+  quote: string | null;
 }
 
 /** Height of the native card the page leaves room for at a gate (0 = no card, Auto-unlock on). */
@@ -98,6 +115,9 @@ export interface SelectionDetail {
   text: string;
   para_id_start: string | null;
   para_id_end: string | null;
+  /** Characters into the start / end paragraph (flow 04 rule 41: the durable anchor). */
+  start_char?: number;
+  end_char?: number;
   chapter_uid: string | null;
   rects: Rect[];
   page_rect: Rect;
@@ -158,6 +178,13 @@ export type WebToNative =
       };
     }
   | { type: 'log'; payload: { level: 'info' | 'warn'; message: string } }
+  /** An annotation from another revision found its place in this one (rule 44). */
+  | {
+      type: 'annotation.reanchored';
+      payload: Omit<AnnotationAnchor, 'quote'> & { id: string; cfi_range: string; moved: boolean };
+    }
+  /** The saved place no longer exists (an update moved it); the book opened nearby (rule 11). */
+  | { type: 'start.moved'; payload?: undefined }
   | {
       type: 'error';
       payload: {
@@ -193,9 +220,11 @@ const WEB_TYPES = new Set<string>([
   'selection',
   'selection.cleared',
   'annotation.tap',
+  'annotation.reanchored',
   'marker.tap',
   'search.result',
   'log',
+  'start.moved',
   'error',
 ]);
 

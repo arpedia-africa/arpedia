@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { TIP_DEFAULT, TIP_PRESETS, tipNaira } from '@arpedia/core';
+import { TIP_DEFAULT, tipNaira } from '@arpedia/core';
 import { Sheet, useToast } from '@arpedia/ui';
 import { supabase } from '@/lib/supabase';
+import { refreshCredits, useTipPresets } from '../09/data';
 import { useTrack } from './analytics';
 import { bookKey, type BookPageData } from './book';
 import { avatarTone } from './BookViews';
@@ -160,13 +161,18 @@ export function GiftSheet({
   );
 }
 
+/** Who a tip goes to: through a book (flow 03 rule 14), or straight from the author's profile (flow 08 rule 1). */
+export type TipTarget =
+  | { book: BookPageData; author?: undefined }
+  | { book?: undefined; author: { id: string; name: string | null; balance: number } };
+
 export function TipSheet({
   book: d,
+  author,
   open,
   onClose,
   onShort,
-}: {
-  book: BookPageData;
+}: TipTarget & {
   open: boolean;
   onClose: () => void;
   /** The balance doesn't cover the picked amount: show not-enough-credits or no-plan (rule 14). */
@@ -174,7 +180,10 @@ export function TipSheet({
 }) {
   const toast = useToast();
   const track = useTrack();
-  const [amount, setAmount] = useState<number>(TIP_DEFAULT);
+  const presets = useTipPresets();
+  // The launch default when staff kept it; else the middle amount.
+  const start = presets.includes(TIP_DEFAULT) ? TIP_DEFAULT : presets[Math.floor(presets.length / 2)]!;
+  const [amount, setAmount] = useState<number>(start);
   const [note, setNote] = useState('');
   const [key, setKey] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -182,28 +191,36 @@ export function TipSheet({
 
   useEffect(() => {
     if (!open) return;
-    setAmount(TIP_DEFAULT);
+    setAmount(start);
     setNote('');
     setError(null);
     setKey(Crypto.randomUUID());
+    // start follows the presets, which load once
   }, [open]);
 
   const send = useMutation({
     mutationFn: async () => {
-      const { data, error: e } = await supabase.rpc('tip_author', {
-        p_book: d.book.id,
-        p_credits: amount,
-        p_note: note,
-        p_key: key,
-      });
+      // No book on the profile: `tip_author_profile` tips the author directly (same presets and rules).
+      const { data, error: e } = d
+        ? await supabase.rpc('tip_author', { p_book: d.book.id, p_credits: amount, p_note: note, p_key: key })
+        : await supabase.rpc('tip_author_profile', {
+            p_author: author.id,
+            p_credits: amount,
+            p_note: note,
+            p_key: key,
+          });
       if (e) throw e;
       return data as { balance: number };
     },
     onSuccess: (r) => {
-      track('tip_sent', { book_id: d.book.id, credits: amount });
+      track(
+        'tip_sent',
+        d ? { book_id: d.book.id, credits: amount } : { author_id: author.id, credits: amount },
+      );
       onClose();
       toast({ message: `Tip sent · ${n(r.balance)} credits left` });
-      void qc.invalidateQueries({ queryKey: bookKey(d.book.id) });
+      if (d) void qc.invalidateQueries({ queryKey: bookKey(d.book.id) });
+      refreshCredits();
     },
     onError: (e) => {
       const { code } = rpcError(e);
@@ -212,7 +229,8 @@ export function TipSheet({
     },
   });
 
-  const first = (d.book.author.name ?? 'the author').split(' ')[0];
+  const first = ((d ? d.book.author.name : author.name) ?? 'the author').split(' ')[0];
+  const balance = d ? d.balance : author.balance;
   // A new amount is a new tap: it gets its own key.
   const pick = (v: number) => {
     setAmount(v);
@@ -229,12 +247,12 @@ export function TipSheet({
       sub={`₦${n(tipNaira(amount))} of ${n(amount)} credits reaches them with their monthly earnings`}
     >
       <TipBody
-        presets={TIP_PRESETS}
+        presets={presets}
         amount={amount}
         onAmount={pick}
         note={note}
         onNote={setNote}
-        onSend={() => (amount > d.balance ? onShort(amount) : send.mutate())}
+        onSend={() => (amount > balance ? onShort(amount) : send.mutate())}
         busy={send.isPending}
         error={error}
       />
