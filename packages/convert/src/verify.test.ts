@@ -73,8 +73,8 @@ describe('verifyPackage', () => {
     ]);
     expect(r.words).toBe(4000);
     expect(r.pages).toBe(16 + 1); // 4,000 ÷ 250 + one full-page image
-    expect(r.price).toBe(9);
-    expect(r.chapters.reduce((a, c) => a + c.priceCredits, 0)).toBe(9);
+    expect(r.price).toBe(6);
+    expect(r.chapters.reduce((a, c) => a + c.priceCredits, 0)).toBe(6);
     expect(r.chapters[0]!.priceCredits).toBe(0);
     expect(r.preview).toMatchObject({ chapter: 1, paragraph: 0, words: 300 });
     const html = r.chapters.flatMap((c) => c.blocks.map((b) => b.html)).join('');

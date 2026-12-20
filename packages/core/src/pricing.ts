@@ -44,7 +44,8 @@ export function bookPrice(pages: number): number {
 export const creditsToNaira = (credits: number) => credits * CREDIT_NAIRA;
 
 /** Author earning in kobo for credits spent, rounded to the kobo (90 credits = ₦1,000). */
-export const authorEarningKobo = (credits: number) => Math.round(Math.round(credits * AUTHOR_RATE * 1e8) / 1e6);
+export const authorEarningKobo = (credits: number) =>
+  Math.round(Math.round(credits * AUTHOR_RATE * 1e8) / 1e6);
 
 export interface SplitInput {
   title: string;

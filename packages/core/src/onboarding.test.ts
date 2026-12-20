@@ -78,7 +78,12 @@ describe('paywall maths', () => {
       ['standard_quarterly', 'Standard', 8550, 150, 3],
       ['standard_yearly', 'Standard', 32400, 150, 12],
     ]);
-    expect([...new Set(LAUNCH_PLANS.map((p) => p.name))]).toEqual(['Mini', 'Starter', 'Standard', 'Avid Reader']);
+    expect([...new Set(LAUNCH_PLANS.map((p) => p.name))]).toEqual([
+      'Mini',
+      'Starter',
+      'Standard',
+      'Avid Reader',
+    ]);
   });
   it('per-month labels: Standard is ₦3,000, ₦2,850, ₦2,700', () => {
     expect(LAUNCH_PLANS.filter((p) => p.tier === 'standard').map(perMonthNaira)).toEqual([3000, 2850, 2700]);

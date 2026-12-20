@@ -97,7 +97,11 @@ const screens = [
   { src: '/screens/interests.png', label: 'Your genres', alt: 'Choosing the genres you love' },
   { src: '/screens/goal.png', label: 'Reading goal', alt: 'Setting a yearly reading goal' },
   { src: '/screens/credits.png', label: 'Credits', alt: 'Credit balance and top-up prices in naira' },
-  { src: '/screens/plans.png', label: 'Plans', alt: 'Four plans, billed monthly, quarterly or yearly, with prices' },
+  {
+    src: '/screens/plans.png',
+    label: 'Plans',
+    alt: 'Four plans, billed monthly, quarterly or yearly, with prices',
+  },
   { src: '/screens/theme.png', label: 'Four colours', alt: 'Picking one of four app colours' },
   { src: '/screens/profile.png', label: 'Profile', alt: 'Your profile with books read and highlights' },
 ];
@@ -113,7 +117,13 @@ const plans = [
     credits: '150 credits a month',
     books: 'about 2 novels',
   },
-  { name: 'Avid Reader', price: '₦6,000', per: 'a month', credits: '300 credits a month', books: 'about 4 novels' },
+  {
+    name: 'Avid Reader',
+    price: '₦6,000',
+    per: 'a month',
+    credits: '300 credits a month',
+    books: 'about 4 novels',
+  },
 ];
 
 const genres = [
@@ -314,7 +324,8 @@ export default function Home() {
           ))}
         </div>
         <p className="h-fine" data-reveal>
-          Billed by Google Play, renewed until you cancel. Pay quarterly to save 5% or yearly to save 10%; credits still arrive every month. Credit packs from ₦500 for 25 credits.{' '}
+          Billed by Google Play, renewed until you cancel. Pay quarterly to save 5% or yearly to save 10%;
+          credits still arrive every month. Credit packs from ₦500 for 25 credits.{' '}
           <a href="/legal/refunds">Refund policy</a>
         </p>
       </section>

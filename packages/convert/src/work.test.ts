@@ -85,7 +85,7 @@ describe('applyFix', () => {
     const r = await applyFix(w, { op: 'remove_paragraph', chapter_uid: uid, para_id: w.anchors.ids[2]![0]! });
     expect(r.work.words).toBe(w.words - 800);
     expect(r.work.pages).toBe(Math.ceil(r.work.words / 250));
-    expect(r.work.price).toBe(Math.ceil(r.work.pages / 2));
+    expect(r.work.price).toBe(Math.max(1, Math.floor(Math.round(r.work.pages * 0.9 * 0.4 * 1e6) / 1e6)));
     expect(sum(r.work)).toBe(r.work.price);
     await expect(
       applyFix(r.work, { op: 'remove_paragraph', chapter_uid: uid, para_id: w.anchors.ids[2]![0]! }),

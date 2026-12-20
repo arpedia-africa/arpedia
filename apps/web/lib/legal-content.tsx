@@ -191,9 +191,10 @@ const Terms = () => (
     <h2>2. Plans, billing and reading credits</h2>
     <ul>
       <li>
-        A paid plan (Mini, Starter, Standard or Avid Reader, billed monthly, quarterly or yearly) gives you reading credits every month, also when you pay for several months at once. You use credits
-        to unlock books, either the whole book at once or chapter by chapter as you read. Every book has a
-        free preview of its first 10%. Prices are shown in the app and on our website, in Nigerian naira.
+        A paid plan (Mini, Starter, Standard or Avid Reader, billed monthly, quarterly or yearly) gives you
+        reading credits every month, also when you pay for several months at once. You use credits to unlock
+        books, either the whole book at once or chapter by chapter as you read. Every book has a free preview
+        of its first 10%. Prices are shown in the app and on our website, in Nigerian naira.
       </li>
       <li>
         A book costs 0.4 credits for every standard page (250 words) after its free preview, rounded down,
@@ -255,10 +256,11 @@ const Terms = () => (
     <p>
       Authors who publish on Arpedia confirm that they own or control the rights to what they upload and that
       it does not infringe anyone else&apos;s rights. Every upload is checked before it goes live and we may
-      decline or remove a book. Authors earn a fixed ₦11.11 for every credit readers spend on their books (₦1,000 for 90
-      credits), paid monthly under the Author Agreement shown to authors in the app. Earnings may be held or adjusted where
-      there is a rights dispute, fraud, or a legal requirement. Rights holders who believe their work is on
-      Arpedia without permission should follow our <a href="/legal/copyright">copyright notice process</a>.
+      decline or remove a book. Authors earn a fixed ₦11.11 for every credit readers spend on their books
+      (₦1,000 for 90 credits), paid monthly under the Author Agreement shown to authors in the app. Earnings
+      may be held or adjusted where there is a rights dispute, fraud, or a legal requirement. Rights holders
+      who believe their work is on Arpedia without permission should follow our{' '}
+      <a href="/legal/copyright">copyright notice process</a>.
     </p>
 
     <h2>6. Acceptable use</h2>

@@ -646,9 +646,9 @@ export function SubmitChaptersView({
           ]}
         />
         <Text size={13.5} color="ink2" style={{ lineHeight: s(13.5) * 1.45 }}>
-          Price is set by length, not by you: 0.4 credits a page after the free 10%, rounded down. Readers see the first 10%
-          free, then unlock the whole book or pay as they read, chapter by chapter. Either way the total is
-          the same.
+          Price is set by length, not by you: 0.4 credits a page after the free 10%, rounded down. Readers see
+          the first 10% free, then unlock the whole book or pay as they read, chapter by chapter. Either way
+          the total is the same.
         </Text>
       </View>
     </>
