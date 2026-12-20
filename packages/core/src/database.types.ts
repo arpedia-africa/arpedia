@@ -3616,14 +3616,14 @@ isOneToOne: false
                   ]
                 },"plans": {
                   Row: {
-                    "active": boolean,"badge": string | null,"bonus_credits": number,"code": string,"credits": number,"effective_from": string,"months": number,"name": string,"play_product_id": string,"price_play_kobo": number,"price_web_kobo": number,"sort": number,"updated_at": string
+                    "active": boolean,"badge": string | null,"bonus_credits": number,"code": string,"credits": number,"effective_from": string,"months": number,"name": string,"period": string,"play_product_id": string,"price_play_kobo": number,"price_web_kobo": number,"sort": number,"tier": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"badge"?: string | null,"bonus_credits"?: number,"code": string,"credits": number,"effective_from"?: string,"months": number,"name": string,"play_product_id": string,"price_play_kobo": number,"price_web_kobo": number,"sort"?: number,"updated_at"?: string
+                    "active"?: boolean,"badge"?: string | null,"bonus_credits"?: number,"code": string,"credits": number,"effective_from"?: string,"months": number,"name": string,"period": string,"play_product_id": string,"price_play_kobo": number,"price_web_kobo": number,"sort"?: number,"tier"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "active"?: boolean,"badge"?: string | null,"bonus_credits"?: number,"code"?: string,"credits"?: number,"effective_from"?: string,"months"?: number,"name"?: string,"play_product_id"?: string,"price_play_kobo"?: number,"price_web_kobo"?: number,"sort"?: number,"updated_at"?: string
+                    "active"?: boolean,"badge"?: string | null,"bonus_credits"?: number,"code"?: string,"credits"?: number,"effective_from"?: string,"months"?: number,"name"?: string,"period"?: string,"play_product_id"?: string,"price_play_kobo"?: number,"price_web_kobo"?: number,"sort"?: number,"tier"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -5200,14 +5200,14 @@ isOneToOne: false
                   ]
                 },"subscriptions": {
                   Row: {
-                    "auto_renew": boolean,"created_at": string,"ended_at": string | null,"flutterwave_plan_id": string | null,"id": string,"last_event_at": string,"pause_until": string | null,"pending_plan_code": string | null,"period_end": string,"period_start": string,"plan_code": string,"reminder_sent_for": string | null,"status": string,"store": string,"store_original_txn_id": string | null,"updated_at": string,"user_id": string
+                    "auto_renew": boolean,"created_at": string,"ended_at": string | null,"flutterwave_plan_id": string | null,"grant_ref": string | null,"id": string,"last_event_at": string,"next_grant_at": string | null,"pause_until": string | null,"pending_plan_code": string | null,"period_end": string,"period_start": string,"plan_code": string,"reminder_sent_for": string | null,"status": string,"store": string,"store_original_txn_id": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "auto_renew"?: boolean,"created_at"?: string,"ended_at"?: string | null,"flutterwave_plan_id"?: string | null,"id"?: string,"last_event_at"?: string,"pause_until"?: string | null,"pending_plan_code"?: string | null,"period_end": string,"period_start"?: string,"plan_code": string,"reminder_sent_for"?: string | null,"status": string,"store"?: string,"store_original_txn_id"?: string | null,"updated_at"?: string,"user_id": string
+                    "auto_renew"?: boolean,"created_at"?: string,"ended_at"?: string | null,"flutterwave_plan_id"?: string | null,"grant_ref"?: string | null,"id"?: string,"last_event_at"?: string,"next_grant_at"?: string | null,"pause_until"?: string | null,"pending_plan_code"?: string | null,"period_end": string,"period_start"?: string,"plan_code": string,"reminder_sent_for"?: string | null,"status": string,"store"?: string,"store_original_txn_id"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "auto_renew"?: boolean,"created_at"?: string,"ended_at"?: string | null,"flutterwave_plan_id"?: string | null,"id"?: string,"last_event_at"?: string,"pause_until"?: string | null,"pending_plan_code"?: string | null,"period_end"?: string,"period_start"?: string,"plan_code"?: string,"reminder_sent_for"?: string | null,"status"?: string,"store"?: string,"store_original_txn_id"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "auto_renew"?: boolean,"created_at"?: string,"ended_at"?: string | null,"flutterwave_plan_id"?: string | null,"grant_ref"?: string | null,"id"?: string,"last_event_at"?: string,"next_grant_at"?: string | null,"pause_until"?: string | null,"pending_plan_code"?: string | null,"period_end"?: string,"period_start"?: string,"plan_code"?: string,"reminder_sent_for"?: string | null,"status"?: string,"store"?: string,"store_original_txn_id"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -5912,6 +5912,9 @@ isOneToOne: false
 "_author_dm":
 { Args: { "p_author": string,"p_reader": string }; Returns: string
                            },
+"_author_earning":
+{ Args: { "p_credits": number,"p_rules"?: Json }; Returns: number
+                           },
 "_author_earning_rows":
 { Args: { "p_author": string,"p_from": string,"p_to": string }; Returns: {
               "at": string,"book_id": string,"credits": number,"earned_kobo": number,"reason": Database["public"]['Enums']["ledger_reason"]
@@ -5968,6 +5971,9 @@ isOneToOne: false
 { Args: { "c": Omit<Database["public"]['Views']["catalog_books"]['Row'], Database["public"]['Views']["catalog_books"]['ComputedFields']> }; Returns: { error: true } & "Could not choose the best candidate function between: public._book_json(c => catalog_books), public._book_json(c => search_catalog). Try renaming the parameters or the function itself in the database so function overloading can be resolved"
                            } |
 { Args: { "c": Omit<Database["public"]['Views']["search_catalog"]['Row'], Database["public"]['Views']["search_catalog"]['ComputedFields']> }; Returns: { error: true } & "Could not choose the best candidate function between: public._book_json(c => catalog_books), public._book_json(c => search_catalog). Try renaming the parameters or the function itself in the database so function overloading can be resolved"
+                           },
+"_book_price":
+{ Args: { "p_pages": number,"p_rules": Json }; Returns: number
                            },
 "_book_progress":
 { Args: { "p_book": string,"p_user": string }; Returns: Record<string, unknown>
@@ -6400,8 +6406,10 @@ isOneToOne: false
 "created_at": string,
 "ended_at": string | null,
 "flutterwave_plan_id": string | null,
+"grant_ref": string | null,
 "id": string,
 "last_event_at": string,
+"next_grant_at": string | null,
 "pause_until": string | null,
 "pending_plan_code": string | null,
 "period_end": string,
@@ -7356,6 +7364,9 @@ isOneToOne: false
 "confirm_email_verification":
 { Args: { "p_token": string }; Returns: string
                            },
+"convert_balances_v2":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "count_books":
 { Args: { "p_genre"?: string,"p_length_bands"?: (string)[] }; Returns: number
                            },
@@ -7897,6 +7908,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "job_ledger_reconcile":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"job_monthly_plan_grants":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "job_renewal_reminders":
