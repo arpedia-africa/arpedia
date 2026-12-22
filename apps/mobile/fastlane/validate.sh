@@ -28,6 +28,8 @@ ENVS=(DRY_RUN_ALPHA=27 DRY_RUN_PRODUCTION=0);             run error production p
 ENVS=(DRY_RUN_ALPHA=27 DRY_RUN_PRODUCTION=27);            run ok production percent:20
 ENVS=(DRY_RUN_ALPHA=27 DRY_RUN_PRODUCTION=27);            run ok production percent:100
 ENVS=(DRY_RUN_ALPHA=27 DRY_RUN_PRODUCTION=27);            run error production percent:7
+ENVS=(DRY_RUN_INTERNAL=28);                               run ok draft
+ENVS=(DRY_RUN_INTERNAL=0);                                run error draft
 ENVS=(DRY_RUN_PRODUCTION=27);                             run ok halt
 ENVS=(DRY_RUN_PRODUCTION=0);                              run error halt
 exit $fail

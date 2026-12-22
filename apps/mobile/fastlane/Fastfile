@@ -140,6 +140,15 @@ platform :android do
     end
   end
 
+  desc "Newest internal build as a draft production release (Play allows only drafts on a never-published app)"
+  # The first release of a draft app is sent for review in Play Console (Publishing overview).
+  lane :draft do
+    code = track_code("internal")
+    UI.user_error!("Nothing on internal to promote") if code.zero?
+    play(track: "internal", track_promote_to: "production", version_code: code, release_status: "draft",
+         skip_upload_aab: true, skip_upload_apk: true)
+  end
+
   desc "Halt the production rollout (phones that have it keep it; see the runbook)"
   lane :halt do
     live = track_code("production")
