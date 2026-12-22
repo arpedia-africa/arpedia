@@ -12,7 +12,8 @@ default_platform(:android)
 
 def expo_prebuild(platform)
   sh("cd .. && CI=1 npx expo prebuild --platform #{platform} --clean --no-install")
-  sh("cd ../ios && pod install") if platform == "ios"
+  # CocoaPods is the runner's own, not in our Gemfile: run it outside fastlane's bundler env.
+  Bundler.with_unbundled_env { sh("cd ../ios && pod install") } if platform == "ios"
 end
 
 # Flow 17 release lanes (rule 13). A build goes up once, to internal; the same binary is then
