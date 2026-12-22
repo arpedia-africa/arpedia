@@ -179,10 +179,18 @@ platform :ios do
     increment_build_number(xcodeproj: "ios/Arpedia.xcodeproj", build_number: build.to_s)
     UI.message("iOS build number #{build}")
     if ENV["MATCH_PASSWORD"]
-      match(type: "appstore", app_identifier: "africa.arpedia.reader",
-            git_url: "https://github.com/arpedia-africa/certificates.git", team_id: team_id,
-            readonly: is_ci, api_key: api_key)
-      gym(workspace: "ios/Arpedia.xcworkspace", scheme: "Arpedia", export_method: "app-store", clean: true)
+      # MATCH_READONLY=0 only on the one-time run that creates the certificate and profile.
+      app_id = "africa.arpedia.reader"
+      match(type: "appstore", app_identifier: app_id,
+            git_url: ENV.fetch("MATCH_GIT_URL", "https://github.com/arpedia-africa/certificates.git"),
+            team_id: team_id, readonly: ENV["MATCH_READONLY"] != "0", api_key: api_key)
+      profile = ENV.fetch("sigh_#{app_id}_appstore_profile-name")
+      update_code_signing_settings(path: "ios/Arpedia.xcodeproj", use_automatic_signing: false, team_id: team_id,
+                                   code_sign_identity: "Apple Distribution", profile_name: profile,
+                                   bundle_identifier: app_id)
+      gym(workspace: "ios/Arpedia.xcworkspace", scheme: "Arpedia", export_method: "app-store", clean: true,
+          export_options: { method: "app-store", teamID: team_id, signingStyle: "manual",
+                            provisioningProfiles: { app_id => profile } })
     else
       key = JSON.parse(File.read(key_path))
       p8 = File.join(Dir.tmpdir, "AuthKey_#{key['key_id']}.p8")
