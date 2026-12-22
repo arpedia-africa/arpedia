@@ -81,14 +81,17 @@ jobs:
       - name: App Store Connect key
         working-directory: apps/mobile
         env:
-          KEY_ID: ${{ vars.APP_STORE_CONNECT_API_KEY_ID || '6UDC429X7B' }}
-          ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID || 'f63ed52a-b368-4449-b666-891ba172517b' }}
-          KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID || vars.APP_STORE_CONNECT_API_KEY_ID || '6UDC429X7B' }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || vars.APP_STORE_CONNECT_ISSUER_ID || 'f63ed52a-b368-4449-b666-891ba172517b' }}
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 || secrets.ASC_KEY }}
         run: |
           if [ -z "$KEY_ID" ] || [ -z "$ISSUER_ID" ] || [ -z "$KEY_P8" ]; then
             echo "::error::Add the APP_STORE_CONNECT_API_KEY_P8 secret (text of AuthKey_6UDC429X7B.p8)"
             exit 1
           fi
+          # The key may be saved raw or base64.
+          case "$KEY_P8" in *'BEGIN PRIVATE KEY'*) ;; *) KEY_P8="$(printf '%s' "$KEY_P8" | base64 -d)" ;; esac
+          export KEY_P8
           f="$RUNNER_TEMP/asc-key.json"
           node -e 'const fs=require("fs");fs.writeFileSync(process.argv[1],JSON.stringify({key_id:process.env.KEY_ID,issuer_id:process.env.ISSUER_ID,key:process.env.KEY_P8,in_house:false}))' "$f"
           echo "APP_STORE_CONNECT_API_KEY_PATH=$f" >> "$GITHUB_ENV"
