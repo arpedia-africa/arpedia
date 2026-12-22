@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "Arpedia",
+    "owner": "arpedia",
     "slug": "arpedia",
     "scheme": "arpedia",
     "version": "26.0.0",
@@ -118,10 +119,16 @@
       ],
       "expo-apple-authentication",
       "@react-native-google-signin/google-signin",
+      ["expo-notifications", { "color": "#F5931F" }],
       "./plugins/google-services"
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "d8401b0d-014a-423f-bf7d-fe6a6363baba"
+      }
     }
   }
 }
