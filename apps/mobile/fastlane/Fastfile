@@ -10,9 +10,21 @@
 
 default_platform(:android)
 
+# fastlane's JSON key file (key_id, issuer_id, key) as an API key hash. key_filepath wants a raw .p8.
+# The env var is then cleared: match and pilot read it as api_key_path and refuse both at once.
+def asc_api_key
+  @asc_api_key ||= begin
+    key = JSON.parse(File.read(File.expand_path(ENV.fetch("APP_STORE_CONNECT_API_KEY_PATH"))))
+    ENV.delete("APP_STORE_CONNECT_API_KEY_PATH")
+    app_store_connect_api_key(key_id: key["key_id"], issuer_id: key["issuer_id"], key_content: key["key"],
+                              in_house: false)
+  end
+end
+
 def expo_prebuild(platform)
   sh("cd .. && CI=1 npx expo prebuild --platform #{platform} --clean --no-install")
-  sh("cd ../ios && pod install") if platform == "ios"
+  # CocoaPods is the runner's own, not in our Gemfile: run it outside fastlane's bundler env.
+  Bundler.with_unbundled_env { sh("cd ../ios && pod install") } if platform == "ios"
 end
 
 # Flow 17 release lanes (rule 13). A build goes up once, to internal; the same binary is then
@@ -155,17 +167,26 @@ platform :ios do
     expo_prebuild("ios")
     setup_ci if is_ci
     key_path = File.expand_path(ENV["APP_STORE_CONNECT_API_KEY_PATH"])
-    api_key = app_store_connect_api_key(key_filepath: key_path)
+    api_key = asc_api_key
     team_id = ENV.fetch("APPLE_TEAM_ID")
     build = (latest_testflight_build_number(api_key: api_key, app_identifier: "africa.arpedia.reader",
                                             initial_build_number: 0) || 0) + 1
     increment_build_number(xcodeproj: "ios/Arpedia.xcodeproj", build_number: build.to_s)
     UI.message("iOS build number #{build}")
     if ENV["MATCH_PASSWORD"]
-      match(type: "appstore", app_identifier: "africa.arpedia.reader",
-            git_url: "https://github.com/arpedia-africa/certificates.git", team_id: team_id,
-            readonly: is_ci, api_key: api_key)
-      gym(workspace: "ios/Arpedia.xcworkspace", scheme: "Arpedia", export_method: "app-store", clean: true)
+      # MATCH_CREATE=1 only on the one-time run that creates the certificate and profile. (Not
+      # MATCH_READONLY: setup_ci sets that to true on CI.)
+      app_id = "africa.arpedia.reader"
+      match(type: "appstore", app_identifier: app_id,
+            git_url: ENV.fetch("MATCH_GIT_URL", "https://github.com/arpedia-africa/certificates.git"),
+            team_id: team_id, readonly: ENV["MATCH_CREATE"] != "1", api_key: api_key)
+      profile = ENV.fetch("sigh_#{app_id}_appstore_profile-name")
+      update_code_signing_settings(path: "ios/Arpedia.xcodeproj", use_automatic_signing: false, team_id: team_id,
+                                   code_sign_identity: "Apple Distribution", profile_name: profile,
+                                   bundle_identifier: app_id)
+      gym(workspace: "ios/Arpedia.xcworkspace", scheme: "Arpedia", export_method: "app-store", clean: true,
+          export_options: { method: "app-store", teamID: team_id, signingStyle: "manual",
+                            provisioningProfiles: { app_id => profile } })
     else
       key = JSON.parse(File.read(key_path))
       p8 = File.join(Dir.tmpdir, "AuthKey_#{key['key_id']}.p8")
@@ -187,7 +208,7 @@ platform :ios do
 
   desc "Submit the newest TestFlight build for App Store review (release is still manual)"
   lane :release do
-    api_key = app_store_connect_api_key(key_filepath: File.expand_path(ENV.fetch("APP_STORE_CONNECT_API_KEY_PATH")))
+    api_key = asc_api_key
     deliver(api_key: api_key, app_identifier: "africa.arpedia.reader", submit_for_review: true,
             automatic_release: false, force: true, skip_binary_upload: true, skip_screenshots: true,
             skip_metadata: true, precheck_include_in_app_purchases: false)
