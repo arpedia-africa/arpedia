@@ -233,7 +233,7 @@ export function UnlockSheet({
   useEffect(() => setPack(preset), [preset]);
 
   const preview = Number(d.preview_percent);
-  const quarterly = prices.plans.find((p) => p.id === 'quarterly') ?? prices.plans[0]!;
+  const standard = prices.plans.find((p) => p.id === 'standard_monthly') ?? prices.plans[0]!;
   const fromNaira = Math.min(...prices.plans.map(perMonthNaira));
   const periodEnd = d.plan.period_end ? DATE.format(new Date(d.plan.period_end)) : null;
   const planCredits = prices.plans.find((p) => p.id === d.plan.plan_code)?.credits;
@@ -319,7 +319,7 @@ export function UnlockSheet({
         />
       ) : (
         <NoSubBody
-          copy={`A plan gives you credits every time it renews. This book costs ${n(d.price)} credits. Quarterly gives you ${n(quarterly.credits)}, about ${booksCovered(quarterly.credits, d.price)} books like this one over three months.`}
+          copy={`A plan gives you credits every month. This book costs ${n(d.price)} credits. Standard gives you ${n(standard.credits)} a month, about ${booksCovered(standard.credits, d.price)} books like this one.`}
           previewPercent={preview}
           fromNaira={fromNaira}
           onPlans={() => {

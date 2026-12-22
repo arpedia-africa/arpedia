@@ -3,7 +3,17 @@ import { BackHandler, Linking, View } from 'react-native';
 import { router } from 'expo-router';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { useQuery } from '@tanstack/react-query';
-import { LAUNCH_PLANS, PRIVACY_URL, TERMS_URL, paywallCopy, reminderDay, type PlanId } from '@arpedia/core';
+import {
+  DEFAULT_PLAN,
+  LAUNCH_PLANS,
+  PRIVACY_URL,
+  TERMS_URL,
+  paywallCopy,
+  reminderDay,
+  splitPlanCode,
+  type PlanId,
+  type PlanPeriod,
+} from '@arpedia/core';
 import { Btn, Screen, Sheet } from '@arpedia/ui';
 import { supabase } from '@/lib/supabase';
 import {
@@ -36,9 +46,9 @@ export default function Plans() {
   const track = useTrack();
   const net = useNetInfo();
   const offline = net.isConnected === false;
-  const [planId, setPlanId] = useState<PlanId>('quarterly');
+  const [planId, setPlanId] = useState<PlanId>(DEFAULT_PLAN);
   const [sheet, setSheet] = useState(false);
-  const [sheetPick, setSheetPick] = useState<PlanId>('quarterly');
+  const [sheetPick, setSheetPick] = useState<PlanId>(DEFAULT_PLAN);
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,7 +66,7 @@ export default function Plans() {
     void saveStep('plans');
   }, []);
   useEffect(() => {
-    if (shelf.data) track('paywall_viewed', { source: 'onboarding', plan_shown: 'quarterly' });
+    if (shelf.data) track('paywall_viewed', { source: 'onboarding', plan_shown: DEFAULT_PLAN });
   }, [shelf.data, track]);
   useEffect(() => {
     track('onboarding_step_viewed', { step: 'plans' });
@@ -66,7 +76,10 @@ export default function Plans() {
   }, [store.data]);
 
   const plans = store.data?.plans ?? null;
-  const selected = (plans ?? LAUNCH_PLANS).find((p) => p.id === planId)!;
+  const all = (plans ?? LAUNCH_PLANS).filter((p) => p.tier);
+  const selected = all.find((p) => p.id === planId) ?? all.find((p) => p.id === DEFAULT_PLAN) ?? all[0]!;
+  const period = selected.period;
+  const forPeriod = (p: PlanPeriod) => all.filter((x) => x.period === p);
   const copy = paywallCopy(
     shelf.data?.first_name ?? null,
     shelf.data?.genres ?? [],
@@ -90,8 +103,14 @@ export default function Plans() {
 
   const pick = (id: PlanId) => {
     setPlanId(id);
-    const p = (plans ?? LAUNCH_PLANS).find((x) => x.id === id);
+    const p = all.find((x) => x.id === id);
     track('plan_selected', { plan: id, price: p?.priceNaira ?? 0 });
+  };
+  // The billing switch keeps the plan and changes how it is billed.
+  const pickPeriod = (p: PlanPeriod) => {
+    const tier = selected.tier ?? splitPlanCode(DEFAULT_PLAN).tier;
+    const next = all.find((x) => x.tier === tier && x.period === p);
+    if (next) pick(next.id);
   };
 
   const run = async (kind: 'buy' | 'restore') => {
@@ -142,9 +161,11 @@ export default function Plans() {
         restoring={busy === 'restore'}
       />
       <PaywallBody
-        plans={plans ? plans.filter((p) => p.id !== 'monthly') : null}
+        plans={plans ? forPeriod(period) : null}
         selected={selected}
+        period={period}
         reminderDay={day}
+        onPeriod={pickPeriod}
         onSelect={pick}
         onMore={() => {
           setSheetPick(planId);
@@ -155,7 +176,7 @@ export default function Plans() {
         bold
         open={sheet}
         onClose={() => setSheet(false)}
-        title="All plans"
+        title="Compare plans"
         footer={
           <Btn
             label="Choose plan"
@@ -168,7 +189,7 @@ export default function Plans() {
         }
       >
         <View>
-          <PlansAllList plans={[...(plans ?? LAUNCH_PLANS)]} selected={sheetPick} onSelect={setSheetPick} />
+          <PlansAllList plans={forPeriod(period)} selected={sheetPick} onSelect={setSheetPick} />
         </View>
       </Sheet>
     </Screen>

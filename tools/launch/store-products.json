@@ -1,0 +1,218 @@
+{
+  "play": {
+    "packageName": "com.arpedia.reader",
+    "regionsVersion": "2022/02"
+  },
+  "apple": {
+    "bundleId": "africa.arpedia.reader",
+    "groupName": "Arpedia plans",
+    "territory": "NGA",
+    "locale": "en-US"
+  },
+  "revenuecat": {
+    "entitlement": "reader",
+    "offering": "arpedia_plans",
+    "playPackage": "com.arpedia.reader",
+    "appleBundle": "africa.arpedia.reader"
+  },
+  "subscriptions": [
+    {
+      "productId": "arpedia_mini_monthly",
+      "tier": "mini",
+      "tierName": "Mini",
+      "period": "monthly",
+      "billingPeriod": "P1M",
+      "basePlanId": "p1m",
+      "applePeriod": "ONE_MONTH",
+      "groupLevel": 4,
+      "creditsPerMonth": 25,
+      "priceNgn": 525,
+      "title": "Mini monthly",
+      "description": "25 reading credits every month"
+    },
+    {
+      "productId": "arpedia_mini_quarterly",
+      "tier": "mini",
+      "tierName": "Mini",
+      "period": "quarterly",
+      "billingPeriod": "P3M",
+      "basePlanId": "p3m",
+      "applePeriod": "THREE_MONTHS",
+      "groupLevel": 4,
+      "creditsPerMonth": 25,
+      "priceNgn": 1500,
+      "title": "Mini quarterly",
+      "description": "25 reading credits every month"
+    },
+    {
+      "productId": "arpedia_mini_yearly",
+      "tier": "mini",
+      "tierName": "Mini",
+      "period": "yearly",
+      "billingPeriod": "P1Y",
+      "basePlanId": "p1y",
+      "applePeriod": "ONE_YEAR",
+      "groupLevel": 4,
+      "creditsPerMonth": 25,
+      "priceNgn": 5670,
+      "title": "Mini yearly",
+      "description": "25 reading credits every month"
+    },
+    {
+      "productId": "arpedia_starter_monthly",
+      "tier": "starter",
+      "tierName": "Starter",
+      "period": "monthly",
+      "billingPeriod": "P1M",
+      "basePlanId": "p1m",
+      "applePeriod": "ONE_MONTH",
+      "groupLevel": 3,
+      "creditsPerMonth": 50,
+      "priceNgn": 1050,
+      "title": "Starter monthly",
+      "description": "50 reading credits every month"
+    },
+    {
+      "productId": "arpedia_starter_quarterly",
+      "tier": "starter",
+      "tierName": "Starter",
+      "period": "quarterly",
+      "billingPeriod": "P3M",
+      "basePlanId": "p3m",
+      "applePeriod": "THREE_MONTHS",
+      "groupLevel": 3,
+      "creditsPerMonth": 50,
+      "priceNgn": 3000,
+      "title": "Starter quarterly",
+      "description": "50 reading credits every month"
+    },
+    {
+      "productId": "arpedia_starter_yearly",
+      "tier": "starter",
+      "tierName": "Starter",
+      "period": "yearly",
+      "billingPeriod": "P1Y",
+      "basePlanId": "p1y",
+      "applePeriod": "ONE_YEAR",
+      "groupLevel": 3,
+      "creditsPerMonth": 50,
+      "priceNgn": 11340,
+      "title": "Starter yearly",
+      "description": "50 reading credits every month"
+    },
+    {
+      "productId": "arpedia_standard_monthly",
+      "tier": "standard",
+      "tierName": "Standard",
+      "period": "monthly",
+      "billingPeriod": "P1M",
+      "basePlanId": "p1m",
+      "applePeriod": "ONE_MONTH",
+      "groupLevel": 2,
+      "creditsPerMonth": 150,
+      "priceNgn": 3000,
+      "title": "Standard monthly",
+      "description": "150 reading credits every month"
+    },
+    {
+      "productId": "arpedia_standard_quarterly",
+      "tier": "standard",
+      "tierName": "Standard",
+      "period": "quarterly",
+      "billingPeriod": "P3M",
+      "basePlanId": "p3m",
+      "applePeriod": "THREE_MONTHS",
+      "groupLevel": 2,
+      "creditsPerMonth": 150,
+      "priceNgn": 8550,
+      "title": "Standard quarterly",
+      "description": "150 reading credits every month"
+    },
+    {
+      "productId": "arpedia_standard_yearly",
+      "tier": "standard",
+      "tierName": "Standard",
+      "period": "yearly",
+      "billingPeriod": "P1Y",
+      "basePlanId": "p1y",
+      "applePeriod": "ONE_YEAR",
+      "groupLevel": 2,
+      "creditsPerMonth": 150,
+      "priceNgn": 32400,
+      "title": "Standard yearly",
+      "description": "150 reading credits every month"
+    },
+    {
+      "productId": "arpedia_avid_monthly",
+      "tier": "avid",
+      "tierName": "Avid Reader",
+      "period": "monthly",
+      "billingPeriod": "P1M",
+      "basePlanId": "p1m",
+      "applePeriod": "ONE_MONTH",
+      "groupLevel": 1,
+      "creditsPerMonth": 300,
+      "priceNgn": 6000,
+      "title": "Avid Reader monthly",
+      "description": "300 reading credits every month"
+    },
+    {
+      "productId": "arpedia_avid_quarterly",
+      "tier": "avid",
+      "tierName": "Avid Reader",
+      "period": "quarterly",
+      "billingPeriod": "P3M",
+      "basePlanId": "p3m",
+      "applePeriod": "THREE_MONTHS",
+      "groupLevel": 1,
+      "creditsPerMonth": 300,
+      "priceNgn": 17100,
+      "title": "Avid Reader quarterly",
+      "description": "300 reading credits every month"
+    },
+    {
+      "productId": "arpedia_avid_yearly",
+      "tier": "avid",
+      "tierName": "Avid Reader",
+      "period": "yearly",
+      "billingPeriod": "P1Y",
+      "basePlanId": "p1y",
+      "applePeriod": "ONE_YEAR",
+      "groupLevel": 1,
+      "creditsPerMonth": 300,
+      "priceNgn": 64800,
+      "title": "Avid Reader yearly",
+      "description": "300 reading credits every month"
+    }
+  ],
+  "consumables": [
+    {
+      "productId": "arpedia_credits_25",
+      "credits": 25,
+      "priceNgn": 500,
+      "title": "25 credits",
+      "description": "25 reading credits"
+    },
+    {
+      "productId": "arpedia_credits_50",
+      "credits": 50,
+      "priceNgn": 1000,
+      "title": "50 credits",
+      "description": "50 reading credits"
+    },
+    {
+      "productId": "arpedia_credits_150",
+      "credits": 150,
+      "priceNgn": 3000,
+      "title": "150 credits",
+      "description": "150 reading credits"
+    },
+    {
+      "productId": "arpedia_credits_300",
+      "credits": 300,
+      "priceNgn": 6000,
+      "title": "300 credits",
+      "description": "300 reading credits"
+    }
+  ]
+}

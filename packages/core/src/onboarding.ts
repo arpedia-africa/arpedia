@@ -1,6 +1,6 @@
 // Flow 01 · sign-up validation, onboarding step order and paywall maths. The database checks the
 // same rules again (save_onboarding_step); these give instant feedback under each field.
-import { PLANS, TIER_MONTHLY, type PlanCode, type PlanPeriod, type PlanTier } from './credits';
+import { PLANS, TIER_MONTHLY, splitPlanCode, type PlanCode, type PlanPeriod, type PlanTier } from './credits';
 
 /** Minimum password length (OPEN-QUESTIONS Q88 default: 8; prototype said 6). */
 export const PASSWORD_MIN = 8;
@@ -93,7 +93,8 @@ export const oldEnough = (dobIso: string, todayIso: string) =>
 export type PlanId = PlanCode;
 export interface Plan {
   id: PlanId;
-  tier: PlanTier;
+  /** Null only for the retired plans (monthly, quarterly, yearly) a reader may still be on. */
+  tier: PlanTier | null;
   period: PlanPeriod;
   name: string;
   priceNaira: number;
@@ -104,6 +105,8 @@ export interface Plan {
   /** Credits granted each month. */
   credits: number;
   months: number;
+  /** Staff-set badge, e.g. Most popular. */
+  badge?: string | null;
 }
 
 /** The plan picked when the paywall opens. */
@@ -116,9 +119,39 @@ export const LAUNCH_PLANS: readonly Plan[] = PLANS.map((p) => ({
   period: p.period,
   name: TIER_MONTHLY[p.tier].name,
   priceNaira: p.pricePlayKobo / 100,
+  badge: p.tier === 'standard' ? 'Most popular' : null,
   credits: p.credits,
   months: p.months,
 }));
+
+/** A plan as `get_plans` sends it, in the app's shape. */
+export interface ServerPlan {
+  code: string;
+  name: string;
+  months: number;
+  total_credits: number;
+  price_play_kobo: number;
+  tier?: string | null;
+  period?: string | null;
+  price_text?: string;
+  month_text?: string | null;
+  badge?: string | null;
+}
+export function planFromServer(p: ServerPlan): Plan {
+  const split = splitPlanCode(p.code);
+  return {
+    id: p.code as PlanId,
+    tier: (p.tier as PlanTier | null | undefined) ?? split.tier,
+    period: (p.period as PlanPeriod | null | undefined) ?? split.period,
+    name: p.name,
+    priceNaira: Math.round(p.price_play_kobo / 100),
+    ...(p.price_text ? { priceText: p.price_text } : {}),
+    ...(p.month_text !== undefined ? { monthText: p.month_text } : {}),
+    credits: p.total_credits,
+    months: p.months,
+    badge: p.badge ?? null,
+  };
+}
 
 /** Plan code from a tier and a billing period. */
 export const planCode = (tier: PlanTier, period: PlanPeriod): PlanId => `${tier}_${period}`;

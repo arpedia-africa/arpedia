@@ -1,4 +1,4 @@
-import { LAUNCH_PLANS, type Plan, type PlanId } from '@arpedia/core';
+import { LAUNCH_PLANS, planFromServer, type Plan, type PlanId } from '@arpedia/core';
 import { supabase } from '@/lib/supabase';
 import type { PlansJson } from '../09/data';
 import {
@@ -28,13 +28,7 @@ async function serverPlans(): Promise<readonly Plan[]> {
   const { data, error } = await supabase.rpc('get_plans');
   const rows = error ? [] : ((data as unknown as PlansJson | null)?.plans ?? []);
   if (!rows.length) return LAUNCH_PLANS;
-  return rows.map((p) => ({
-    id: p.code,
-    name: p.name,
-    priceNaira: Math.round(p.price_play_kobo / 100),
-    credits: p.total_credits,
-    months: p.months,
-  }));
+  return rows.map(planFromServer);
 }
 
 /** Plans and whether billing works. The paywall keeps skeleton prices until this resolves. */

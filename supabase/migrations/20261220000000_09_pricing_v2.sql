@@ -50,10 +50,14 @@ insert into public.plan_price_versions (plan_code, name, badge, price_web_kobo, 
 select code, name, badge, price_web_kobo, credits, bonus_credits, now(), 'Pricing v2'
 from public.plans where tier is not null;
 
--- Old plans: keep their last version but drop the badge so nothing shows them as recommended.
+-- Old plans: no longer sold, but readers already on them keep renewing at the old store price. Their
+-- credits are converted by value like balances (old credits were ₦3, new ones ₦20) and, like every
+-- plan now, granted each month: Monthly 300 → 45 a month, Quarterly 800 a quarter → 40 a month,
+-- Yearly 3,000 a year → 38 a month (456 a year). No badge, so nothing shows them as recommended.
 insert into public.plan_price_versions (plan_code, name, badge, price_web_kobo, credits, bonus_credits,
                                         effective_from, note)
-select p.code, v.name, null, v.price_web_kobo, v.credits, v.bonus_credits, now(), 'Retired (pricing v2)'
+select p.code, v.name, null, v.price_web_kobo,
+       case p.code when 'monthly' then 45 when 'quarterly' then 40 else 38 end, 0, now(), 'Retired (pricing v2)'
 from public.plans p
 cross join lateral (select * from public.plan_price_versions pv where pv.plan_code = p.code
                     order by pv.effective_from desc, pv.id desc limit 1) v

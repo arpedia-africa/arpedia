@@ -7,7 +7,10 @@ import {
   TOPUP_PACKS,
   ledgerDay,
   naira,
+  planFromServer,
   type Plan,
+  type PlanPeriod,
+  type PlanTier,
   type TopupPack,
 } from '@arpedia/core';
 import { queryClient } from '@/lib/query';
@@ -18,7 +21,8 @@ import { SUBSCRIPTIONS_URL, isIos } from './storeCopy';
 // Reader RPCs of flow 09 (supabase/migrations/20261120000000_09_credits.sql). Every credit movement
 // happens on the server; the app only reads balances and asks for pause, resume and promo codes.
 
-export type PlanCode = 'monthly' | 'quarterly' | 'yearly';
+/** `<tier>_<period>` (pricing v2), or a retired code: monthly, quarterly, yearly. */
+export type PlanCode = string;
 export type SubStatus =
   'active' | 'grace' | 'billing_retry' | 'paused' | 'cancelled' | 'expired' | 'refunded';
 
@@ -41,6 +45,10 @@ export interface PlanJson {
   credits: number;
   bonus_credits: number;
   total_credits: number;
+  /** Credits over the whole paid period (credits × months + bonus). */
+  period_credits?: number;
+  tier?: PlanTier | null;
+  period?: PlanPeriod | null;
   price_play_kobo: number;
   price_web_kobo: number;
   play_product_id: string | null;
@@ -256,15 +264,7 @@ export function useSheetPrices(): {
   return useMemo(() => {
     if (!d) return { packs: TOPUP_PACKS, plans: LAUNCH_PLANS, avgBookPrice: AVG_BOOK_PRICE };
     const packs = d.topups.map((t) => ({ credits: t.credits, naira: Math.round(t.price_kobo / 100) }));
-    const plans = d.plans.map((p) => ({
-      id: p.code,
-      name: p.name,
-      priceNaira: Math.round(p.price_play_kobo / 100),
-      priceText: p.price_text,
-      monthText: p.month_text,
-      credits: p.total_credits,
-      months: p.months,
-    }));
+    const plans = d.plans.map(planFromServer);
     return {
       packs: packs.length ? packs : TOPUP_PACKS,
       plans: plans.length ? plans : LAUNCH_PLANS,

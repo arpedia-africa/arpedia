@@ -63,6 +63,31 @@ export const PLANS: readonly PlanInfo[] = PLAN_TIERS.flatMap((tier) =>
   }),
 );
 
+/** What each plan reads in a month (Dr. Adaeze's guide): a short line for cards, a long one for lists. */
+export const TIER_READS: Record<PlanTier, { short: string; long: string }> = {
+  mini: { short: '1 short story up to 70 pages', long: '1 short story up to 70 pages, or 2 up to 35' },
+  starter: {
+    short: '1 novella or 2 short stories',
+    long: '1 novella up to 139 pages, or 2 short stories up to 69',
+  },
+  standard: {
+    short: '2 novels, 3 novellas or 6 short stories',
+    long: '2 novels up to 208 pages, 3 novellas or 6 short stories',
+  },
+  avid: {
+    short: '4 novels, 6 novellas or 12 short stories',
+    long: '4 novels up to 208 pages, 6 novellas or 12 short stories',
+  },
+};
+
+/** Tier and period from a plan code; the retired codes (monthly, quarterly, yearly) have no tier. */
+export function splitPlanCode(code: string): { tier: PlanTier | null; period: PlanPeriod } {
+  const [a, b] = code.split('_') as [string, string | undefined];
+  const tier = (PLAN_TIERS as readonly string[]).includes(a) ? (a as PlanTier) : null;
+  const p = (b ?? a) as PlanPeriod;
+  return { tier, period: (PLAN_PERIODS as readonly string[]).includes(p) ? p : 'monthly' };
+}
+
 /** Credits granted each month. */
 export const planCredits = (p: Pick<PlanInfo, 'credits' | 'bonusCredits'>) => p.credits + p.bonusCredits;
 /** Credits over the whole paid period (12 monthly grants on a yearly plan). */
