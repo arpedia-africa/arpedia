@@ -120,7 +120,8 @@
       "expo-apple-authentication",
       "@react-native-google-signin/google-signin",
       ["expo-notifications", { "color": "#F5931F" }],
-      "./plugins/google-services"
+      "./plugins/google-services",
+      "./plugins/ios-swift5-jsi"
     ],
     "experiments": {
       "typedRoutes": true

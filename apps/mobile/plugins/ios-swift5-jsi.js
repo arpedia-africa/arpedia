@@ -1,0 +1,31 @@
+// iOS release builds: Xcode 26.2 and 26.3 reject expo-modules-jsi 58 in Swift 6 language mode
+// ("JavaScriptObject.swift:946: sending 'slot' risks causing data races"; the code already marks
+// it nonisolated(unsafe) and runs it synchronously). Compile that one pod in Swift 5 mode, where the
+// check is a warning. Remove once expo-modules-jsi builds clean on the CI Xcode.
+const fs = require('node:fs');
+const path = require('node:path');
+const { withDangerousMod } = require('expo/config-plugins');
+
+const MARK = '# ios-swift5-jsi';
+const SNIPPET = `    ${MARK}
+    installer.pods_project.targets.each do |t|
+      next unless t.name == 'ExpoModulesJSI'
+      t.build_configurations.each { |c| c.build_settings['SWIFT_VERSION'] = '5.0' }
+    end
+`;
+
+module.exports = (config) =>
+  withDangerousMod(config, [
+    'ios',
+    (cfg) => {
+      const file = path.join(cfg.modRequest.platformProjectRoot, 'Podfile');
+      let src = fs.readFileSync(file, 'utf8');
+      if (!src.includes(MARK)) {
+        const hook = /post_install do \|installer\|\n/;
+        if (!hook.test(src)) throw new Error('ios-swift5-jsi: no post_install block in Podfile');
+        src = src.replace(hook, (m) => m + SNIPPET);
+        fs.writeFileSync(file, src);
+      }
+      return cfg;
+    },
+  ]);
