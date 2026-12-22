@@ -121,11 +121,7 @@ export function playOneTimeBody(cfg, c) {
         regionalPricingAndAvailabilityConfigs: [
           { regionCode: 'NG', availability: 'AVAILABLE', price: money(c.priceNgn) },
         ],
-        newRegionsConfig: {
-          usdPrice: OTHER_REGIONS.usdPrice,
-          eurPrice: OTHER_REGIONS.eurPrice,
-          availability: 'NO_LONGER_AVAILABLE',
-        },
+        // No newRegionsConfig: Nigeria only. NO_LONGER_AVAILABLE is refused on a new product.
       },
     ],
   };
