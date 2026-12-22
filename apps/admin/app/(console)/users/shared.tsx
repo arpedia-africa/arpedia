@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/icon';
+import { planName } from '@/lib/plan-name';
 
 // Flow 10 · bits shared by the Readers pages (s-users, s-user, s-user-activity, s-user-delete).
 
@@ -39,7 +40,6 @@ const COUNTRIES: Record<string, string> = {
 };
 export const countryName = (code: string | null | undefined) => (code ? COUNTRIES[code] ?? code : 'Unknown');
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const lagos = (iso: string) => new Date(new Date(iso).getTime() + 3_600_000);
 
@@ -67,11 +67,11 @@ const ACTIVE = ['active', 'grace', 'billing_retry'];
 /** Plan cell: plain text when normal, a warning pill once lapsed. */
 export function planCell(plan: Plan | null): ReactNode {
   if (!plan) return <span className="muted">No plan</span>;
-  if (ACTIVE.includes(plan.status)) return `${cap(plan.plan)} · active`;
+  if (ACTIVE.includes(plan.status)) return `${planName(plan.plan)} · active`;
   const d = lagos(plan.period_end);
-  return <span className="st st-warn">{`${cap(plan.plan)} · lapsed ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`}</span>;
+  return <span className="st st-warn">{`${planName(plan.plan)} · lapsed ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`}</span>;
 }
-export const planLabel = (plan: Plan | null) => (plan ? cap(plan.plan) : 'No plan');
+export const planLabel = (plan: Plan | null) => (plan ? planName(plan.plan) : 'No plan');
 
 export type ReaderTab = 'overview' | 'credits' | 'activity' | 'safety';
 

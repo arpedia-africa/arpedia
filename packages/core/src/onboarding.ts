@@ -1,5 +1,6 @@
 // Flow 01 · sign-up validation, onboarding step order and paywall maths. The database checks the
 // same rules again (save_onboarding_step); these give instant feedback under each field.
+import { PLANS, TIER_MONTHLY, splitPlanCode, type PlanCode, type PlanPeriod, type PlanTier } from './credits';
 
 /** Minimum password length (OPEN-QUESTIONS Q88 default: 8; prototype said 6). */
 export const PASSWORD_MIN = 8;
@@ -89,32 +90,78 @@ export const oldEnough = (dobIso: string, todayIso: string) =>
   dobIso >= '1900-01-01' && ageOn(dobIso, todayIso) >= MIN_AGE;
 
 // ─── Paywall ────────────────────────────────────────────────────────────────
-export type PlanId = 'monthly' | 'quarterly' | 'yearly';
+export type PlanId = PlanCode;
 export interface Plan {
   id: PlanId;
+  /** Null only for the retired plans (monthly, quarterly, yearly) a reader may still be on. */
+  tier: PlanTier | null;
+  period: PlanPeriod;
   name: string;
   priceNaira: number;
   /** Google Play's own price text, when the store gave one. */
   priceText?: string;
   /** Google Play's own per-month text, when the store gave one. */
   monthText?: string | null;
+  /** Credits granted each month. */
   credits: number;
   months: number;
+  /** Staff-set badge, e.g. Most popular. */
+  badge?: string | null;
 }
 
-/** Launch plans (flow 01 rule 26). Flow 09's `plans` table and the store price replace these. */
-export const LAUNCH_PLANS: readonly Plan[] = [
-  { id: 'monthly', name: 'Monthly', priceNaira: 900, credits: 300, months: 1 },
-  { id: 'quarterly', name: 'Quarterly', priceNaira: 2400, credits: 800, months: 3 },
-  { id: 'yearly', name: 'Yearly', priceNaira: 8400, credits: 3000, months: 12 },
-];
+/** The plan picked when the paywall opens. */
+export const DEFAULT_PLAN: PlanId = 'standard_monthly';
 
-/** The large "per month" figure: ₦900, ₦800, ₦700. */
+/** Launch plans (flow 01 rule 26). Flow 09's `plans` table and the store price replace these. */
+export const LAUNCH_PLANS: readonly Plan[] = PLANS.map((p) => ({
+  id: p.code,
+  tier: p.tier,
+  period: p.period,
+  name: TIER_MONTHLY[p.tier].name,
+  priceNaira: p.pricePlayKobo / 100,
+  badge: p.tier === 'standard' ? 'Most popular' : null,
+  credits: p.credits,
+  months: p.months,
+}));
+
+/** A plan as `get_plans` sends it, in the app's shape. */
+export interface ServerPlan {
+  code: string;
+  name: string;
+  months: number;
+  total_credits: number;
+  price_play_kobo: number;
+  tier?: string | null;
+  period?: string | null;
+  price_text?: string;
+  month_text?: string | null;
+  badge?: string | null;
+}
+export function planFromServer(p: ServerPlan): Plan {
+  const split = splitPlanCode(p.code);
+  return {
+    id: p.code as PlanId,
+    tier: (p.tier as PlanTier | null | undefined) ?? split.tier,
+    period: (p.period as PlanPeriod | null | undefined) ?? split.period,
+    name: p.name,
+    priceNaira: Math.round(p.price_play_kobo / 100),
+    ...(p.price_text ? { priceText: p.price_text } : {}),
+    ...(p.month_text !== undefined ? { monthText: p.month_text } : {}),
+    credits: p.total_credits,
+    months: p.months,
+    badge: p.badge ?? null,
+  };
+}
+
+/** Plan code from a tier and a billing period. */
+export const planCode = (tier: PlanTier, period: PlanPeriod): PlanId => `${tier}_${period}`;
+
+/** The large "per month" figure: Standard is ₦3,000, ₦2,850, ₦2,700. */
 export const perMonthNaira = (plan: Pick<Plan, 'priceNaira' | 'months'>) =>
   Math.round(plan.priceNaira / plan.months);
 
-/** "≈ N books": a typical book costs 125 credits (250 pages at half a credit a page). */
-export const BOOK_CREDITS = 125;
+/** "≈ N books": a typical 250-page book costs 90 credits (225 paid pages at 0.4 credits a page). */
+export const BOOK_CREDITS = 90;
 export const approxBooks = (credits: number) => Math.max(1, Math.round(credits / BOOK_CREDITS));
 
 export const formatNaira = (n: number) => `₦${n.toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;

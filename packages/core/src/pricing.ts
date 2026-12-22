@@ -1,12 +1,14 @@
 // Shared money and length rules. The phone, the desk CLI and the verification Worker all price books
 // with this file, so the numbers always agree (docs/prd/12-book-pipeline.md rules 12–14).
 
-/** Naira per credit. */
-export const CREDIT_NAIRA = 3;
-/** Naira an author earns per credit spent on their book. */
-export const AUTHOR_RATE = 1.6;
+/** Naira per credit (a 25-credit pack costs ₦500). */
+export const CREDIT_NAIRA = 20;
+/** Naira an author earns per credit spent on their book: ₦11.1111 (1111.11 kobo), ₦1,000 for 90 credits. */
+export const AUTHOR_RATE = 11.1111;
 /** Share of a book that is free to read. */
 export const PREVIEW = 0.1;
+/** Credits per paid standard page (the pages after the free preview). */
+export const CREDITS_PER_PAGE = 0.4;
 /** Minutes a reader has to undo a chapter charge. */
 export const UNDO_MIN = 10;
 /** Words in one standard page. */
@@ -27,17 +29,23 @@ export function standardPages(words: number, imagePages = 0): number {
   return Math.ceil(words / WORDS_PER_PAGE) + imagePages;
 }
 
-/** Book price in credits: ceil(pages ÷ 2), minimum 1. */
+/**
+ * Book price in credits: the pages after the 10% free preview at 0.4 credits a page, rounded down,
+ * minimum 1. 250 pages → 225 paid pages → 90 credits. Rounded at 6 decimals first so floating point
+ * never drops a whole credit (225 × 0.4 is 90.00000000000001 or 89.99999999999999).
+ */
 export function bookPrice(pages: number): number {
   assertCount(pages, 'pages');
-  return Math.max(1, Math.ceil(pages / 2));
+  const exact = Math.round(pages * (1 - PREVIEW) * CREDITS_PER_PAGE * 1e6) / 1e6;
+  return Math.max(1, Math.floor(exact));
 }
 
 /** Naira value of a number of credits. */
 export const creditsToNaira = (credits: number) => credits * CREDIT_NAIRA;
 
-/** Author earning in kobo for credits spent (₦1.60 = 160 kobo per credit). */
-export const authorEarningKobo = (credits: number) => Math.round(credits * AUTHOR_RATE * 100);
+/** Author earning in kobo for credits spent, rounded to the kobo (90 credits = ₦1,000). */
+export const authorEarningKobo = (credits: number) =>
+  Math.round(Math.round(credits * AUTHOR_RATE * 1e8) / 1e6);
 
 export interface SplitInput {
   title: string;

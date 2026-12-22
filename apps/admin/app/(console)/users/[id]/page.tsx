@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PLANS, naira } from '@arpedia/core';
 import { NoAccess } from '@/components/no-access';
 import { canOpen } from '@/lib/nav';
 import { requireStaff } from '@/lib/staff';
@@ -8,12 +9,13 @@ import { loadReader, readerRights } from './data';
 
 export const metadata: Metadata = { title: 'Reader · Arpedia Admin' };
 
-const PLAN_PRICE: Record<string, string> = {
-  monthly: '₦900 every month',
-  quarterly: '₦2,400 every 3 months',
-  yearly: '₦8,400 every year',
+const EVERY = { monthly: 'every month', quarterly: 'every 3 months', yearly: 'every year' } as const;
+const planPrice = (code: string) => {
+  const p = PLANS.find(x => x.code === code);
+  return p ? `${naira(p.pricePlayKobo)} ${EVERY[p.period]}` : '—';
 };
-const PLAN_CREDITS: Record<string, number> = { monthly: 300, quarterly: 800, yearly: 3000 };
+/** Credits each month (also on quarterly and yearly plans). */
+const planCredits = (code: string) => PLANS.find(x => x.code === code)?.credits ?? 0;
 
 /** People · Reader: Overview (s-user). */
 export default async function ReaderOverview({ params }: { params: Promise<{ id: string }> }) {
@@ -67,13 +69,13 @@ export default async function ReaderOverview({ params }: { params: Promise<{ id:
                     <dt>Plan</dt>
                     <dd>{planLabel(plan)}</dd>
                     <dt>Price</dt>
-                    <dd>{PLAN_PRICE[plan.plan] ?? '—'}</dd>
+                    <dd>{planPrice(plan.plan)}</dd>
                     <dt>Current period</dt>
                     <dd>{`${day(plan.period_start)} to ${day(plan.period_end)}`}</dd>
                     <dt>{['active', 'grace', 'billing_retry'].includes(plan.status) ? 'Renews' : 'Ended'}</dt>
                     <dd>{day(plan.period_end)}</dd>
-                    <dt>Credits per period</dt>
-                    <dd>{(PLAN_CREDITS[plan.plan] ?? 0).toLocaleString('en-NG')}</dd>
+                    <dt>Credits per month</dt>
+                    <dd>{planCredits(plan.plan).toLocaleString('en-NG')}</dd>
                   </dl>
                 ) : (
                   <span className="muted">No plan yet. Store details show here once the reader subscribes.</span>

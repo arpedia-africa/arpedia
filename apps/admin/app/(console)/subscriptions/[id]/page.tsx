@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ledgerDate, ledgerDay, naira } from '@arpedia/core';
 import { Icon } from '@/components/icon';
+import { splitPlanCode } from '@/lib/plan-name';
 import { PLATFORM, guard, n0, planName } from '@/lib/money';
 import { serverSupabase } from '@/lib/supabase/server';
 import { ExtendPanel, SubscriptionActions } from './client';
@@ -19,6 +20,7 @@ const STATUS: Record<string, string> = {
   refunded: 'Refunded',
 };
 const PER: Record<string, string> = { monthly: 'month', quarterly: 'quarter', yearly: 'year' };
+const perOf = (code: string) => PER[splitPlanCode(code).period ?? ''] ?? 'period';
 
 // What a payment event says, in plain words; `bad` ones get the red dot.
 const EVENT: Record<string, { label: string; bad?: boolean }> = {
@@ -121,7 +123,7 @@ export default async function SubscriptionPage({ params }: { params: Promise<{ i
                 STATUS[s.status] ?? s.status,
                 store,
                 `${live && s.auto_renew ? 'renews' : 'ends'} ${ledgerDay(s.period_end)}`,
-                price ? `${naira(price)} per ${PER[s.plan_code] ?? 'period'}` : '',
+                price ? `${naira(price)} per ${perOf(s.plan_code)}` : '',
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -151,7 +153,7 @@ export default async function SubscriptionPage({ params }: { params: Promise<{ i
                     {s.user?.created_at ? ` · joined ${ledgerDay(s.user.created_at)}` : ''}
                   </dd>
                   <dt>Plan</dt>
-                  <dd>{`${planName(s.plan_code)} · ${n0(credits)} credits per period`}</dd>
+                  <dd>{`${planName(s.plan_code)} · ${n0(credits)} credits each month`}</dd>
                   <dt>Started</dt>
                   <dd>{`${ledgerDay(s.created_at)} · auto-renew ${s.auto_renew ? 'on' : 'off'}`}</dd>
                   <dt>Price paid</dt>

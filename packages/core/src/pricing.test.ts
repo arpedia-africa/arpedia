@@ -16,11 +16,12 @@ const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 describe('constants', () => {
   it('match the money rules', () => {
-    expect(CREDIT_NAIRA).toBe(3);
-    expect(AUTHOR_RATE).toBe(1.6);
+    expect(CREDIT_NAIRA).toBe(20);
+    expect(AUTHOR_RATE).toBe(11.1111);
     expect(PREVIEW).toBe(0.1);
     expect(UNDO_MIN).toBe(10);
-    expect(authorEarningKobo(5)).toBe(800);
+    expect(authorEarningKobo(90)).toBe(100_000);
+    expect(authorEarningKobo(5)).toBe(5556);
   });
 });
 
@@ -41,10 +42,15 @@ describe('standardPages', () => {
 });
 
 describe('bookPrice', () => {
-  it('is half a credit per page, rounded up, minimum 1', () => {
-    expect(bookPrice(250)).toBe(125);
-    expect(bookPrice(286)).toBe(143);
-    expect(bookPrice(251)).toBe(126);
+  it('is 0.4 credits per paid page after a 10% preview, rounded down, minimum 1', () => {
+    expect(bookPrice(35)).toBe(12);
+    expect(bookPrice(69)).toBe(24);
+    expect(bookPrice(70)).toBe(25);
+    expect(bookPrice(139)).toBe(50);
+    expect(bookPrice(208)).toBe(74);
+    expect(bookPrice(250)).toBe(90);
+    expect(bookPrice(286)).toBe(102);
+    expect(bookPrice(251)).toBe(90);
     expect(bookPrice(1)).toBe(1);
     expect(bookPrice(0)).toBe(1);
   });
@@ -66,7 +72,7 @@ describe('chapterPrices', () => {
     expect(chapterPrices(5, [1, 1, 1])).toEqual([2, 2, 1]);
   });
   it('handles one chapter and tiny books', () => {
-    expect(chapterPrices(125, [250])).toEqual([125]);
+    expect(chapterPrices(90, [250])).toEqual([90]);
     expect(chapterPrices(1, [0.4, 0.3])).toEqual([1, 0]);
   });
   it('sums exactly over many random books', () => {

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
-import { AUTHOR_RATE, ledgerDate, naira } from '@arpedia/core';
+import { AUTHOR_RATE, CREDIT_NAIRA, ledgerDate, naira } from '@arpedia/core';
 import { Icon } from '@/components/icon';
 import { Empty, dayMonth, guard, n0, thisMonth } from '@/lib/money';
 import { serverSupabase } from '@/lib/supabase/server';
@@ -143,7 +143,7 @@ export default async function CreditsPage() {
           <div className="kpi">
             <span className="kpi__l">Unspent balance</span>
             <span className="kpi__v">{n0(o.unspent)}</span>
-            <span className="kpi__d">{`Owed to readers · ${naira(o.owed_kobo)} at ₦3`}</span>
+            <span className="kpi__d">{`Owed to readers · ${naira(o.owed_kobo)} at ₦${CREDIT_NAIRA}`}</span>
           </div>
           <div className="kpi">
             <span className="kpi__l">Expiring this month</span>

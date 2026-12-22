@@ -41,7 +41,7 @@ select u.id, l.id from public.policies p cross join lateral public._policy_lates
 cross join (values ('16200000-0000-4000-a000-000000000002'::uuid), ('16200000-0000-4000-a000-000000000003'::uuid)) u(id);
 select set_config('t.v', (pg_temp.latest()).version::text, true);
 select set_config('t.rate', public._rules() ->> 'author_rate_kobo', true);
-update public.policies set subtitle = public._naira(current_setting('t.rate')::int) || ' per credit spent · authors only'
+update public.policies set subtitle = public._naira(current_setting('t.rate')::numeric) || ' per credit spent · authors only'
 where slug = 'author-agreement';
 
 -- ─── Another rule changes: nothing new ──────────────────────────────────────
@@ -57,13 +57,13 @@ select public.apply_pricing_rules();
 select is((pg_temp.latest()).version, current_setting('t.v')::int, 'an undone rate change publishes nothing');
 
 -- ─── The rate changes ───────────────────────────────────────────────────────
-select pg_temp.apply(jsonb_build_object('author_rate_kobo', current_setting('t.rate')::int + 20));
+select pg_temp.apply(jsonb_build_object('author_rate_kobo', current_setting('t.rate')::numeric + 20));
 select is((pg_temp.latest()).version, current_setting('t.v')::int + 1, 'a rate change publishes the next agreement version');
 select ok((pg_temp.latest()).accept_again, 'with Accept again on');
 select matches((pg_temp.latest()).change_summary, '^The author rate changes from ₦[0-9.]+ to ₦[0-9.]+ per credit spent, from ',
   'the summary says what changed');
 select is((select subtitle from public.policies where slug = 'author-agreement'),
-  public._naira(current_setting('t.rate')::int + 20) || ' per credit spent · authors only',
+  public._naira(current_setting('t.rate')::numeric + 20) || ' per credit spent · authors only',
   'the subtitle shows the new rate');
 select ok(exists (select 1 from public.audit_log where action = 'policy.publish'
                   and actor_id = '16200000-0000-4000-a000-000000000001' and object_id = 'author-agreement'),

@@ -97,28 +97,32 @@ const screens = [
   { src: '/screens/interests.png', label: 'Your genres', alt: 'Choosing the genres you love' },
   { src: '/screens/goal.png', label: 'Reading goal', alt: 'Setting a yearly reading goal' },
   { src: '/screens/credits.png', label: 'Credits', alt: 'Credit balance and top-up prices in naira' },
-  { src: '/screens/plans.png', label: 'Plans', alt: 'Monthly, quarterly and yearly plans with prices' },
+  {
+    src: '/screens/plans.png',
+    label: 'Plans',
+    alt: 'Four plans, billed monthly, quarterly or yearly, with prices',
+  },
   { src: '/screens/theme.png', label: 'Four colours', alt: 'Picking one of four app colours' },
   { src: '/screens/profile.png', label: 'Profile', alt: 'Your profile with books read and highlights' },
 ];
 
 const plans = [
-  { name: 'Monthly', price: '₦900', per: 'a month', credits: '300 credits', books: 'about 2 books' },
+  { name: 'Mini', price: '₦525', per: 'a month', credits: '25 credits a month', books: '1 short story' },
+  { name: 'Starter', price: '₦1,050', per: 'a month', credits: '50 credits a month', books: '1 novella' },
   {
-    name: 'Quarterly',
+    name: 'Standard',
     badge: 'Most popular',
-    price: '₦2,400',
-    per: 'every 3 months',
-    credits: '800 credits',
-    books: 'about 6 books',
+    price: '₦3,000',
+    per: 'a month',
+    credits: '150 credits a month',
+    books: 'about 2 novels',
   },
   {
-    name: 'Yearly',
-    badge: 'Best value',
-    price: '₦8,400',
-    per: 'a year',
-    credits: '3,000 credits',
-    books: 'about 24 books',
+    name: 'Avid Reader',
+    price: '₦6,000',
+    per: 'a month',
+    credits: '300 credits a month',
+    books: 'about 4 novels',
   },
 ];
 
@@ -140,11 +144,11 @@ const faqs = [
   },
   {
     q: 'How much does a book cost?',
-    a: 'Half a credit for every 250-word page, rounded up. A 250-page book is 125 credits, which is ₦375. You see the price before you unlock anything.',
+    a: 'The first 10% of every book is free. The rest costs 0.4 credits for every 250-word page, rounded down, so a 250-page book is 90 credits. You see the price before you unlock anything.',
   },
   {
     q: 'What happens to my books if I stop?',
-    a: 'Books you unlock stay in your library for good. Unused plan credits roll over for one period, and you can pause for 1 to 3 months instead of cancelling.',
+    a: 'Books you unlock stay in your library for good. Unused plan credits roll over for one month, and you can pause for 1 to 3 months instead of cancelling.',
   },
   {
     q: 'Is there an iPhone app?',
@@ -320,7 +324,8 @@ export default function Home() {
           ))}
         </div>
         <p className="h-fine" data-reveal>
-          Billed by Google Play, renewed until you cancel. Top-ups from ₦600 for 200 credits.{' '}
+          Billed by Google Play, renewed until you cancel. Pay quarterly to save 5% or yearly to save 10%;
+          credits still arrive every month. Credit packs from ₦500 for 25 credits.{' '}
           <a href="/legal/refunds">Refund policy</a>
         </p>
       </section>

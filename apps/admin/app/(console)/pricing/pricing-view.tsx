@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { aboutBooks, naira } from '@arpedia/core';
+import { aboutBooks, naira, priceForPages } from '@arpedia/core';
 import { loadPricing } from './data';
 import { FlashToast } from './flash';
-import { dayLabel, describeChange, describePlanChange, nairaDec, num } from './format';
+import { dayLabel, describeChange, describePlanChange, nairaDec, num, sortPlans } from './format';
 
 /**
  * s-pricing: plans, top-ups, what a book costs under the rules, and the price history. Price changes
@@ -16,8 +16,9 @@ export async function PricingBody({
   flash?: string | null;
   viewer: { id: string; superAdmin: boolean };
 }) {
-  const { plans, topups, avgBook, rules, ruleVersions, planVersions, priceChanges } = await loadPricing();
+  const { plans: allPlans, topups, avgBook, rules, ruleVersions, planVersions, priceChanges } = await loadPricing();
   if (!rules) throw new Error('No pricing rules found');
+  const plans = sortPlans(allPlans);
   const perPage = rules.credits_per_page;
   const creditValue = rules.credit_value_kobo;
   const bonusPlans = plans.filter(p => p.bonus_credits > 0);
@@ -86,7 +87,7 @@ export async function PricingBody({
         <div className="panel panel--flush">
           <div className="panel__head">
             <h2>Plans</h2>
-            <span className="sub">Credits refill on the renewal date</span>
+            <span className="sub">Credits arrive every month, also on quarterly and yearly plans</span>
           </div>
           {plans.length === 0 ? (
             <div className="empty" style={{ padding: '64px 24px' }}>
@@ -118,7 +119,7 @@ export async function PricingBody({
                               {p.badge && (
                                 <>
                                   {' '}
-                                  <span className={`tag${p.code === 'quarterly' ? ' org' : ''}`}>{p.badge}</span>
+                                  <span className={`tag${p.badge ? ' org' : ''}`}>{p.badge}</span>
                                 </>
                               )}
                               <small className="mn-id">
@@ -131,7 +132,7 @@ export async function PricingBody({
                         </td>
                         <td className="n">{naira(p.price_play_kobo)}</td>
                         <td className="n">{naira(p.price_web_kobo)}</td>
-                        <td className="n">{num(p.total_credits)}</td>
+                        <td className="n">{p.months > 1 ? `${num(p.total_credits)} a month` : num(p.total_credits)}</td>
                         <td className="n">{`${books} book${books === 1 ? '' : 's'}`}</td>
                         <td className="acts">
                           <Link className="btn btn-g sm" href={`/pricing/${p.code}`}>
@@ -148,7 +149,7 @@ export async function PricingBody({
           <div className="panel__foot">
             {bonusPlans.length > 0 &&
               `${bonusPlans.map(p => `${p.name} includes ${num(p.bonus_credits)} bonus credits`).join('. ')}. `}
-            {`“About” assumes a 250-page book at ${num(avgBook)} credits.`}
+            {`“About” is books a month, assuming a 250-page book at ${num(avgBook)} credits.`}
           </div>
         </div>
         <div className="mn-two">
@@ -212,13 +213,13 @@ export async function PricingBody({
                 </thead>
                 <tbody>
                   {[150, 250, 350, 600].map(pages => {
-                    const credits = Math.max(Math.ceil(pages * perPage), 1);
+                    const credits = priceForPages(pages, perPage, rules.preview_pct);
                     return (
                       <tr key={pages}>
                         <td>{`${pages} pages · ${num(pages * rules.words_per_page)} words`}</td>
                         <td className="n">{num(credits)}</td>
                         <td className="n">{naira(credits * creditValue)}</td>
-                        <td className="n">{naira(credits * rules.author_rate_kobo)}</td>
+                        <td className="n">{naira(Math.round(credits * rules.author_rate_kobo))}</td>
                       </tr>
                     );
                   })}
@@ -250,7 +251,7 @@ export async function PricingBody({
               <dt>Pause</dt>
               <dd>{`1 to ${rules.pause_max_months} months instead of cancelling. Credits and rollover are kept while paused.`}</dd>
               <dt>Rounding</dt>
-              <dd>{`Prices in whole naira, book prices rounded up to a whole credit, ${naira(creditValue)} per credit.`}</dd>
+              <dd>{`Prices in whole naira, book prices rounded down to a whole credit, ${naira(creditValue)} per credit.`}</dd>
             </dl>
             <span className="mn-fold-h">Price change history</span>
             {history.length === 0 ? (

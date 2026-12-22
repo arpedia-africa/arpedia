@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { bookPrice, standardPages } from './pricing';
 import {
+  AVG_BOOK_PRICE,
+  TIP_DEFAULT,
+  TIP_PRESETS,
   balanceAfter,
   booksCovered,
   chaptersCovered,
@@ -20,12 +23,12 @@ import {
 describe('price from length', () => {
   it('pages from words, price from pages (Harmattan Letters)', () => {
     expect(standardPages(62400)).toBe(250);
-    expect(bookPrice(250)).toBe(125);
-    expect(bookPrice(standardPages(62501))).toBe(126);
+    expect(bookPrice(250)).toBe(90);
+    expect(bookPrice(standardPages(62501))).toBe(90);
   });
   it('per chapter is the price over chargeable chapters, rounded', () => {
-    expect(perChapter(125, 14)).toBe(9);
-    expect(perChapter(125, 0)).toBeNull();
+    expect(perChapter(90, 14)).toBe(6);
+    expect(perChapter(90, 0)).toBeNull();
   });
 });
 
@@ -76,13 +79,15 @@ describe('k chapters covered', () => {
 
 describe('top-up pack selection', () => {
   it('smallest pack that covers missing', () => {
-    expect(pickTopupPack(85)).toEqual({ pack: { credits: 200, naira: 600 }, enough: true });
-    expect(pickTopupPack(200).pack.credits).toBe(200);
-    expect(pickTopupPack(201).pack.credits).toBe(500);
-    expect(pickTopupPack(1000).pack.credits).toBe(1000);
+    expect(pickTopupPack(10)).toEqual({ pack: { credits: 25, naira: 500 }, enough: true });
+    expect(pickTopupPack(25).pack.credits).toBe(25);
+    expect(pickTopupPack(26).pack.credits).toBe(50);
+    expect(pickTopupPack(85).pack.credits).toBe(150);
+    expect(pickTopupPack(151).pack.credits).toBe(300);
+    expect(pickTopupPack(300).pack.credits).toBe(300);
   });
-  it('largest pack and a second top-up when missing exceeds 1,000', () => {
-    expect(pickTopupPack(1001)).toEqual({ pack: { credits: 1000, naira: 3000 }, enough: false });
+  it('largest pack and a second top-up when missing exceeds 300', () => {
+    expect(pickTopupPack(301)).toEqual({ pack: { credits: 300, naira: 6000 }, enough: false });
   });
 });
 
@@ -98,12 +103,18 @@ describe('credit checks (rule 14)', () => {
 });
 
 describe('tip and plan copy', () => {
-  it('₦1.60 per credit reaches the author', () => {
-    expect(tipNaira(50)).toBe(80);
-    expect(tipNaira(20)).toBe(32);
+  it('about ₦11.11 per credit reaches the author', () => {
+    expect(tipNaira(5)).toBe(55.56);
+    expect(tipNaira(10)).toBe(111.11);
+    expect(tipNaira(20)).toBe(222.22);
   });
-  it('quarterly plan covers 800 ÷ price books, rounded down', () => {
-    expect(booksCovered(800, 125)).toBe(6);
+  it('tip presets and default, 90-credit average book', () => {
+    expect(TIP_PRESETS).toEqual([5, 10, 20]);
+    expect(TIP_DEFAULT).toBe(10);
+    expect(AVG_BOOK_PRICE).toBe(90);
+  });
+  it('a quarterly Standard plan (450 credits) covers 450 ÷ price books, rounded down', () => {
+    expect(booksCovered(450, 90)).toBe(5);
   });
 });
 

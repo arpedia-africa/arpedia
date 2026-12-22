@@ -134,7 +134,7 @@ export default async function BookAccessPage({ params }: { params: Promise<{ id:
                   <span>
                     {a.price_override
                       ? `Overridden to ${n0(price)} credits (₦${n0(creditsToNaira(price))}): ${a.price_override.reason}`
-                      : '½ credit per standard page, rounded up.'}
+                      : '0.4 credits per standard page after the free preview, rounded down.'}
                   </span>
                 </div>
                 <dl className="kv">

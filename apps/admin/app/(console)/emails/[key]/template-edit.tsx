@@ -24,7 +24,7 @@ const SAMPLE: Record<string, string> = {
   code: '482913',
   amount: '₦184,300',
   item: '1,500 credits',
-  plan: 'Yearly',
+  plan: 'Standard · yearly',
   date: '15 Nov 2026',
   month: 'October',
   book_title: 'Harmattan Letters',

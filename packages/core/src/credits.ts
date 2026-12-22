@@ -8,46 +8,112 @@ export const SPEND_ORDER: readonly Bucket[] = ['rollover', 'plan', 'promo', 'top
 
 export type Balances = Record<Bucket, number>;
 
+export type PlanTier = 'mini' | 'starter' | 'standard' | 'avid';
+export type PlanPeriod = 'monthly' | 'quarterly' | 'yearly';
+export type PlanCode = `${PlanTier}_${PlanPeriod}`;
+
+export const PLAN_TIERS: readonly PlanTier[] = ['mini', 'starter', 'standard', 'avid'];
+export const PLAN_PERIODS: readonly PlanPeriod[] = ['monthly', 'quarterly', 'yearly'];
+export const PERIOD_MONTHS: Record<PlanPeriod, number> = { monthly: 1, quarterly: 3, yearly: 12 };
+/** Discount on the monthly price for paying ahead: quarterly 5%, yearly 10%. */
+export const PERIOD_DISCOUNT: Record<PlanPeriod, number> = { monthly: 0, quarterly: 0.05, yearly: 0.1 };
+
 export interface PlanInfo {
-  code: 'monthly' | 'quarterly' | 'yearly';
+  code: PlanCode;
+  tier: PlanTier;
+  period: PlanPeriod;
   months: number;
+  /** Credits granted each month, also on quarterly and yearly plans. */
   credits: number;
   bonusCredits: number;
   pricePlayKobo: number;
   priceWebKobo: number;
 }
 
-export const PLANS: readonly PlanInfo[] = [
-  { code: 'monthly', months: 1, credits: 300, bonusCredits: 0, pricePlayKobo: 90000, priceWebKobo: 80000 },
-  {
-    code: 'quarterly',
-    months: 3,
-    credits: 800,
-    bonusCredits: 0,
-    pricePlayKobo: 240000,
-    priceWebKobo: 210000,
-  },
-  {
-    code: 'yearly',
-    months: 12,
-    credits: 2800,
-    bonusCredits: 200,
-    pricePlayKobo: 840000,
-    priceWebKobo: 750000,
-  },
-];
+/** Monthly price and credits of each plan (Dr. Adaeze's plans, Dec 2026). */
+export const TIER_MONTHLY: Record<PlanTier, { name: string; credits: number; naira: number }> = {
+  mini: { name: 'Mini', credits: 25, naira: 525 },
+  starter: { name: 'Starter', credits: 50, naira: 1050 },
+  standard: { name: 'Standard', credits: 150, naira: 3000 },
+  avid: { name: 'Avid Reader', credits: 300, naira: 6000 },
+};
 
+/**
+ * Price of a plan for a period in naira: monthly × months less the period discount. Quarterly prices
+ * are rounded to the nearest ₦50 (₦1,496.25 → ₦1,500); the others come out whole.
+ */
+export function periodNaira(tier: PlanTier, period: PlanPeriod): number {
+  const raw = TIER_MONTHLY[tier].naira * PERIOD_MONTHS[period] * (1 - PERIOD_DISCOUNT[period]);
+  return period === 'quarterly' ? Math.round(raw / 50) * 50 : Math.round(raw);
+}
+
+export const PLANS: readonly PlanInfo[] = PLAN_TIERS.flatMap((tier) =>
+  PLAN_PERIODS.map((period) => {
+    const kobo = periodNaira(tier, period) * 100;
+    return {
+      code: `${tier}_${period}` as PlanCode,
+      tier,
+      period,
+      months: PERIOD_MONTHS[period],
+      credits: TIER_MONTHLY[tier].credits,
+      bonusCredits: 0,
+      pricePlayKobo: kobo,
+      priceWebKobo: kobo,
+    };
+  }),
+);
+
+/** What each plan reads in a month (Dr. Adaeze's guide): a short line for cards, a long one for lists. */
+export const TIER_READS: Record<PlanTier, { short: string; long: string }> = {
+  mini: { short: '1 short story up to 70 pages', long: '1 short story up to 70 pages, or 2 up to 35' },
+  starter: {
+    short: '1 novella or 2 short stories',
+    long: '1 novella up to 139 pages, or 2 short stories up to 69',
+  },
+  standard: {
+    short: '2 novels, 3 novellas or 6 short stories',
+    long: '2 novels up to 208 pages, 3 novellas or 6 short stories',
+  },
+  avid: {
+    short: '4 novels, 6 novellas or 12 short stories',
+    long: '4 novels up to 208 pages, 6 novellas or 12 short stories',
+  },
+};
+
+/** Tier and period from a plan code; the retired codes (monthly, quarterly, yearly) have no tier. */
+export function splitPlanCode(code: string): { tier: PlanTier | null; period: PlanPeriod } {
+  const [a, b] = code.split('_') as [string, string | undefined];
+  const tier = (PLAN_TIERS as readonly string[]).includes(a) ? (a as PlanTier) : null;
+  const p = (b ?? a) as PlanPeriod;
+  return { tier, period: (PLAN_PERIODS as readonly string[]).includes(p) ? p : 'monthly' };
+}
+
+/** Credits granted each month. */
 export const planCredits = (p: Pick<PlanInfo, 'credits' | 'bonusCredits'>) => p.credits + p.bonusCredits;
+/** Credits over the whole paid period (12 monthly grants on a yearly plan). */
+export const periodCredits = (p: Pick<PlanInfo, 'credits' | 'bonusCredits' | 'months'>) =>
+  p.credits * p.months + p.bonusCredits;
 
-/** Rule 4: about how many books a number of credits buys (125-credit example book), rounded down. */
-export const aboutBooks = (credits: number, avgBookPrice = 125) =>
+/** Credits for a typical 250-page book (225 paid pages at 0.4 credits). */
+export const TYPICAL_BOOK_CREDITS = 90;
+
+/** Rule 4: about how many books a number of credits buys (90-credit example book), rounded down. */
+export const aboutBooks = (credits: number, avgBookPrice = TYPICAL_BOOK_CREDITS) =>
   Math.max(0, Math.floor(credits / avgBookPrice));
+
+/** Credit packs (top-ups). */
+export const CREDIT_PACKS: readonly { code: string; credits: number; priceKobo: number }[] = [
+  { code: 'credits_25', credits: 25, priceKobo: 50000 },
+  { code: 'credits_50', credits: 50, priceKobo: 100000 },
+  { code: 'credits_150', credits: 150, priceKobo: 300000 },
+  { code: 'credits_300', credits: 300, priceKobo: 600000 },
+];
 
 /**
  * Rule 26: what Arpedia keeps per credit after the store fee. Must exceed the author rate.
  * net = price × (1 − fee) ÷ credits, in kobo.
  */
-export function netPerCreditKobo(priceKobo: number, credits: number, storeFeePct = 15): number {
+export function netPerCreditKobo(priceKobo: number, credits: number, storeFeePct = 30): number {
   if (credits <= 0) throw new RangeError('credits must be > 0');
   return (priceKobo * (1 - storeFeePct / 100)) / credits;
 }
@@ -59,7 +125,7 @@ export interface PlanCheckRow {
   ok: boolean;
 }
 
-/** Plan check over every plan (Play and web price) and top-up. Save is disabled if any row fails. */
+/** Plan check over every plan (Play and web price, credits over the whole period) and top-up. Save is disabled if any row fails. */
 export function planCheck(
   plans: readonly PlanInfo[],
   topups: readonly { code: string; credits: number; priceKobo: number }[],
@@ -71,8 +137,8 @@ export function planCheck(
   };
   return [
     ...plans.flatMap((p) => [
-      row(p.code, 'play', p.pricePlayKobo, planCredits(p)),
-      row(p.code, 'web', p.priceWebKobo, planCredits(p)),
+      row(p.code, 'play', p.pricePlayKobo, periodCredits(p)),
+      row(p.code, 'web', p.priceWebKobo, periodCredits(p)),
     ]),
     ...topups.map((t) => row(t.code, 'any', t.priceKobo, t.credits)),
   ];

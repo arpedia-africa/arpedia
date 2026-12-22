@@ -646,9 +646,9 @@ export function SubmitChaptersView({
           ]}
         />
         <Text size={13.5} color="ink2" style={{ lineHeight: s(13.5) * 1.45 }}>
-          Price is set by length, not by you: half a credit per page, rounded up. Readers see the first 10%
-          free, then unlock the whole book or pay as they read, chapter by chapter. Either way the total is
-          the same.
+          Price is set by length, not by you: 0.4 credits a page after the free 10%, rounded down. Readers see
+          the first 10% free, then unlock the whole book or pay as they read, chapter by chapter. Either way
+          the total is the same.
         </Text>
       </View>
     </>
@@ -740,7 +740,7 @@ export function SubmitPreviewView({
   readiness: number;
   readinessLabel: string;
   checklist: { k: string; v: string }[];
-  /** "62,400 words → 250 pages", "125 credits (₦375)" */
+  /** "62,400 words → 250 pages", "90 credits (₦1,800)" */
   price: { k: string; v: string };
   /** "₦200" */
   earn: string;
@@ -856,7 +856,7 @@ export function SubmitDoneView({
   title: string;
   sub: string;
   price: { k: string; v: string };
-  /** "₦1.60 a credit · ₦200 a full read" */
+  /** "₦11.11 a credit · ₦1,000 a full read" */
   earn: string;
   /** "12 November" */
   submittedOn: string;

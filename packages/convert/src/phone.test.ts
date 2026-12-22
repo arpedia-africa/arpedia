@@ -117,7 +117,7 @@ describe('convertForUpload', () => {
     expect(stages).toEqual([0, 1, 2, 3]);
     expect(got.ok).toBe(true);
     if (!got.ok) return;
-    expect(got.hints).toMatchObject({ words: 2500, pages: 10, price: 5, chapters: 2 });
+    expect(got.hints).toMatchObject({ words: 2500, pages: 10, price: 3, chapters: 2 });
     const files = unzipSync(got.epub);
     expect(Object.keys(files)[0]).toBe('mimetype');
     const c2 = new TextDecoder().decode(files['OEBPS/c002.xhtml']);

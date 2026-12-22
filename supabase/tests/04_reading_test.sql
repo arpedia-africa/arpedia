@@ -51,7 +51,7 @@ insert into public.credit_ledger (user_id, delta, reason, bucket, txn_id, idempo
   author_id, author_earning_kobo, created_at)
 values ('40400000-0000-4000-a000-000000000005', -6, 'chapter', 'topup', gen_random_uuid(), 'u:old-charge',
   '40400000-0000-4000-c000-000000000001', '40400000-0000-4000-e000-000000000002',
-  '40400000-0000-4000-a000-000000000003', 960, now() - interval '20 minutes');
+  '40400000-0000-4000-a000-000000000003', 6667, now() - interval '20 minutes');
 insert into public.entitlements (user_id, book_id, scope, chapter_uid, source, ledger_id)
 select user_id, book_id, 'chapter', chapter_uid, 'chapter', id from public.credit_ledger where idempotency_key = 'u:old-charge';
 
@@ -89,7 +89,7 @@ select is(public.credit_balance('40400000-0000-4000-a000-000000000001'), 94, 'ch
 select is((select count(*)::int from public.credit_ledger where user_id = '40400000-0000-4000-a000-000000000001'
            and reason = 'chapter'), 1, 'one ledger row for three calls');
 select is((select author_earning_kobo from public.credit_ledger where user_id = '40400000-0000-4000-a000-000000000001'
-           and reason = 'chapter'), 960, 'author earns ₦1.60 a credit');
+           and reason = 'chapter'), 6667, 'author earns ₦11.11 a credit');
 select is((select snapshot_price from public.paygo_accounts where user_id = '40400000-0000-4000-a000-000000000001'),
   20, 'first chapter charge stores the snapshot price');
 select ok(exists (select 1 from public.entitlements where user_id = '40400000-0000-4000-a000-000000000001'

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ledgerDay, naira } from '@arpedia/core';
+import { PLAN_TIERS, TIER_MONTHLY, ledgerDay, naira } from '@arpedia/core';
 import { Icon } from '@/components/icon';
 import { Chips, Empty, PAGE_SIZE, PLATFORM, Pager, avClass, dayMonth, guard, initials, n0, pageNo, planName, safeTerm } from '@/lib/money';
 import { serverSupabase } from '@/lib/supabase/server';
@@ -37,7 +37,7 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
   const supabase = await serverSupabase();
   const status = STATUSES.find(s => s[0] === sp.status)?.[0];
   const store = sp.store && sp.store in PLATFORM ? (sp.store as 'play' | 'web' | 'app_store') : undefined;
-  const plan = sp.plan === 'monthly' || sp.plan === 'quarterly' || sp.plan === 'yearly' ? sp.plan : undefined;
+  const plan = PLAN_TIERS.find(t => t === sp.plan);
   const term = safeTerm(sp.q ?? '');
   const page = pageNo(sp.page);
 
@@ -51,7 +51,7 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
     let q = supabase.from('subscriptions').select('id', { count: 'exact', head: true });
     if (s) q = q.eq('status', s);
     if (store) q = q.eq('store', store);
-    if (plan) q = q.eq('plan_code', plan);
+    if (plan) q = q.like('plan_code', `${plan}_%`);
     if (term) q = q.or(search);
     return q;
   };
@@ -68,7 +68,7 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   if (status) list = list.eq('status', status);
   if (store) list = list.eq('store', store);
-  if (plan) list = list.eq('plan_code', plan);
+  if (plan) list = list.like('plan_code', `${plan}_%`);
   if (term) list = list.or(search);
 
   const [res, plans, all, expired30, ...counts] = await Promise.all([
@@ -77,8 +77,8 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
     count(),
     supabase.from('subscriptions').select('id', { count: 'exact', head: true }).eq('status', 'expired').gte('period_end', since30),
     ...STATUSES.map(s => count(s[0])),
-    ...(['monthly', 'quarterly', 'yearly'] as const).map(p =>
-      supabase.from('subscriptions').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('plan_code', p),
+    ...PLAN_TIERS.map(t =>
+      supabase.from('subscriptions').select('id', { count: 'exact', head: true }).eq('status', 'active').like('plan_code', `${t}_%`),
     ),
   ]);
   if (res.error) throw res.error;
@@ -134,7 +134,7 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
           <div className="kpi">
             <span className="kpi__l">Active</span>
             <span className="kpi__v">{n0(n(0))}</span>
-            <span className="kpi__d">{`Monthly ${n0(n(6))} · Quarterly ${n0(n(7))} · Yearly ${n0(n(8))}`}</span>
+            <span className="kpi__d">{`Mini ${n0(n(6))} · Starter ${n0(n(7))} · Standard ${n0(n(8))} · Avid Reader ${n0(n(9))}`}</span>
           </div>
           <div className="kpi">
             <span className="kpi__l">In grace period</span>
@@ -172,9 +172,9 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
             <Link href={href({ store: 'play' })}>Platform: Google Play</Link>
             <Link href={href({ store: 'app_store' })}>Platform: App Store</Link>
             <Link href={href({ store: 'web' })}>Platform: Web</Link>
-            <Link href={href({ plan: 'monthly' })}>Plan: Monthly</Link>
-            <Link href={href({ plan: 'quarterly' })}>Plan: Quarterly</Link>
-            <Link href={href({ plan: 'yearly' })}>Plan: Yearly</Link>
+            {PLAN_TIERS.map(t => (
+              <Link key={t} href={href({ plan: t })}>{`Plan: ${TIER_MONTHLY[t].name}`}</Link>
+            ))}
             {(store || plan) && <Link href={href({ store: undefined, plan: undefined })}>Clear platform and plan</Link>}
           </Menu>
           <Chips

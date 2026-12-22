@@ -12,6 +12,7 @@ import {
   netPerCreditKobo,
   nextPeriodEnd,
   pauseResumeDate,
+  periodCredits,
   planCheck,
   planCredits,
   refundRecommendation,
@@ -23,46 +24,69 @@ import { bookPrice, standardPages } from './pricing';
 
 const plan = (code: string) => PLANS.find((p) => p.code === code)!;
 const TOPUPS = [
-  { code: 'topup_200', credits: 200, priceKobo: 60000 },
-  { code: 'topup_500', credits: 500, priceKobo: 150000 },
-  { code: 'topup_1000', credits: 1000, priceKobo: 300000 },
+  { code: 'credits_25', credits: 25, priceKobo: 50000 },
+  { code: 'credits_50', credits: 50, priceKobo: 100000 },
+  { code: 'credits_150', credits: 150, priceKobo: 300000 },
+  { code: 'credits_300', credits: 300, priceKobo: 600000 },
 ];
 
 describe('plans', () => {
-  it('credits per period, yearly includes the 200 bonus', () => {
-    expect(PLANS.map(planCredits)).toEqual([300, 800, 3000]);
+  it('has 4 tiers × 3 periods', () => {
+    expect(PLANS).toHaveLength(12);
+    expect(plan('standard_quarterly').months).toBe(3);
   });
 
-  it('per-month ladder ₦900, ₦800, ₦700 in-app', () => {
-    expect(PLANS.map((p) => p.pricePlayKobo / 100 / p.months)).toEqual([900, 800, 700]);
+  it('credits per month, same on every period; periodCredits covers the whole period', () => {
+    expect(PLANS.filter((p) => p.period === 'monthly').map(planCredits)).toEqual([25, 50, 150, 300]);
+    expect(PLANS.every((p) => p.bonusCredits === 0)).toBe(true);
+    expect(periodCredits(plan('standard_monthly'))).toBe(150);
+    expect(periodCredits(plan('standard_quarterly'))).toBe(450);
+    expect(periodCredits(plan('standard_yearly'))).toBe(1800);
   });
 
-  it('about N books from the 125-credit example book, rounded down', () => {
-    expect(aboutBooks(800)).toBe(6);
-    expect(aboutBooks(124)).toBe(0);
+  it('prices: quarterly 5% off to the nearest ₦50, yearly 10% off', () => {
+    const naira = (code: string) => plan(code).pricePlayKobo / 100;
+    expect([naira('mini_monthly'), naira('mini_quarterly'), naira('mini_yearly')]).toEqual([525, 1500, 5670]);
+    expect([naira('starter_monthly'), naira('starter_quarterly'), naira('starter_yearly')]).toEqual([
+      1050, 3000, 11340,
+    ]);
+    expect([naira('standard_monthly'), naira('standard_quarterly'), naira('standard_yearly')]).toEqual([
+      3000, 8550, 32400,
+    ]);
+    expect([naira('avid_monthly'), naira('avid_quarterly'), naira('avid_yearly')]).toEqual([
+      6000, 17100, 64800,
+    ]);
+    expect(PLANS.every((p) => p.pricePlayKobo === p.priceWebKobo)).toBe(true);
+  });
+
+  it('about N books from the 90-credit example book, rounded down', () => {
+    expect(aboutBooks(150)).toBe(1);
+    expect(aboutBooks(300)).toBe(3);
+    expect(aboutBooks(89)).toBe(0);
     expect(aboutBooks(-5)).toBe(0);
   });
 });
 
 describe('plan check (rule 26)', () => {
-  it('net per credit after a 15% store fee', () => {
-    // Yearly in-app: ₦8,400 × 0.85 ÷ 3,000 = ₦2.38
-    expect(netPerCreditKobo(840000, 3000)).toBeCloseTo(238, 5);
-    // Yearly web: ₦7,500 × 0.85 ÷ 3,000 = ₦2.125
-    expect(netPerCreditKobo(750000, 3000)).toBeCloseTo(212.5, 5);
+  it('net per credit after a 30% store fee', () => {
+    // Standard yearly: ₦32,400 × 0.7 ÷ 1,800 credits = ₦12.60
+    expect(netPerCreditKobo(3240000, 1800)).toBeCloseTo(1260, 5);
+    // Standard monthly: ₦3,000 × 0.7 ÷ 150 = ₦14
+    expect(netPerCreditKobo(300000, 150)).toBeCloseTo(1400, 5);
+    expect(netPerCreditKobo(300000, 150, 15)).toBeCloseTo(1700, 5);
   });
 
-  it('every default plan and top-up beats the ₦1.60 author rate', () => {
-    const rows = planCheck(PLANS, TOPUPS, { authorRateKobo: 160, storeFeePct: 15 });
-    expect(rows).toHaveLength(9);
+  it('every default plan and top-up beats the ₦11.11 author rate', () => {
+    const rows = planCheck(PLANS, TOPUPS, { authorRateKobo: 1111.11, storeFeePct: 30 });
+    expect(rows).toHaveLength(12 * 2 + 4);
     expect(rows.every((r) => r.ok)).toBe(true);
   });
 
   it('fails a plan whose net drops to or below the author rate', () => {
-    const rows = planCheck(PLANS, TOPUPS, { authorRateKobo: 240, storeFeePct: 15 });
-    const yearlyPlay = rows.find((r) => r.code === 'yearly' && r.store === 'play')!;
+    const rows = planCheck(PLANS, TOPUPS, { authorRateKobo: 1300, storeFeePct: 30 });
+    const yearlyPlay = rows.find((r) => r.code === 'standard_yearly' && r.store === 'play')!;
     expect(yearlyPlay.ok).toBe(false);
-    expect(rows.find((r) => r.code === 'monthly' && r.store === 'play')!.ok).toBe(true);
+    expect(rows.find((r) => r.code === 'standard_monthly' && r.store === 'play')!.ok).toBe(true);
   });
 
   it('rejects zero credits', () => {
@@ -71,24 +95,24 @@ describe('plan check (rule 26)', () => {
 });
 
 describe('rollover (rule 11)', () => {
-  it('carries unused plan credits up to one plan of the plan renewed into', () => {
-    expect(rollOver({ plan: 500, rollover: 0 }, plan('quarterly'))).toEqual({
+  it('carries unused plan credits up to one month of the plan renewed into', () => {
+    expect(rollOver({ plan: 100, rollover: 0 }, plan('standard_quarterly'))).toEqual({
       expiredRollover: 0,
-      rolledOver: 500,
+      rolledOver: 100,
       expiredOverCap: 0,
     });
   });
 
   it('expires the excess over the cap and old rollover', () => {
-    expect(rollOver({ plan: 1200, rollover: 90 }, plan('quarterly'))).toEqual({
+    expect(rollOver({ plan: 400, rollover: 90 }, plan('standard_quarterly'))).toEqual({
       expiredRollover: 90,
-      rolledOver: 800,
-      expiredOverCap: 400,
+      rolledOver: 150,
+      expiredOverCap: 250,
     });
   });
 
   it('uses the new plan for the cap on a downgrade', () => {
-    expect(rollOver({ plan: 2000, rollover: 0 }, plan('monthly')).rolledOver).toBe(300);
+    expect(rollOver({ plan: 2000, rollover: 0 }, plan('mini_monthly')).rolledOver).toBe(25);
   });
 });
 
@@ -113,10 +137,10 @@ describe('spend order (rule 12)', () => {
 
 describe('dates', () => {
   it('renewal keeps the day, clamped to month end', () => {
-    expect(nextPeriodEnd(new Date('2026-01-31T10:00:00Z'), plan('monthly')).toISOString()).toBe(
+    expect(nextPeriodEnd(new Date('2026-01-31T10:00:00Z'), plan('standard_monthly')).toISOString()).toBe(
       '2026-02-28T10:00:00.000Z',
     );
-    expect(nextPeriodEnd(new Date('2026-11-19T10:00:00Z'), plan('quarterly')).toISOString()).toBe(
+    expect(nextPeriodEnd(new Date('2026-11-19T10:00:00Z'), plan('standard_quarterly')).toISOString()).toBe(
       '2027-02-19T10:00:00.000Z',
     );
     expect(addMonths(new Date('2028-01-31T00:00:00Z'), 1).toISOString()).toBe('2028-02-29T00:00:00.000Z');
@@ -146,9 +170,10 @@ describe('dates', () => {
 });
 
 describe('book price rounding', () => {
-  it('ceil(pages ÷ 2)', () => {
-    expect(bookPrice(standardPages(62_500))).toBe(125);
-    expect(bookPrice(251)).toBe(126);
+  it('floor(pages × 0.9 × 0.4), minimum 1', () => {
+    expect(bookPrice(standardPages(62_500))).toBe(90);
+    expect(bookPrice(standardPages(62_400))).toBe(90);
+    expect(bookPrice(251)).toBe(90);
     expect(bookPrice(1)).toBe(1);
   });
 });

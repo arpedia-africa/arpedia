@@ -90,8 +90,8 @@ select ok(exists (select 1 from pg_locks where locktype = 'advisory' and pid = p
                   and objid = (hashtext('30300000-0000-4000-a000-000000000008')::bigint & 4294967295)::oid),
   'spends serialise on a per-reader advisory lock');
 select is((select sum(author_earning_kobo)::int from public.credit_ledger
-           where idempotency_key like 'u:30300000-0000-4000-a000-000000000008:multi-bucket%'), 16000,
-  'author earns ₦1.60 a credit');
+           where idempotency_key like 'u:30300000-0000-4000-a000-000000000008:multi-bucket%'), 111112,
+  'author earns ₦11.11 a credit, rounded per ledger row');
 
 set local role authenticated;
 
@@ -165,12 +165,12 @@ select is((select message from public.gifts where recipient_id = '30300000-0000-
 
 -- ─── Tip (reader 5) ─────────────────────────────────────────────────────────
 select pg_temp.as_user('30300000-0000-4000-a000-000000000005');
-select throws_ok($$select public.tip_author('30300000-0000-4000-c000-000000000001', 30, null, 'tip-key-0030')$$,
+select throws_ok($$select public.tip_author('30300000-0000-4000-c000-000000000001', 7, null, 'tip-key-0030')$$,
   'P0001', 'bad_amount', 'tips are presets only');
-select is(public.tip_author('30300000-0000-4000-c000-000000000001', 50, 'Thank you', 'tip-key-0050') ->> 'spent', '50',
-  'tip of 50 credits');
+select is(public.tip_author('30300000-0000-4000-c000-000000000001', 10, 'Thank you', 'tip-key-0050') ->> 'spent', '10',
+  'tip of 10 credits');
 select pg_temp.as_user('30300000-0000-4000-a000-000000000003');
-select is((select credits from public.tips where author_id = '30300000-0000-4000-a000-000000000003'), 50,
+select is((select credits from public.tips where author_id = '30300000-0000-4000-a000-000000000003'), 10,
   'author sees the tip');
 select throws_ok($$select public.tip_author('30300000-0000-4000-c000-000000000001', 20, null, 'tip-key-own1')$$,
   'P0001', 'own_book', 'authors cannot tip themselves');

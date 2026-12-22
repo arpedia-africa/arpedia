@@ -2,18 +2,43 @@ import { naira } from '@arpedia/core';
 
 /** One plan as get_plans returns it (the version in effect now). */
 export interface Plan {
-  code: 'monthly' | 'quarterly' | 'yearly';
+  /** `<tier>_<period>`; old plans (monthly, quarterly, yearly) stay on history and old subscriptions. */
+  code: string;
+  tier?: 'mini' | 'starter' | 'standard' | 'avid' | null;
+  period?: 'monthly' | 'quarterly' | 'yearly' | null;
   name: string;
   months: number;
+  /** Credits per month. */
   credits: number;
   bonus_credits: number;
+  /** One month's credits. */
   total_credits: number;
+  /** Credits over the whole paid period: credits × months + bonus. */
+  period_credits?: number;
   price_play_kobo: number;
   price_web_kobo: number;
   play_product_id: string;
   badge: string | null;
   active: boolean;
   sort: number;
+}
+
+/** Credits over the whole paid period: credits × months + bonus (old rows without period_credits). */
+export const planPeriodCredits = (p: Pick<Plan, 'credits' | 'months' | 'bonus_credits' | 'period_credits'>) =>
+  p.period_credits ?? p.credits * p.months + p.bonus_credits;
+
+/** Tier of a plan code ("standard_yearly" → "standard"); old codes (monthly…) have none. */
+export const TIER_ORDER = ['mini', 'starter', 'standard', 'avid'] as const;
+const PERIOD_ORDER = ['monthly', 'quarterly', 'yearly'] as const;
+export const planTier = (p: Pick<Plan, 'code' | 'tier'>) => p.tier ?? p.code.split('_')[0] ?? '';
+/** Plans by tier (Mini → Avid Reader), then period (monthly → yearly). */
+export function sortPlans<T extends Pick<Plan, 'code' | 'tier' | 'period' | 'sort'>>(plans: readonly T[]): T[] {
+  const rank = (p: T) => {
+    const t = TIER_ORDER.indexOf(planTier(p) as (typeof TIER_ORDER)[number]);
+    const per = PERIOD_ORDER.indexOf((p.period ?? p.code.split('_')[1]) as (typeof PERIOD_ORDER)[number]);
+    return (t < 0 ? 99 : t) * 10 + (per < 0 ? 9 : per);
+  };
+  return [...plans].sort((a, b) => rank(a) - rank(b) || a.sort - b.sort);
 }
 
 /** "web price ₦900 → ₦1,000, 300 → 320 credits" for a proposed plan change (only what moves). */
@@ -72,7 +97,7 @@ export const RULE_LABEL: Record<keyof Rules, string> = {
 
 /** A rule value as staff read it: kobo as naira, flags as On or Off. */
 export function ruleValue(key: keyof Rules, v: Rules[keyof Rules]): string {
-  if (key === 'credit_value_kobo' || key === 'author_rate_kobo') return nairaDec(Number(v), Number(v) % 100 !== 0);
+  if (key === 'credit_value_kobo' || key === 'author_rate_kobo') return nairaDec(Number(v), Number.isInteger(Number(v) / 100) === false);
   if (key === 'auto_unlock_default' || key === 'pay_as_you_read') return v === false ? 'Off' : 'On';
   if (key === 'preview_pct' || key === 'store_fee_pct') return `${v}%`;
   return String(v);
@@ -90,7 +115,7 @@ export function describeChange(before: Partial<Rules> | null, after: Partial<Rul
   });
 }
 
-/** ₦ from kobo, with kobo shown when asked: 160 → "₦1.60". */
+/** ₦ from kobo, with kobo shown when asked: 1111.11 → "₦11.11". Kobo may carry fractions. */
 export function nairaDec(kobo: number, force = true): string {
   if (!force) return naira(kobo);
   return '₦' + (kobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

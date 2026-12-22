@@ -14,19 +14,26 @@ import {
 const md5 = (s: string) => createHash('md5').update(s).digest('hex');
 
 describe('price formula', () => {
-  it('is ceil(pages × credits per page)', () => {
-    expect(priceForPages(250, 0.5)).toBe(125);
-    expect(priceForPages(251, 0.5)).toBe(126);
-    expect(priceForPages(3, 0.3)).toBe(1);
-    expect(priceForPages(10, 0.3)).toBe(3);
-    expect(priceForPages(0, 0.5)).toBe(1);
+  it('is floor(pages × (1 − preview) × credits per page), minimum 1', () => {
+    expect(priceForPages(250, 0.4)).toBe(90);
+    expect(priceForPages(251, 0.4)).toBe(90);
+    expect(priceForPages(35, 0.4)).toBe(12);
+    expect(priceForPages(69, 0.4)).toBe(24);
+    expect(priceForPages(70, 0.4)).toBe(25);
+    expect(priceForPages(139, 0.4)).toBe(50);
+    expect(priceForPages(208, 0.4)).toBe(74);
+    expect(priceForPages(1, 0.4)).toBe(1);
+    expect(priceForPages(0, 0.4)).toBe(1);
   });
-  it('gives the rule 32 example: 62,400 words → 250 pages, 125 credits, ₦375', () => {
-    expect(priceExample(62_400, { wordsPerPage: 250, creditsPerPage: 0.5, creditNaira: 3 })).toEqual({
-      pages: 250,
-      credits: 125,
-      naira: 375,
-    });
+  it('takes the preview share as a third argument (default 10%)', () => {
+    expect(priceForPages(250, 0.4, 0)).toBe(100);
+    expect(priceForPages(250, 0.4, 10)).toBe(90);
+    expect(() => priceForPages(250, 0.4, 100)).toThrow(RangeError);
+  });
+  it('gives the rule 32 example: 62,400 words → 250 pages, 90 credits, ₦1,800', () => {
+    const rules = { wordsPerPage: 250, creditsPerPage: 0.4, creditNaira: 20 };
+    expect(priceExample(62_400, rules)).toEqual({ pages: 250, credits: 90, naira: 1800 });
+    expect(priceExample(62_500, rules)).toEqual({ pages: 250, credits: 90, naira: 1800 });
   });
 });
 

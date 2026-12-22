@@ -400,7 +400,8 @@ function Flow01({ page }: { page: Page }) {
         </>
       );
     case 's-plans-onboard': {
-      const plans = LAUNCH_PLANS.filter((p) => p.id !== 'monthly');
+      const plans = LAUNCH_PLANS.filter((p) => p.period === 'monthly');
+      const pick = plans.find((p) => p.tier === 'standard')!;
       return (
         <>
           <PaywallHero
@@ -410,8 +411,16 @@ function Flow01({ page }: { page: Page }) {
             onClose={noop}
             onRestore={noop}
           />
-          <PaywallBody plans={plans} selected={plans[0]!} reminderDay={87} onSelect={noop} onMore={noop} />
-          <PaywallFoot plan={plans[0]!} onContinue={noop} onOffline={noop} onTerms={noop} onPrivacy={noop} />
+          <PaywallBody
+            plans={plans}
+            selected={pick}
+            period="monthly"
+            reminderDay={27}
+            onPeriod={noop}
+            onSelect={noop}
+            onMore={noop}
+          />
+          <PaywallFoot plan={pick} onContinue={noop} onOffline={noop} onTerms={noop} onPrivacy={noop} />
         </>
       );
     }

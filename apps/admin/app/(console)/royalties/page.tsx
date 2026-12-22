@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { naira } from '@arpedia/core';
+import { AUTHOR_RATE, naira } from '@arpedia/core';
 import { Flash } from '@/components/flash';
 import { Icon } from '@/components/icon';
 import { Empty, guard } from '@/lib/money';
@@ -64,7 +64,7 @@ export default async function RoyaltiesPage({ searchParams }: { searchParams: Pr
               <span className="urgent__k">{ready.status === 'closed' ? 'Ready to release' : 'Waiting for approval'}</span>
               <h2>{`${monthLabel(ready.month, { bare: true })}: ${naira(ready.payable_kobo)} for ${n0(ready.payable_authors)} author${ready.payable_authors === 1 ? '' : 's'}`}</h2>
               <p>
-                {`${n0(ready.credits)} credits spent × ₦1.60. `}
+                {`${n0(ready.credits)} credits spent × ₦${AUTHOR_RATE.toFixed(2)}. `}
                 {ready.hold_ends_at &&
                   (past(ready.hold_ends_at)
                     ? `The ${ready.hold_days}-day hold ended ${longDay(ready.hold_ends_at)}.`

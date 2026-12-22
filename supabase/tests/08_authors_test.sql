@@ -5,7 +5,7 @@ create extension if not exists pgtap with schema extensions;
 select plan(51);
 
 -- ─── Fixtures ───────────────────────────────────────────────────────────────
--- 1 reader (20 credits), 2 reader (3 credits), 3 author, 4 reader the author blocked,
+-- 1 reader (20 credits), 2 reader (no credits), 3 author, 4 reader the author blocked,
 -- 5 reader who blocked the author, 6 reader (not an author, no thread), 7 new account (20 credits).
 insert into auth.users (id, email, created_at)
 select ('80800000-0000-4000-a000-00000000000' || n)::uuid, 'u' || n || '@flow08.test',
@@ -16,7 +16,6 @@ select ('80800000-0000-4000-a000-00000000000' || n)::uuid, 'User ' || n, n = 3 f
 on conflict (id) do update set full_name = excluded.full_name, is_author = excluded.is_author;
 insert into public.credit_ledger (user_id, delta, reason, bucket, idempotency_key) values
   ('80800000-0000-4000-a000-000000000001', 20, 'top_up', 'topup', 't8:g1'),
-  ('80800000-0000-4000-a000-000000000002', 3, 'top_up', 'topup', 't8:g2'),
   ('80800000-0000-4000-a000-000000000007', 20, 'top_up', 'topup', 't8:g7');
 insert into public.user_blocks (blocker_id, blocked_id) values
   ('80800000-0000-4000-a000-000000000003', '80800000-0000-4000-a000-000000000004'),
@@ -59,7 +58,7 @@ select public.follow_author('80800000-0000-4000-a000-000000000003');
 -- ─── Profile ────────────────────────────────────────────────────────────────
 select is(public.get_author_profile('80800000-0000-4000-a000-000000000003') -> 'message' ->> 'available', 'true',
   'reader can message the author');
-select is((public.get_author_profile('80800000-0000-4000-a000-000000000003') -> 'message' ->> 'cost_credits')::int, 5,
+select is((public.get_author_profile('80800000-0000-4000-a000-000000000003') -> 'message' ->> 'cost_credits')::int, 1,
   'message price comes from config');
 select is(public.get_author_profile('80800000-0000-4000-a000-000000000003') ->> 'following', 'true', 'profile shows following');
 select pg_temp.as_user('80800000-0000-4000-a000-000000000004');
@@ -79,12 +78,12 @@ select is((public.ack_dm_cost('80800000-0000-4000-a000-000000000003') ->> 'balan
 select is((public.start_author_dm('80800000-0000-4000-a000-000000000003') ->> 'group_id'),
   (public.get_author_thread('80800000-0000-4000-a000-000000000003') ->> 'group_id'), 'one thread per reader and author');
 select is((public.send_author_message('80800000-0000-4000-a000-000000000003',
-  '80800000-0000-4000-f000-000000000001', '  Hi Ifeoma!  ') ->> 'balance')::int, 15, 'first message deducts exactly 5');
+  '80800000-0000-4000-f000-000000000001', '  Hi Ifeoma!  ') ->> 'balance')::int, 19, 'first message deducts exactly 1');
 select results_eq($$select delta, reason::text, author_id, author_earning_kobo from public.credit_ledger
   where user_id = '80800000-0000-4000-a000-000000000001' and reason = 'message'$$,
-  $$values (-5, 'message', '80800000-0000-4000-a000-000000000003'::uuid, 800)$$,
-  'one ledger row, -5, author earns ₦8.00');
-select is((select cost_credits from public.messages where client_id = '80800000-0000-4000-f000-000000000001'), 5,
+  $$values (-1, 'message', '80800000-0000-4000-a000-000000000003'::uuid, 1111)$$,
+  'one ledger row, -1, author earns ₦11.11');
+select is((select cost_credits from public.messages where client_id = '80800000-0000-4000-f000-000000000001'), 1,
   'message stored with its cost');
 select ok((select m.ledger_id = l.id from public.messages m join public.credit_ledger l on l.id = m.ledger_id
   where m.client_id = '80800000-0000-4000-f000-000000000001'), 'message carries its ledger row');
@@ -98,7 +97,7 @@ select throws_ok($$select public.send_author_message('80800000-0000-4000-a000-00
 select pg_temp.as_user('80800000-0000-4000-a000-000000000002');
 select public.ack_dm_cost('80800000-0000-4000-a000-000000000003');
 select throws_ok($$select public.send_author_message('80800000-0000-4000-a000-000000000003',
-  '80800000-0000-4000-f000-000000000002', 'Hello')$$, 'P0001', 'insufficient_credits', 'send blocked with 3 credits');
+  '80800000-0000-4000-f000-000000000002', 'Hello')$$, 'P0001', 'insufficient_credits', 'send blocked with 0 credits');
 select is((select count(*)::int from public.messages where sender_id = '80800000-0000-4000-a000-000000000002')
   + (select count(*)::int from public.credit_ledger where user_id = '80800000-0000-4000-a000-000000000002' and reason = 'message'),
   0, 'no ledger row and no message when short');
@@ -144,7 +143,7 @@ reset role;
 select is(public.get_dm_reader((select id from dm_id)) ->> 'under_18', 'false', 'author sees the reader, with Under 18 flag');
 select pg_temp.as_user('80800000-0000-4000-a000-000000000001');
 select throws_ok($$select public.get_dm_reader((select id from dm_id))$$, 'P0001', 'not_found', 'only the author reads get_dm_reader');
-select results_eq($$select cost_credits from public.get_author_dm_costs((select id from dm_id))$$, $$values (5)$$,
+select results_eq($$select cost_credits from public.get_author_dm_costs((select id from dm_id))$$, $$values (1)$$,
   'the reader sees the cost of each paid message');
 select pg_temp.as_user('80800000-0000-4000-a000-000000000006');
 select throws_ok($$select * from public.get_author_dm_costs((select id from dm_id))$$, 'P0001', 'not_found',

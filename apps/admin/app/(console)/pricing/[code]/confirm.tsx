@@ -69,7 +69,7 @@ export function ConfirmChangeModal({
                 ? naira(change.price_web_kobo)
                 : `${naira(plan.price_web_kobo)} → ${naira(change.price_web_kobo)}`}
             </dd>
-            <dt>Credits per period</dt>
+            <dt>Credits per month</dt>
             <dd>{plan.credits === change.credits ? num(change.credits) : `${num(plan.credits)} → ${num(change.credits)}`}</dd>
             {plan.bonus_credits !== change.bonus_credits && (
               <>

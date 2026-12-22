@@ -37,7 +37,7 @@ export interface PostCardView {
 export interface BookRowView {
   id: string;
   title: string;
-  /** "4.7★ · 125 credits" */
+  /** "4.7★ · 90 credits" */
   sub: string;
   tone: CoverTone;
 }

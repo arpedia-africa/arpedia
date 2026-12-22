@@ -28,7 +28,7 @@ export const REVIEW_COPY_DAYS = 3;
 /** Minimum payout in kobo (₦1,000). */
 export const MIN_PAYOUT_KOBO = 100_000;
 
-/** What one full read of a book pays its author, in kobo: price × ₦1.60. */
+/** What one full read of a book pays its author, in kobo: price × about ₦11.11. */
 export function perReadEarningKobo(priceCredits: number): number {
   if (!Number.isInteger(priceCredits) || priceCredits < 0) {
     throw new RangeError(`priceCredits must be a whole number ≥ 0, got ${priceCredits}`);

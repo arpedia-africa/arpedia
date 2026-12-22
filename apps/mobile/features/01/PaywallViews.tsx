@@ -1,7 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, PixelRatio, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
-import { approxBooks, planMonthText, planPriceText, type Plan, type PlanId } from '@arpedia/core';
+import {
+  TIER_READS,
+  planMonthText,
+  planPriceText,
+  type Plan,
+  type PlanId,
+  type PlanPeriod,
+} from '@arpedia/core';
 import {
   Avatar,
   Btn,
@@ -15,6 +22,7 @@ import {
   Pill,
   Press,
   Section,
+  Segmented,
   Skeleton,
   Text,
   useBottomInset,
@@ -31,16 +39,34 @@ const RING_OFF = '#C7CBD1';
 const n = (v: number) => v.toLocaleString('en-NG');
 
 /** Words for each billing period. */
-const PERIOD: Record<PlanId, { every: string; per: string; bill: string }> = {
-  monthly: { every: 'every month', per: 'month', bill: 'every month' },
-  quarterly: { every: 'every 3 months', per: 'quarter', bill: 'every 3 months' },
-  yearly: { every: 'once a year', per: 'year', bill: 'every year' },
+const PERIOD: Record<PlanPeriod, { every: string; bill: string; label: string }> = {
+  monthly: { every: 'every month', bill: 'every month', label: 'Monthly' },
+  quarterly: { every: 'every 3 months', bill: 'every 3 months', label: 'Quarterly −5%' },
+  yearly: { every: 'once a year', bill: 'every year', label: 'Yearly −10%' },
 };
-const BADGE: Partial<Record<PlanId, string>> = { quarterly: 'Most popular', yearly: 'Best value' };
+/** The badge: the staff-set one from `get_plans`, else Most popular on Standard. */
+const badgeOf = (plan: Plan) => plan.badge ?? (plan.tier === 'standard' ? 'Most popular' : null);
 
 /** "Billed by Google Play every 3 months until you cancel." */
-export const billedLine = (id: PlanId) =>
-  storeText(`Billed by Google Play ${PERIOD[id].bill} until you cancel.`);
+export const billedLine = (plan: Pick<Plan, 'period'>) =>
+  storeText(`Billed by Google Play ${PERIOD[plan.period].bill} until you cancel.`);
+
+/** `.pw-period .seg`: Monthly | Quarterly −5% | Yearly −10%. */
+export function PeriodSwitch({ value, onChange }: { value: PlanPeriod; onChange: (p: PlanPeriod) => void }) {
+  const { s } = useTheme();
+  return (
+    <View style={{ paddingTop: s(20), paddingHorizontal: s(16) }}>
+      <Segmented<PlanPeriod>
+        options={(['monthly', 'quarterly', 'yearly'] as const).map((p) => ({
+          value: p,
+          label: PERIOD[p].label,
+        }))}
+        value={value}
+        onChange={onChange}
+      />
+    </View>
+  );
+}
 
 /** Inset ring that takes no layout space (CSS `box-shadow: inset 0 0 0 Npx`). */
 function Ring({ width, color, radius }: { width: number; color: string; radius: number }) {
@@ -259,7 +285,7 @@ function Badge({ label, quiet }: { label: string; quiet?: boolean }) {
 /** `.pw-plan`: radius 18, padding 22 14 14; selected = 2.5 main-colour ring on tint 2. */
 function PlanCard({ plan, on, onPress }: { plan: Plan; on: boolean; onPress: () => void }) {
   const { c, s, bw } = useTheme();
-  const badge = BADGE[plan.id];
+  const badge = badgeOf(plan);
   const line = (size: number) => ({ lineHeight: s(size) * 1.45 });
   return (
     <Press
@@ -267,7 +293,8 @@ function PlanCard({ plan, on, onPress }: { plan: Plan; on: boolean; onPress: () 
       accessibilityRole="radio"
       accessibilityState={{ selected: on }}
       style={{
-        flex: 1,
+        flexBasis: '45%',
+        flexGrow: 1,
         borderRadius: s(18),
         paddingTop: s(22),
         paddingHorizontal: s(14),
@@ -277,7 +304,7 @@ function PlanCard({ plan, on, onPress }: { plan: Plan; on: boolean; onPress: () 
       }}
     >
       <Ring width={s(on ? 2.5 : 1.5)} color={on ? c.org : c.line} radius={s(18)} />
-      {badge ? <Badge label={badge} quiet={plan.id === 'yearly'} /> : null}
+      {badge ? <Badge label={badge} /> : null}
       <Dot on={on} style={{ position: 'absolute', top: s(14), right: s(12) }} />
       <Text size={13} weight={700} color="ink2" oneLine style={line(13)}>
         {plan.name}
@@ -285,9 +312,9 @@ function PlanCard({ plan, on, onPress }: { plan: Plan; on: boolean; onPress: () 
       <Text
         family="display"
         weight={800}
-        size={28}
+        size={24}
         oneLine
-        style={{ letterSpacing: s(28) * -0.02, lineHeight: s(28) * 1.05, marginTop: s(4) }}
+        style={{ letterSpacing: s(24) * -0.02, lineHeight: s(24) * 1.05, marginTop: s(4) }}
       >
         {planMonthText(plan)}
         <Text family="ui" size={13} weight={600} color="ink2" style={{ letterSpacing: 0 }}>
@@ -295,16 +322,18 @@ function PlanCard({ plan, on, onPress }: { plan: Plan; on: boolean; onPress: () 
         </Text>
       </Text>
       <Text size={12.5} color="ink2" style={line(12.5)}>
-        {`${planPriceText(plan)} ${PERIOD[plan.id].every}`}
+        {plan.period === 'monthly'
+          ? 'Billed every month'
+          : `${planPriceText(plan)} ${PERIOD[plan.period].every}`}
       </Text>
       {/* .gets: margin-top 10, padding-top 10, 1px dashed rule */}
       <View style={{ marginTop: s(10), paddingTop: bw(1) + s(10) }}>
         <DashedRule color={c.line} />
         <Text size={13.5} weight={700} style={{ lineHeight: s(13.5) * 1.35 }}>
-          {`${n(plan.credits)} credits`}
+          {`${n(plan.credits)} credits a month`}
         </Text>
         <Text size={12.5} style={{ lineHeight: s(12.5) * 1.35 }}>
-          {`≈ ${approxBooks(plan.credits)} books every ${PERIOD[plan.id].per}`}
+          {plan.tier ? TIER_READS[plan.tier].short : ''}
         </Text>
       </View>
     </Press>
@@ -357,7 +386,7 @@ function DashedRule({ color }: { color: string }) {
 
 /** Skeleton price card while store prices load (never show a price before it loads). */
 function PlanSkeleton() {
-  return <Skeleton height={178} radius={18} style={{ flex: 1 }} />;
+  return <Skeleton height={168} radius={18} style={{ flexBasis: '45%', flexGrow: 1 }} />;
 }
 
 /** `.pw-step`: 13.5/1.4 ink 2, title 14 ink; marker 16 at left -26, `.on` = accent with a white ring. */
@@ -452,8 +481,8 @@ function HowItWorks({ credits, reminderDay }: { credits: number; reminderDay: nu
           body={`${n(credits)} credits land in your account. Unlock a whole book, or pay as you read, chapter by chapter. Same price either way, and the first 10% is always free.`}
         />
         <HowStep
-          title="Every renewal"
-          body="Your credits refill. Anything unused rolls over for one more period."
+          title="Every month"
+          body={`${n(credits)} more credits arrive. Anything unused rolls over for one more month.`}
         />
         <HowStep title={`Day ${reminderDay}`} body="We remind you 3 days before your plan renews." />
         <HowStep
@@ -469,14 +498,18 @@ function HowItWorks({ credits, reminderDay }: { credits: number; reminderDay: nu
 export function PaywallBody({
   plans,
   selected,
+  period,
   reminderDay,
+  onPeriod,
   onSelect,
   onMore,
 }: {
-  /** Quarterly and Yearly; null while store prices load. */
+  /** The four plans for the chosen billing period; null while store prices load. */
   plans: Plan[] | null;
   selected: Plan;
+  period: PlanPeriod;
   reminderDay: number;
+  onPeriod: (p: PlanPeriod) => void;
   onSelect: (id: PlanId) => void;
   onMore: () => void;
 }) {
@@ -485,20 +518,29 @@ export function PaywallBody({
     // inline padding-bottom 18 on the prototype's .body
     <OnbSheet style={{ paddingBottom: s(18) }}>
       {/* .pw-proof (rating and quote) is hidden until real figures exist (Q90). */}
+      <PeriodSwitch value={period} onChange={onPeriod} />
+      {/* .pw-plans--4: two columns, gap 20 10, padding-top 22 */}
       <View
         accessibilityRole="radiogroup"
-        style={{ flexDirection: 'row', gap: s(10), paddingTop: s(20), paddingHorizontal: s(16) }}
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          columnGap: s(10),
+          rowGap: s(20),
+          paddingTop: s(22),
+          paddingHorizontal: s(16),
+        }}
       >
         {plans
           ? plans.map((p) => (
               <PlanCard key={p.id} plan={p} on={p.id === selected.id} onPress={() => onSelect(p.id)} />
             ))
-          : [0, 1].map((i) => <PlanSkeleton key={i} />)}
+          : [0, 1, 2, 3].map((i) => <PlanSkeleton key={i} />)}
       </View>
       {/* .pw-more: 13.5/700, padding-top 12 */}
       <Press onPress={onMore} accessibilityRole="link" style={{ paddingTop: s(12), alignItems: 'center' }}>
         <Text size={13.5} weight={700} color="orgInk" oneLine>
-          See monthly plan
+          Compare plans
         </Text>
       </Press>
       <HowItWorks credits={selected.credits} reminderDay={reminderDay} />
@@ -557,7 +599,7 @@ export function PaywallFoot({
       <FormError>{error}</FormError>
       {plan && !offline ? (
         <Text size={12} color="ink3" center style={{ lineHeight: s(12) * 1.45 }}>
-          {`${billedLine(plan.id)} `}
+          {`${billedLine(plan)} `}
           <Text size={12} weight={600} color="ink2" onPress={onTerms} accessibilityRole="link">
             Terms
           </Text>
@@ -575,12 +617,12 @@ export function PaywallFoot({
 /** `.pw-row`: radius 16, padding 14, gap 12; selected = 2.5 main-colour ring on tint 2. */
 function PlanRow({ plan, on, onPress }: { plan: Plan; on: boolean; onPress: () => void }) {
   const { c, s } = useTheme();
-  const badge = BADGE[plan.id];
-  const books = approxBooks(plan.credits);
+  const badge = badgeOf(plan);
+  const reads = plan.tier ? ` · ${TIER_READS[plan.tier].long}` : '';
   const sub =
-    plan.id === 'monthly'
-      ? `${n(plan.credits)} credits · ≈ ${books} books a month`
-      : `${n(plan.credits)} credits ≈ ${books} books · ${planMonthText(plan)} a month`;
+    plan.period === 'monthly'
+      ? `${n(plan.credits)} credits a month${reads}`
+      : `${n(plan.credits)} credits a month · ${planMonthText(plan)} a month${reads}`;
   const line = (size: number) => ({ lineHeight: s(size) * 1.45 });
   return (
     <Press
@@ -611,7 +653,7 @@ function PlanRow({ plan, on, onPress }: { plan: Plan; on: boolean; onPress: () =
           {planPriceText(plan)}
         </Text>
         <Text size={12.5} weight={500} color="ink2" oneLine style={line(12.5)}>
-          {PERIOD[plan.id].every}
+          {PERIOD[plan.period].every}
         </Text>
       </View>
     </Press>

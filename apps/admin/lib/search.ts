@@ -1,5 +1,6 @@
 import { naira } from '@arpedia/core';
 import { canOpen } from './nav';
+import { planName } from './plan-name';
 
 /**
  * s-cmdk · Search everything: records found for a query, grouped as in the prototype
@@ -88,15 +89,15 @@ export interface ReaderRow {
   deleted: boolean;
 }
 
-/** "Ngozi Eze" · "ngozi.eze@gmail.com · Quarterly plan · NG". */
+/** "Ngozi Eze" · "ngozi.eze@gmail.com · Standard · yearly plan · NG". */
 export function readerHit(r: ReaderRow, countryName: (code: string | null) => string): SearchHit {
   const name = r.name?.trim() || r.email || 'Reader';
   const plan = r.deleted
     ? 'Deleted'
     : r.plan && ACTIVE.includes(r.plan.status)
-      ? `${cap(r.plan.plan)} plan`
+      ? `${planName(r.plan.plan)} plan`
       : r.plan
-        ? `${cap(r.plan.plan)} plan · lapsed`
+        ? `${planName(r.plan.plan)} plan · lapsed`
         : 'No plan';
   return {
     id: r.id,
@@ -178,9 +179,9 @@ export interface PaymentRow {
   user: { full_name: string | null } | null;
 }
 
-/** "₦2,400 Quarterly plan · Google Play" · "GPA.3391-… · Ngozi Eze · 2 Nov". */
+/** "₦30,000 Standard · quarterly plan · Google Play" · "GPA.3391-… · Ngozi Eze · 2 Nov". */
 export function paymentHit(p: PaymentRow): SearchHit {
-  const item = p.kind === 'plan' ? `${cap(p.plan_code ?? '')} plan`.trim() : 'Top-up';
+  const item = p.kind === 'plan' ? `${planName(p.plan_code)} plan`.trim() : 'Top-up';
   const status = p.status === 'succeeded' ? null : cap(p.status);
   return {
     id: p.id,

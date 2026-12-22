@@ -40,7 +40,8 @@ export function PlanEditModal({
 
   const priceNum = Number(price.replace(/,/g, ''));
   const creditsNum = Number(credits.replace(/,/g, ''));
-  const total = creditsNum + plan.bonus_credits;
+  // Price is for the whole period (3 or 12 months of credits on quarterly and yearly plans).
+  const total = creditsNum * plan.months + plan.bonus_credits;
   const when = parseDay(date);
   const valid =
     canEdit && name.trim() !== '' && Number.isInteger(priceNum) && priceNum > 0 && Number.isInteger(creditsNum) && creditsNum > 0 && when !== null;
@@ -114,7 +115,7 @@ export function PlanEditModal({
                 <span className="hint">{`Today ${nairaDec(plan.price_web_kobo, false)}. Readers pay Flutterwave's 1.4%.`}</span>
               </div>
               <div className="f">
-                <label htmlFor="pe-c">Credits per period</label>
+                <label htmlFor="pe-c">Credits per month</label>
                 <div className="inp">
                   <input
                     id="pe-c"
@@ -127,8 +128,8 @@ export function PlanEditModal({
                 </div>
                 <span className="hint">
                   {total > 0
-                    ? `${nairaDec(plan.price_play_kobo / total)} a credit in the app. Nets ${nairaDec(net)} after Google, ${nairaDec(net - authorRateKobo)} above the author rate.${plan.bonus_credits ? ` Plus ${num(plan.bonus_credits)} bonus credits.` : ''}`
-                    : 'Enter the credits a reader gets each period.'}
+                    ? `${nairaDec(plan.price_play_kobo / total)} a credit in the app.${plan.months > 1 ? ` ${num(total)} credits over ${plan.months} months.` : ''} Nets ${nairaDec(net)} after Google, ${nairaDec(net - authorRateKobo)} above the author rate.${plan.bonus_credits ? ` Plus ${num(plan.bonus_credits)} bonus credits.` : ''}`
+                    : 'Enter the credits a reader gets each month.'}
                 </span>
               </div>
               <div className="f">

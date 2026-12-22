@@ -391,7 +391,7 @@ export function BannerEdit({
                   value={audience.kind}
                   options={[
                     { key: 'all', title: 'All readers', help: 'Everyone who opens the app' },
-                    { key: 'subscribers', title: 'Subscribers', help: 'Active Monthly, Quarterly or Yearly plan' },
+                    { key: 'subscribers', title: 'Subscribers', help: 'Has an active plan (any tier)' },
                     { key: 'genre', title: `Chose ${genreName}`, help: 'Readers who picked this genre in interests' },
                     {
                       key: 'below_version',
