@@ -149,7 +149,8 @@ select is((select version from public.pricing_rule_versions where id = (select i
   'the next save skips the undone version');
 
 reset role;
-update public.pricing_rule_versions set effective_at = now() - interval '1 minute'
+-- now(), not a minute ago: on a fresh database the migrations' own rules row can be under a minute old.
+update public.pricing_rule_versions set effective_at = now()
   where id = (select id from pg_temp.ids where k = 'r3');
 select ok(public.apply_pricing_rules() >= 1, 'the 00:00 WAT job reprices live books');
 select is((select price_credits from public.book_revisions where id = '16000000-0000-4000-d000-000000000001'), 135,
