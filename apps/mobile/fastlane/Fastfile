@@ -179,11 +179,12 @@ platform :ios do
     increment_build_number(xcodeproj: "ios/Arpedia.xcodeproj", build_number: build.to_s)
     UI.message("iOS build number #{build}")
     if ENV["MATCH_PASSWORD"]
-      # MATCH_READONLY=0 only on the one-time run that creates the certificate and profile.
+      # MATCH_CREATE=1 only on the one-time run that creates the certificate and profile. (Not
+      # MATCH_READONLY: setup_ci sets that to true on CI.)
       app_id = "africa.arpedia.reader"
       match(type: "appstore", app_identifier: app_id,
             git_url: ENV.fetch("MATCH_GIT_URL", "https://github.com/arpedia-africa/certificates.git"),
-            team_id: team_id, readonly: ENV["MATCH_READONLY"] != "0", api_key: api_key)
+            team_id: team_id, readonly: ENV["MATCH_CREATE"] != "1", api_key: api_key)
       profile = ENV.fetch("sigh_#{app_id}_appstore_profile-name")
       update_code_signing_settings(path: "ios/Arpedia.xcodeproj", use_automatic_signing: false, team_id: team_id,
                                    code_sign_identity: "Apple Distribution", profile_name: profile,
