@@ -10,6 +10,13 @@
 
 default_platform(:android)
 
+# fastlane's JSON key file (key_id, issuer_id, key) as an API key hash. key_filepath wants a raw .p8.
+def asc_api_key
+  key = JSON.parse(File.read(File.expand_path(ENV.fetch("APP_STORE_CONNECT_API_KEY_PATH"))))
+  app_store_connect_api_key(key_id: key["key_id"], issuer_id: key["issuer_id"], key_content: key["key"],
+                            in_house: false)
+end
+
 def expo_prebuild(platform)
   sh("cd .. && CI=1 npx expo prebuild --platform #{platform} --clean --no-install")
   # CocoaPods is the runner's own, not in our Gemfile: run it outside fastlane's bundler env.
@@ -156,7 +163,7 @@ platform :ios do
     expo_prebuild("ios")
     setup_ci if is_ci
     key_path = File.expand_path(ENV["APP_STORE_CONNECT_API_KEY_PATH"])
-    api_key = app_store_connect_api_key(key_filepath: key_path)
+    api_key = asc_api_key
     team_id = ENV.fetch("APPLE_TEAM_ID")
     build = (latest_testflight_build_number(api_key: api_key, app_identifier: "africa.arpedia.reader",
                                             initial_build_number: 0) || 0) + 1
@@ -188,7 +195,7 @@ platform :ios do
 
   desc "Submit the newest TestFlight build for App Store review (release is still manual)"
   lane :release do
-    api_key = app_store_connect_api_key(key_filepath: File.expand_path(ENV.fetch("APP_STORE_CONNECT_API_KEY_PATH")))
+    api_key = asc_api_key
     deliver(api_key: api_key, app_identifier: "africa.arpedia.reader", submit_for_review: true,
             automatic_release: false, force: true, skip_binary_upload: true, skip_screenshots: true,
             skip_metadata: true, precheck_include_in_app_purchases: false)
