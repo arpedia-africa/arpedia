@@ -18,7 +18,7 @@ language sql as $$
 $$;
 create function pg_temp.plan_ev(p_user text, p_store text, p_orig text, p_txn text) returns jsonb
 language sql as $$
-  select jsonb_build_object('type', 'initial_purchase', 'user_id', p_user, 'store', p_store, 'plan_code', 'monthly',
+  select jsonb_build_object('type', 'initial_purchase', 'user_id', p_user, 'store', p_store, 'plan_code', 'avid_monthly',
     'txn_id', p_txn, 'original_txn_id', p_orig, 'period_start', now() - interval '1 hour',
     'period_end', now() + interval '30 days', 'gross_kobo', 90000, 'fee_kobo', 1300)
 $$;
@@ -96,7 +96,7 @@ select results_eq($$select status, credits_granted from public.transactions wher
   $$values ('succeeded'::text, 200)$$, 'and the same transaction is now succeeded');
 select is(pg_temp.ev('flutterwave', 'charge:7102:failed', interval '3 minutes',
   jsonb_build_object('type', 'unpaid', 'user_id', '90900000-0000-4000-a000-000000000045', 'store', 'web',
-    'txn_id', '7102', 'status', 'failed', 'kind', 'plan', 'plan_code', 'monthly', 'gross_kobo', 90000))
+    'txn_id', '7102', 'status', 'failed', 'kind', 'plan', 'plan_code', 'avid_monthly', 'gross_kobo', 90000))
   ->> 'outcome', 'charge failed', 'a failed plan charge is recorded as failed');
 
 select * from finish();

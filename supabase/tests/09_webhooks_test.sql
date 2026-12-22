@@ -19,7 +19,7 @@ $$;
 create function pg_temp.sub_ev(p_type text, p_user text, p_store text, p_orig text, p_txn text,
                                p_end interval default interval '30 days') returns jsonb
 language sql as $$
-  select jsonb_build_object('type', p_type, 'user_id', p_user, 'store', p_store, 'plan_code', 'monthly',
+  select jsonb_build_object('type', p_type, 'user_id', p_user, 'store', p_store, 'plan_code', 'avid_monthly',
     'txn_id', p_txn, 'original_txn_id', p_orig, 'period_start', now() - interval '1 day',
     'period_end', now() + p_end, 'gross_kobo', 90000, 'fee_kobo', 13500)
 $$;

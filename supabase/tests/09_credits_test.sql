@@ -21,13 +21,13 @@ insert into public.staff_roles (user_id, role) values
   ('90900000-0000-4000-a000-000000000012', 'super_admin');
 
 insert into public.subscriptions (id, user_id, plan_code, status, period_end) values
-  ('90900000-0000-4000-b000-000000000001', '90900000-0000-4000-a000-000000000001', 'monthly', 'active',
+  ('90900000-0000-4000-b000-000000000001', '90900000-0000-4000-a000-000000000001', 'avid_monthly', 'active',
    now() + interval '30 days'),
-  ('90900000-0000-4000-b000-000000000004', '90900000-0000-4000-a000-000000000004', 'monthly', 'active',
+  ('90900000-0000-4000-b000-000000000004', '90900000-0000-4000-a000-000000000004', 'avid_monthly', 'active',
    now() + interval '30 days');
 insert into public.transactions (user_id, kind, plan_code, subscription_id, store, store_txn_id, gross_kobo,
                                  credits_granted)
-values ('90900000-0000-4000-a000-000000000001', 'plan', 'monthly', '90900000-0000-4000-b000-000000000001',
+values ('90900000-0000-4000-a000-000000000001', 'plan', 'avid_monthly', '90900000-0000-4000-b000-000000000001',
         'play', 'rls-u1', 90000, 300);
 
 create function pg_temp.as_user(uid text, age interval default '1 minute') returns void
@@ -42,7 +42,7 @@ grant execute on function pg_temp.as_user(text, interval) to authenticated;
 -- A normalized RevenueCat plan event for the Worker contract, and a helper that ingests it.
 create function pg_temp.nrm(p_type text, p_user text, p_orig text, p_txn text, p_gross bigint default 90000)
 returns jsonb language sql as $$
-  select jsonb_build_object('type', p_type, 'user_id', p_user, 'store', 'play', 'plan_code', 'monthly',
+  select jsonb_build_object('type', p_type, 'user_id', p_user, 'store', 'play', 'plan_code', 'avid_monthly',
     'txn_id', p_txn, 'original_txn_id', p_orig, 'period_start', now(), 'period_end', now() + interval '30 days',
     'gross_kobo', p_gross, 'fee_kobo', 0)
 $$;
@@ -81,7 +81,7 @@ select results_eq($$select bucket::text, sum(delta)::int from public.credit_ledg
 -- ─── roll_over: excess over the cap expires (reader 2) ──────────────────────
 insert into public.credit_ledger (user_id, delta, reason, bucket, idempotency_key) values
   ('90900000-0000-4000-a000-000000000002', 500, 'plan_grant', 'plan', 'b:grant');
-select is(public.roll_over('90900000-0000-4000-a000-000000000002', 'monthly', gen_random_uuid(), 'test:ro',
+select is(public.roll_over('90900000-0000-4000-a000-000000000002', 'avid_monthly', gen_random_uuid(), 'test:ro',
   now() + interval '30 days'), '{"rolled_over": 300, "expired": 200}'::jsonb,
   'roll_over moves up to the cap and expires the rest');
 select is((select delta from public.credit_ledger where idempotency_key = 'test:ro:over_cap'), -200,
@@ -310,7 +310,7 @@ select throws_ok($$insert into public.credit_balances (user_id, plan)
   values ('90900000-0000-4000-a000-000000000001', 1000)$$, '42501', null, 'readers cannot insert balances');
 select throws_ok($$update public.credit_balances set plan = 99999$$, '42501', null, 'readers cannot update balances');
 select throws_ok($$insert into public.transactions (user_id, kind, plan_code, store, store_txn_id)
-  values ('90900000-0000-4000-a000-000000000001', 'plan', 'monthly', 'play', 'hack-1')$$,
+  values ('90900000-0000-4000-a000-000000000001', 'plan', 'avid_monthly', 'play', 'hack-1')$$,
   '42501', null, 'readers cannot insert transactions');
 select throws_ok($$update public.credit_ledger set delta = 1 where user_id = '90900000-0000-4000-a000-000000000001'$$,
   '42501', null, 'readers cannot update the ledger');
