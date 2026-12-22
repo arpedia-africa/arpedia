@@ -121,11 +121,7 @@ export function playOneTimeBody(cfg, c) {
         regionalPricingAndAvailabilityConfigs: [
           { regionCode: 'NG', availability: 'AVAILABLE', price: money(c.priceNgn) },
         ],
-        newRegionsConfig: {
-          usdPrice: OTHER_REGIONS.usdPrice,
-          eurPrice: OTHER_REGIONS.eurPrice,
-          availability: 'NO_LONGER_AVAILABLE',
-        },
+        // No newRegionsConfig: Nigeria only. NO_LONGER_AVAILABLE is refused on a new product.
       },
     ],
   };
@@ -150,7 +146,7 @@ export async function runPlay(cfg, client, { say = console.log } = {}) {
   say(`Google Play (${pkg})`);
   const subs = await listAll(client, `${PLAY}/${pkg}/subscriptions?pageSize=100`, 'subscriptions');
   const have = new Set(subs.map((s) => s.productId));
-  const ones = await listAll(client, `${PLAY}/${pkg}/onetimeproducts?pageSize=100`, 'oneTimeProducts');
+  const ones = await listAll(client, `${PLAY}/${pkg}/oneTimeProducts?pageSize=100`, 'oneTimeProducts');
   const haveOne = new Set(ones.map((s) => s.productId));
   const result = { created: [], existing: [] };
   for (const s of cfg.subscriptions) {
@@ -177,7 +173,7 @@ export async function runPlay(cfg, client, { say = console.log } = {}) {
       say(`  exists: ${c.productId}`);
       continue;
     }
-    // PATCH with allowMissing=true is the documented way to create a one-time product. We only get here
+    // PATCH with allowMissing=true (path is lowercase "onetimeproducts" for patch only, per the discovery doc) is the documented way to create a one-time product. We only get here
     // when the list above showed it missing, so nothing existing is overwritten.
     await client.request(
       'PATCH',
@@ -186,7 +182,7 @@ export async function runPlay(cfg, client, { say = console.log } = {}) {
     );
     await client.request(
       'POST',
-      `${PLAY}/${pkg}/onetimeproducts/${c.productId}/purchaseOptions:batchUpdateStates`,
+      `${PLAY}/${pkg}/oneTimeProducts/${c.productId}/purchaseOptions:batchUpdateStates`,
       {
         requests: [
           {
@@ -266,7 +262,13 @@ export async function runApple(cfg, client, { say = console.log } = {}) {
     if (!appId) throw new Error(`No App Store Connect app with bundle id ${a.bundleId}`);
   }
   const groups = await ascList(client, `${ASC}/v1/apps/${appId}/subscriptionGroups?limit=200`);
-  let group = groups.find((g) => g.attributes?.referenceName === a.groupName);
+  const norm = (v) =>
+    String(v ?? '')
+      .trim()
+      .toLowerCase();
+  let group = groups.find((g) => norm(g.attributes?.referenceName) === norm(a.groupName));
+  if (!group && groups.length)
+    say(`  groups on the app: ${groups.map((g) => `"${g.attributes?.referenceName}"`).join(', ')}`);
   let groupId = group?.id ?? '<group-id>';
   if (!group) {
     const r = await client.request('POST', `${ASC}/v1/subscriptionGroups`, {

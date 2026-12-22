@@ -2,7 +2,7 @@
 # App Store Connect and RevenueCat with tools/launch/store-products.mjs. It lists what exists first and
 # only creates what is missing; it never edits or deletes (v25's products are left alone).
 # Default is a dry run (prints the requests, no network). Tick "apply" to create the products.
-# Secrets: PLAY_SERVICE_ACCOUNT_JSON, APP_STORE_CONNECT_API_KEY_P8, REVENUECAT_SECRET_KEY (a RevenueCat
+# Secrets: PLAY_SERVICE_ACCOUNT_JSON (base64), ASC_KEY + ASC_KEY_ID + ASC_ISSUER_ID, REVENUECAT_API_V2_KEY (a RevenueCat
 # API v2 secret key; skipped with a message if missing). Optional variable/secret REVENUECAT_PROJECT_ID.
 name: Store products
 
@@ -39,16 +39,24 @@ jobs:
       - name: Write key files
         env:
           PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          KEY_ID: ${{ vars.APP_STORE_CONNECT_API_KEY_ID || '6UDC429X7B' }}
-          ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID || 'f63ed52a-b368-4449-b666-891ba172517b' }}
-          KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID || vars.APP_STORE_CONNECT_API_KEY_ID || '6UDC429X7B' }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || vars.APP_STORE_CONNECT_ISSUER_ID || 'f63ed52a-b368-4449-b666-891ba172517b' }}
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 || secrets.ASC_KEY }}
         run: |
+          # Both keys may be saved raw or base64 (PLAY_SERVICE_ACCOUNT_JSON is base64, as release-android reads it).
           if [ -n "$PLAY_JSON" ]; then
-            printf '%s' "$PLAY_JSON" > "$RUNNER_TEMP/play.json"
+            case "$PLAY_JSON" in
+              '{'*) printf '%s' "$PLAY_JSON" > "$RUNNER_TEMP/play.json" ;;
+              *) printf '%s' "$PLAY_JSON" | base64 -d > "$RUNNER_TEMP/play.json" ;;
+            esac
             echo "PLAY_JSON_KEY_PATH=$RUNNER_TEMP/play.json" >> "$GITHUB_ENV"
           fi
           if [ -n "$KEY_P8" ]; then
-            node -e 'require("fs").writeFileSync(process.argv[1],JSON.stringify({key_id:process.env.KEY_ID,issuer_id:process.env.ISSUER_ID,key:process.env.KEY_P8}))' "$RUNNER_TEMP/asc-key.json"
+            case "$KEY_P8" in
+              *'BEGIN PRIVATE KEY'*) export KEY_TEXT="$KEY_P8" ;;
+              *) KEY_TEXT="$(printf '%s' "$KEY_P8" | base64 -d)"; export KEY_TEXT ;;
+            esac
+            node -e 'require("fs").writeFileSync(process.argv[1],JSON.stringify({key_id:process.env.KEY_ID,issuer_id:process.env.ISSUER_ID,key:process.env.KEY_TEXT}))' "$RUNNER_TEMP/asc-key.json"
             echo "APP_STORE_CONNECT_API_KEY_PATH=$RUNNER_TEMP/asc-key.json" >> "$GITHUB_ENV"
           fi
       - name: Create store products
