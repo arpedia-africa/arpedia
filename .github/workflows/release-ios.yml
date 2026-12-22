@@ -118,10 +118,13 @@ jobs:
           printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/match_key && chmod 600 ~/.ssh/match_key
           ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
           git config --global core.sshCommand "ssh -i ~/.ssh/match_key -o IdentitiesOnly=yes"
+          echo "MATCH_GIT_PRIVATE_KEY=$HOME/.ssh/match_key" >> "$GITHUB_ENV"
           # Fail fast (before the build) if the deploy key can't read the repo.
           GIT_SSH_COMMAND="ssh -i ~/.ssh/match_key -o IdentitiesOnly=yes -v" git ls-remote "$MATCH_GIT_URL" 2>&1 \
             | grep -E "Authenticated|Permission denied|Offering|refs/|fatal|ERROR" || true
           git ls-remote "$MATCH_GIT_URL" >/dev/null
+          # The same clone match runs.
+          GIT_TERMINAL_PROMPT=0 git clone "$MATCH_GIT_URL" "$RUNNER_TEMP/match-check" && rm -rf "$RUNNER_TEMP/match-check"
       - name: Build and upload to TestFlight
         if: inputs.lane == 'testflight'
         working-directory: apps/mobile
