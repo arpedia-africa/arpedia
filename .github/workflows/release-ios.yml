@@ -34,6 +34,9 @@ jobs:
     timeout-minutes: 90
     environment: ${{ inputs.lane == 'submit' && 'production' || 'release' }}
     env:
+      # The Intel runner is slow to answer xcodebuild -showBuildSettings (default 3s base timeout).
+      FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: 120
+      FASTLANE_XCODEBUILD_SETTINGS_RETRIES: 6
       EXPO_PUBLIC_APP_ENV: production
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
