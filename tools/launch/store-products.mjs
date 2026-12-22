@@ -177,11 +177,11 @@ export async function runPlay(cfg, client, { say = console.log } = {}) {
       say(`  exists: ${c.productId}`);
       continue;
     }
-    // PATCH with allowMissing=true is the documented way to create a one-time product. We only get here
+    // PATCH with allowMissing=true (path is lowercase "onetimeproducts" for patch only, per the discovery doc) is the documented way to create a one-time product. We only get here
     // when the list above showed it missing, so nothing existing is overwritten.
     await client.request(
       'PATCH',
-      `${PLAY}/${pkg}/oneTimeProducts/${c.productId}?allowMissing=true&updateMask=listings,purchaseOptions&regionsVersion.version=${rv}`,
+      `${PLAY}/${pkg}/onetimeproducts/${c.productId}?allowMissing=true&updateMask=listings,purchaseOptions&regionsVersion.version=${rv}`,
       playOneTimeBody(cfg, c),
     );
     await client.request(
