@@ -18,7 +18,7 @@ on:
       lane:
         description: Lane
         type: choice
-        options: [internal, closed, draft, production, halt]
+        options: [internal, closed, production, halt]
         default: internal
       percent:
         description: Rollout percent (production only)
