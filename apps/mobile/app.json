@@ -13,7 +13,8 @@
       "bundleIdentifier": "africa.arpedia.reader",
       "supportsTablet": false,
       "associatedDomains": ["applinks:arpedia.africa", "applinks:www.arpedia.africa"],
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "config": { "usesNonExemptEncryption": false }
     },
     "android": {
       "package": "com.arpedia.reader",
