@@ -79,11 +79,14 @@ app.use('*', async (c, next) => {
   await next();
 });
 app.route('/', edit);
+const ctx = { waitUntil: () => {}, passThroughOnException: () => {} } as unknown as ExecutionContext;
+const get = (path: string) => app.request(path, {}, env, ctx);
 const post = async (path: string, body: unknown) => {
   const res = await app.request(
     path,
     { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } },
     env,
+    ctx,
   );
   return { status: res.status, json: (await res.json()) as Record<string, unknown> };
 };
@@ -215,5 +218,66 @@ describe('Replace cover', () => {
     expect((await post('/', { book_id: BOOK, cover_token: await coverToken() })).status).toBe(400);
     expect(objects.has(`src/${NEW}/cover`)).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('Cover of a book still in the pipeline', () => {
+  const REV = '0a1b2c3d-0000-4000-d000-000000000009';
+
+  it('POST /cover works for an open revision of a book that is not live, for Publishers only', async () => {
+    db.book = { status: 'draft', current_revision_id: null };
+    expect((await post('/cover', { revision_id: REV })).status).toBe(200);
+    db.roles = [];
+    expect((await post('/cover', { revision_id: REV })).status).toBe(403);
+  });
+
+  it('sets the uploaded cover with its hash, flags and note', async () => {
+    objects.set(`src/${NEW}/cover`, png(600, 900));
+    rpc.mockResolvedValue({
+      data: { revision_id: REV, revision_no: 1, status: 'ready_for_review' },
+      error: null,
+    });
+    const res = await post('/set-cover', {
+      revision_id: REV,
+      cover_token: await coverToken(),
+      note: ' New ',
+    });
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('staff_set_cover', {
+      p_rev: REV,
+      p_upload: NEW,
+      p_cover: {
+        sha256: 'ab'.repeat(32),
+        flags: [expect.objectContaining({ check_key: 'cover_too_small' })],
+      },
+      p_actor: STAFF,
+      p_note: 'New',
+    });
+  });
+
+  it('refuses other staff, forged tokens, missing files and files that are not images', async () => {
+    const save = async (cover_token: string) =>
+      (await post('/set-cover', { revision_id: REV, cover_token })).status;
+    expect(await save('forged.token')).toBe(409);
+    expect(await save(await coverToken())).toBe(409);
+    objects.set(`src/${NEW}/cover`, new TextEncoder().encode('<html>'));
+    expect(await save(await coverToken())).toBe(400);
+    expect(objects.has(`src/${NEW}/cover`)).toBe(false);
+    db.roles = [];
+    expect(await save(await coverToken())).toBe(403);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('GET /cover/:id serves an unreleased cover to staff only', async () => {
+    objects.set(`src/${NEW}/cover`, png(600, 900));
+    const ok = await get(`/cover/${NEW}?w=240`);
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('Content-Type')).toBe('image/png');
+    expect(ok.headers.get('Cache-Control')).toMatch(/^private/);
+    expect((await get(`/cover/${NEW}?w=99`)).status).toBe(400);
+    expect((await get('/cover/nope')).status).toBe(404);
+    expect((await get(`/cover/${REV}`)).status).toBe(404);
+    db.roles = [];
+    expect((await get(`/cover/${NEW}`)).status).toBe(403);
   });
 });

@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Icon } from '@/components/icon';
 import { serverSupabase } from '@/lib/supabase/server';
-import { FILE_TYPE, coverClass, dayMonth as day, queuePosition, waited } from '../../shared';
+import { BookCover } from '../../cover';
+import { hasCover } from '../../cover-src';
+import { FILE_TYPE, dayMonth as day, queuePosition, waited } from '../../shared';
 import { loadWork } from '../../work';
 import { Decide, DownloadOriginal, FixShell, FlagActions } from './client';
 
@@ -64,7 +66,7 @@ export default async function FixPage({
       .from('book_revisions')
       .select(
         `id, status, source_type, file_bytes, words, pages, price_credits, readiness, routed_at, work_version,
-         chapters_confirmed_at, base_revision_id,
+         chapters_confirmed_at, base_revision_id, cover_key, cover_sha256,
          book:books!book_revisions_book_id_fkey(id, title, author:profiles!books_author_id_fkey(full_name))`,
       )
       .eq('id', id)
@@ -115,9 +117,7 @@ export default async function FixPage({
             <span>Fix flagged issues</span>
           </div>
           <div className="ph__row">
-            <span className={`cv ${coverClass(rev.book?.id ?? id)} x56`}>
-              <b>{rev.book?.title}</b>
-            </span>
+            <BookCover bookId={rev.book?.id ?? id} cover={rev} size="x56" title={rev.book?.title} />
             <div className="ph__title">
               <h1>{rev.book?.title}</h1>
               <div className="ph__meta">
@@ -285,7 +285,17 @@ export default async function FixPage({
                   </div>
                   <div className="kv-row">
                     <span>Cover</span>
-                    <b>{coverOk ? 'Passes' : 'Flagged'}</b>
+                    <b>
+                      {hasCover(rev) ? (coverOk ? 'Passes' : 'Flagged') : 'None yet'}
+                      {rev.book && (
+                        <>
+                          {' · '}
+                          <Link className="link" href={`/books/${rev.book.id}/edit?cover=1`}>
+                            {hasCover(rev) ? 'Replace' : 'Add cover'}
+                          </Link>
+                        </>
+                      )}
+                    </b>
                   </div>
                   <div className="kv-row">
                     <span>Words</span>

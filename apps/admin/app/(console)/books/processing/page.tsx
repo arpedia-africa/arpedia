@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { QueueToast } from '../queue-toast';
-import { BooksHeader, FILE_TYPE, bookCounts, clock, coverClass, lagosDay, type Supa } from '../shared';
+import { BookCover } from '../cover';
+import { BooksHeader, FILE_TYPE, bookCounts, clock, lagosDay, type Supa } from '../shared';
 import { getStaff } from '@/lib/staff';
 import { serverSupabase } from '@/lib/supabase/server';
 import { RetryJob } from './retry';
@@ -98,12 +99,12 @@ export default async function ProcessingPage({ searchParams }: { searchParams: P
     bookCounts(supabase),
     supabase
       .from('book_revisions')
-      .select(`id, status, source_type, file_bytes, steps, created_at, ${book}`)
+      .select(`id, status, source_type, file_bytes, steps, created_at, cover_key, cover_sha256, ${book}`)
       .in('status', ['processing', 'with_desk'])
       .order('created_at', { ascending: true }),
     supabase
       .from('send_backs')
-      .select(`id, note, sent_at, revision:book_revisions!send_backs_revision_id_fkey(id, source_type, steps, ${book})`)
+      .select(`id, note, sent_at, revision:book_revisions!send_backs_revision_id_fkey(id, source_type, steps, cover_key, cover_sha256, ${book})`)
       .eq('source', 'desk_auto')
       .gte('sent_at', new Date(Date.now() - 36 * 3_600_000).toISOString())
       .order('sent_at', { ascending: false }),
@@ -158,7 +159,7 @@ export default async function ProcessingPage({ searchParams }: { searchParams: P
                 return (
                   <div className="ct-job" key={r.id}>
                     <div className="who">
-                      <span className={`cv ${coverClass(r.book?.id ?? r.id)} x40`}></span>
+                      <BookCover bookId={r.book?.id ?? r.id} cover={r} size="x40" />
                       <span>
                         <b>{r.book?.title}</b>
                         <small>{`${r.book?.author?.full_name ?? ''} · ${FILE_TYPE[r.source_type ?? ''] ?? ''} · started ${clock(started)}`}</small>
@@ -199,7 +200,7 @@ export default async function ProcessingPage({ searchParams }: { searchParams: P
                   <Fragment key={f.id}>
                     <div className="ct-job">
                       <div className="who">
-                        <span className={`cv ${coverClass(r.book?.id ?? r.id)} x40`}></span>
+                        <BookCover bookId={r.book?.id ?? r.id} cover={r} size="x40" />
                         <span>
                           <b>{r.book?.title}</b>
                           <small>{`${author} · ${FILE_TYPE[r.source_type ?? ''] ?? ''} · ${clock(steps.received ?? f.sent_at)}`}</small>

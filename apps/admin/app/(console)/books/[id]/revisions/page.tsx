@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Icon } from '@/components/icon';
 import { serverSupabase } from '@/lib/supabase/server';
-import { coverClass, date, dayMonth, queuePosition } from '../../shared';
+import { BookCover } from '../../cover';
+import { date, dayMonth, queuePosition } from '../../shared';
 import { loadWork } from '../../work';
 import { ApproveUpdate, AuditCell, Changes, Revert } from './client';
 import { passages, type Passage } from './diff';
@@ -165,6 +166,7 @@ export default async function RevisionsPage({ params }: { params: Promise<{ id: 
       .from('book_revisions')
       .select(
         `id, revision_no, status, words, pages, fast_lane, base_revision_id, created_at, submitted_at, published_at,
+         cover_key, cover_sha256,
          uploader:profiles!book_revisions_uploaded_by_fkey(full_name),
          publisher:profiles!book_revisions_published_by_fkey(full_name),
          audit:fast_lane_audits(status)`,
@@ -266,9 +268,7 @@ export default async function RevisionsPage({ params }: { params: Promise<{ id: 
           <span>Revisions</span>
         </div>
         <div className="ph__row">
-          <span className={`cv ${coverClass(bookId)} x56`}>
-            <b>{title}</b>
-          </span>
+          <BookCover bookId={bookId} cover={live ?? selected} size="x56" title={title} />
           <div className="ph__title">
             <h1>{title}</h1>
             <div className="ph__meta">
@@ -390,6 +390,23 @@ export default async function RevisionsPage({ params }: { params: Promise<{ id: 
                     )}
                   </div>
                 </div>
+                {d?.cover_changed && base && (
+                  <div className="panel">
+                    <div className="panel__head">
+                      <h2>New cover</h2>
+                    </div>
+                    <div className="panel__body">
+                      <div className="ct-cover">
+                        {[base, selected].map(r => (
+                          <div className="stack s8" key={r.id}>
+                            <BookCover bookId={bookId} cover={r} size="x120" title={title} author={author} />
+                            <small className="muted">{`${r === base ? 'Before' : 'After'} · r${r.revision_no}`}</small>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {changes === null ? (
                   <div className="panel">
                     <div className="panel__head">

@@ -1,4 +1,5 @@
-import { BooksHeader, FILE_TYPE, ago, bookCounts, coverClass, lagosDay, latestOnly } from '../shared';
+import { BookCover } from '../cover';
+import { BooksHeader, FILE_TYPE, ago, bookCounts, lagosDay, latestOnly } from '../shared';
 import { Remind } from './remind';
 import { serverSupabase } from '@/lib/supabase/server';
 
@@ -20,7 +21,7 @@ export default async function SentBackPage() {
     supabase
       .from('book_revisions')
       .select(
-        `id, book_id, revision_no, source_type,
+        `id, book_id, revision_no, source_type, cover_key, cover_sha256,
          book:books!book_revisions_book_id_fkey(id, title, author:profiles!books_author_id_fkey(full_name)),
          sends:send_backs!send_backs_revision_id_fkey(issues, note, sent_at, reminded_at)`,
       )
@@ -73,7 +74,7 @@ export default async function SentBackPage() {
                       <tr key={r.id}>
                         <td>
                           <div className="who">
-                            <span className={`cv ${coverClass(r.book?.id ?? r.id)} x32`}></span>
+                            <BookCover bookId={r.book?.id ?? r.id} cover={r} size="x32" />
                             <span>
                               <b>{r.book?.title}</b>
                               <small>{`${author} · ${FILE_TYPE[r.source_type ?? ''] ?? ''}`}</small>

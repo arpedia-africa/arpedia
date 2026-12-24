@@ -8974,6 +8974,9 @@ isOneToOne: false
 "staff_session_fresh":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"staff_set_cover":
+{ Args: { "p_actor"?: string,"p_cover": Json,"p_note"?: string,"p_rev": string,"p_upload": string }; Returns: Json
+                           },
 "staff_set_export_schedule":
 { Args: { "p_enabled": boolean,"p_kind": string }; Returns: undefined
                            },

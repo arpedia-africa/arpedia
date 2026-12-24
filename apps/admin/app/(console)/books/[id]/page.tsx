@@ -2,9 +2,12 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { bookPrice, creditsToNaira } from '@arpedia/core';
 import { serverSupabase } from '@/lib/supabase/server';
-import { coverClass, date } from '../shared';
+import { BookCover } from '../cover';
+import { hasCover } from '../cover-src';
+import { date } from '../shared';
 import { BookHead } from './book-head';
 import { ToastButton } from './book-menu';
+import { coverState } from './cover-state';
 import { loadShelves } from './shelves';
 
 const n0 = (n: number) => n.toLocaleString('en-NG');
@@ -32,7 +35,7 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
       book.current_revision_id
         ? supabase
             .from('book_revisions')
-            .select('revision_no, words, pages, price_credits, published_at, age_rating, created_at, cover_key')
+            .select('revision_no, words, pages, price_credits, published_at, age_rating')
             .eq('id', book.current_revision_id)
             .maybeSingle()
         : Promise.resolve({ data: null }),
@@ -49,7 +52,10 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
         .gte('created_at', new Date(Date.now() - 90 * 864e5).toISOString()),
     ]);
 
-  const shelves = await loadShelves(supabase, book);
+  const [shelves, cover] = await Promise.all([loadShelves(supabase, book), coverState(id)]);
+  // A cover that came with its revision has that revision's id, so the revision's date is its date.
+  const coverDate =
+    hasCover(cover.shown) && cover.shown.cover_key === `src/${cover.shown.id}/cover` ? cover.shown.created_at : null;
   const title = book.title;
   const author = book.author?.full_name ?? '';
   const price = eff?.effective_price ?? rev?.price_credits ?? null;
@@ -161,23 +167,16 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
               </div>
               <div className="panel__body">
                 <div className="ct-cover">
-                  <span className={`cv ${coverClass(id)} x120`}>
-                    <b>{title}</b>
-                    <small>{author}</small>
-                  </span>
+                  <BookCover bookId={id} cover={cover.shown} size="x120" title={title} author={author} />
                   <div className="stack s8">
-                    <span>{rev?.cover_key ? <b>Uploaded cover</b> : <b>No cover uploaded</b>}</span>
-                    {rev?.created_at && <span className="muted">{`Uploaded ${date(rev.created_at)}`}</span>}
-                    {book.status === 'live' ? (
-                      <Link className="btn btn-g sm" href={`/books/${id}/edit?cover=1`}>
-                        Replace cover
-                      </Link>
+                    <span>{hasCover(cover.shown) ? <b>Uploaded cover</b> : <b>No cover uploaded</b>}</span>
+                    {coverDate && <span className="muted">{`Uploaded ${date(coverDate)}`}</span>}
+                    {cover.target.kind === 'none' ? (
+                      <ToastButton className="btn btn-g sm" label={cover.label} message={cover.target.why} />
                     ) : (
-                      <ToastButton
-                        className="btn btn-g sm"
-                        label="Replace cover"
-                        message="A new cover comes with a new revision once the book is live."
-                      />
+                      <Link className="btn btn-g sm" href={`/books/${id}/edit?cover=1`}>
+                        {cover.label}
+                      </Link>
                     )}
                   </div>
                 </div>

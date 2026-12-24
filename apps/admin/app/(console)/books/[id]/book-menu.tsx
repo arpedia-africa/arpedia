@@ -20,9 +20,23 @@ export function ToastButton({ label, message, className }: { label: string; mess
 
 /**
  * The book header's ⋯ menu (s-book): app preview, edit details, replace cover, Unpublish. Edit
- * details and Replace cover open /books/[id]/edit, which saves a new revision (flow 12 rule 41).
+ * details and Replace cover open /books/[id]/edit (flow 12 rule 41).
  */
-export function BookMenu({ bookId, title, live }: { bookId: string; title: string; live: boolean }) {
+export function BookMenu({
+  bookId,
+  title,
+  live,
+  coverLabel,
+  coverWhyNot,
+}: {
+  bookId: string;
+  title: string;
+  live: boolean;
+  /** "Add cover" or "Replace cover". */
+  coverLabel: string;
+  /** Why the cover can't change now, or null when it can. */
+  coverWhyNot: string | null;
+}) {
   const [open, setOpen] = useState(false);
   const [toast, show] = useToast();
   const ref = useRef<HTMLDivElement>(null);
@@ -59,23 +73,22 @@ export function BookMenu({ bookId, title, live }: { bookId: string; title: strin
             Open in app preview
           </a>
           {live ? (
-            <>
-              <Link href={`/books/${bookId}/edit`} onClick={() => setOpen(false)}>
-                Edit details
-              </Link>
-              <Link href={`/books/${bookId}/edit?cover=1`} onClick={() => setOpen(false)}>
-                Replace cover
-              </Link>
-            </>
+            <Link href={`/books/${bookId}/edit`} onClick={() => setOpen(false)}>
+              Edit details
+            </Link>
           ) : (
-            <>
-              <a role="button" tabIndex={0} onClick={pick('Details change through a new revision once the book is live.')}>
-                Edit details
-              </a>
-              <a role="button" tabIndex={0} onClick={pick('A new cover comes with a new revision once the book is live.')}>
-                Replace cover
-              </a>
-            </>
+            <a role="button" tabIndex={0} onClick={pick('Details change through a new revision once the book is live.')}>
+              Edit details
+            </a>
+          )}
+          {coverWhyNot === null ? (
+            <Link href={`/books/${bookId}/edit?cover=1`} onClick={() => setOpen(false)}>
+              {coverLabel}
+            </Link>
+          ) : (
+            <a role="button" tabIndex={0} onClick={pick(coverWhyNot)}>
+              {coverLabel}
+            </a>
           )}
           {live && (
             <>
