@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/icon';
-import { coverClass } from '../books/shared';
 import {
   dayMonth,
   receivedAt,
@@ -13,6 +12,8 @@ import {
   type ClaimTab,
   type ClaimType,
 } from './labels';
+import { BookCover } from '../books/cover';
+import { bookCoverSrc } from '../books/cover-src';
 
 export interface ClaimRow {
   id: string;
@@ -127,7 +128,7 @@ export function ClaimsView({
                       >
                         <td>
                           <div className="who">
-                            <span className={`cv ${coverClass(c.bookId)} x32`}></span>
+                            <BookCover bookId={c.bookId} src={bookCoverSrc(c.bookId, 'x32')} size="x32" />
                             <span>
                               <b>{c.title}</b>
                               <small>

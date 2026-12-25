@@ -163,7 +163,7 @@ function toModel(
   claim: AuthorClaim | null,
   token: string | undefined,
 ): StudioBookModel {
-  const cover = ownCoverUri(b.cover_key, 48);
+  const cover = ownCoverUri(b.cover_key);
   const line = studioBookLine(b.author_status, b.revision_no, b.live_revision_no);
   const isLive = b.author_status === 'live' || b.author_status.startsWith('update_');
   const meta = [

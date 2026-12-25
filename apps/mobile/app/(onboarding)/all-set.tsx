@@ -80,7 +80,7 @@ export default function AllSet() {
       key: 'book',
       title: 'Read the #1 book this week',
       sub: d.book.price ? `${d.book.title} · ${d.book.price} credits` : d.book.title,
-      lead: <BookLead title={d.book.title} uri={coverUri(d.book.cover_key, 48)} />,
+      lead: <BookLead title={d.book.title} uri={coverUri(d.book.cover_key)} />,
       onPress: open({ pathname: '/book/[id]', params: { id: d.book.id, source: 'all_set' } }),
     });
   // "Join <club>" needs flow 06's clubs; hidden until they exist.

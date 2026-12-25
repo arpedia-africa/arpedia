@@ -195,7 +195,7 @@ export default function AuthorPage() {
           .filter(Boolean)
           .join(' · '),
         tone: coverTone(b.id),
-        uri: coverUri(b.cover_key, 48),
+        uri: coverUri(b.cover_key),
       })) ?? null,
     [books.data],
   );

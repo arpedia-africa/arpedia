@@ -7,6 +7,8 @@ import { Empty, dayMonth, guard, n0, thisMonth } from '@/lib/money';
 import { serverSupabase } from '@/lib/supabase/server';
 import { approverOf, canDecide } from '@/lib/grant-rules';
 import { ApprovalButtons, FreezeGiftLoop, FreezeGifting } from './client';
+import { BookCover } from '../books/cover';
+import { bookCoverSrc } from '../books/cover-src';
 
 export const metadata: Metadata = { title: 'Credits · Arpedia Admin' };
 
@@ -193,11 +195,11 @@ export default async function CreditsPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {top.map((b, i) => (
+                      {top.map(b => (
                         <tr key={b.book_id}>
                           <td>
                             <div className="who">
-                              <span className={`cv c${[1, 3, 2, 4, 6][i]} x32`}></span>
+                              <BookCover bookId={b.book_id} src={bookCoverSrc(b.book_id, 'x32')} size="x32" />
                               <span>
                                 <b>{b.title}</b>
                                 <small>{[b.author, b.pages ? `${n0(b.pages)} pages` : ''].filter(Boolean).join(' · ')}</small>

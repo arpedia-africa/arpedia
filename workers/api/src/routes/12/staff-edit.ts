@@ -155,7 +155,11 @@ async function uploadId(c: Context<AppEnv>, db: Db, token: string) {
   return { id };
 }
 
-/** The uploaded cover's hash and flags; anything that is not a JPG or PNG is deleted. */
+/**
+ * The uploaded cover's hash and flags, stored under a new id. The upload link stays valid for some
+ * minutes, so the file it can overwrite is never the one saved and reviewed. Anything that is not a
+ * JPG or PNG is deleted.
+ */
 async function uploadedCover(c: Context<AppEnv>, id: string) {
   const key = `src/${id}/cover`;
   const obj = await c.env.BOOKS.get(key);
@@ -167,8 +171,22 @@ async function uploadedCover(c: Context<AppEnv>, id: string) {
     await c.env.BOOKS.delete(key);
     return { error: c.json({ error: 'Choose a JPG or PNG cover, up to 10 MB.' }, 400) };
   }
-  return { cover: { sha256, flags } };
+  const saved = crypto.randomUUID();
+  await c.env.BOOKS.put(`src/${saved}/cover`, bytes, { httpMetadata: obj.httpMetadata, sha256 });
+  await c.env.BOOKS.delete(key);
+  return { id: saved, cover: { sha256, flags } };
 }
+
+/**
+ * Both kinds of revision are already sealed, so the seal won't make the sizes. Until they exist (or
+ * if they can't be made) the cover is served as uploaded.
+ */
+const makeSizes = (c: Context<AppEnv>, id: string) =>
+  c.executionCtx.waitUntil(
+    writeCoverSizes(c.env, `src/${id}/cover`).catch((e: unknown) =>
+      console.error('[staff-edit] cover sizes', e instanceof Error ? e.message : e),
+    ),
+  );
 
 edit.post('/cover', async (c) => {
   const body = z
@@ -195,16 +213,15 @@ edit.post('/', async (c) => {
   const db = serviceDb(c.env);
   const r = await liveBase(c, db, body.data.book_id);
   if (r.error) return r.error;
-  // With a new cover, the revision takes the id the Worker put in the cover's upload token.
+  // With a new cover, the revision takes the id its cover was stored under.
   let id: string = crypto.randomUUID();
   let cover: { sha256: string; flags: Flag[] } | null = null;
   if (body.data.cover_token) {
     const u = await uploadId(c, db, body.data.cover_token);
     if (u.error) return u.error;
-    id = u.id;
-    const up = await uploadedCover(c, id);
+    const up = await uploadedCover(c, u.id);
     if (up.error) return up.error;
-    cover = up.cover;
+    ({ id, cover } = up);
   }
 
   await copyWork(c.env, r.base.id, id, r.base.sealed_work_version ?? r.base.work_version);
@@ -217,6 +234,7 @@ edit.post('/', async (c) => {
     ...(body.data.note ? { p_note: body.data.note } : {}),
   });
   if (error) return rpcError(c, error);
+  if (cover) makeSizes(c, id);
   return c.json(data as { revision_id: string; revision_no: number; status: string });
 });
 
@@ -237,36 +255,50 @@ edit.post('/set-cover', async (c) => {
   if (up.error) return up.error;
   const { data, error } = await db.rpc('staff_set_cover', {
     p_rev: body.data.revision_id,
-    p_upload: u.id,
+    p_upload: up.id,
     p_cover: up.cover as unknown as Json,
     p_actor: c.var.user.sub,
     ...(body.data.note ? { p_note: body.data.note } : {}),
   });
   if (error) return rpcError(c, error);
-  // A revision in review is already sealed, so its sizes are made here. Until they exist (or if they
-  // can't be made) the cover is served as uploaded.
-  c.executionCtx.waitUntil(
-    writeCoverSizes(c.env, `src/${u.id}/cover`).catch((e: unknown) =>
-      console.error('[staff-edit] cover sizes', e instanceof Error ? e.message : e),
-    ),
-  );
+  makeSizes(c, up.id);
   return c.json(data as { revision_id: string; revision_no: number; status: string });
 });
 
-/** Any cover, released or not, for the console. The public route only serves released ones. */
-edit.get('/cover/:id', async (c) => {
-  const key = `src/${c.req.param('id').toLowerCase()}/cover`;
+/**
+ * Any cover, released or not, for the console (the public route only serves released ones): by the
+ * cover's own id, or `/cover/book/{id}` for a book's current cover, else its newest.
+ */
+async function staffCover(c: Context<AppEnv>, id: string, byBook: boolean) {
+  let key: string | null = `src/${id.toLowerCase()}/cover`;
   const width = coverWidth(c.req.query('w'));
   if (!coverId(key)) return c.notFound();
   if (width === undefined) return c.json({ error: 'invalid_request' }, 400);
-  const { data, error } = await serviceDb(c.env)
+  const db = serviceDb(c.env);
+  const { data, error } = await db
     .from('staff_roles')
     .select('role')
     .eq('user_id', c.var.user.sub)
     .eq('active', true);
   if (error) return rpcError(c, error);
   if (!data.length) return c.json({ error: 'Staff only.' }, 403);
-  return (await serveCover(c.env, key, width, 'private, max-age=86400')) ?? c.notFound();
-});
+  if (byBook) {
+    const { data: revs, error: re } = await db
+      .from('book_revisions')
+      .select('id, cover_key, book:books!book_revisions_book_id_fkey!inner(current_revision_id)')
+      .eq('book_id', id)
+      .not('cover_sha256', 'is', null)
+      .order('revision_no', { ascending: false });
+    if (re) return rpcError(c, re);
+    key = (revs.find((r) => r.id === r.book.current_revision_id) ?? revs[0])?.cover_key ?? null;
+    if (!key) return c.notFound();
+  }
+  // A cover's own id never changes image; a book's cover can.
+  const cache = `private, max-age=${byBook ? 300 : 86400}`;
+  return (await serveCover(c.env, key, width, cache)) ?? c.notFound();
+}
+
+edit.get('/cover/book/:id', (c) => staffCover(c, c.req.param('id'), true));
+edit.get('/cover/:id', (c) => staffCover(c, c.req.param('id'), false));
 
 export default edit;

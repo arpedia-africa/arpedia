@@ -35,7 +35,7 @@ const card = (b: HomeBook): BookCard => ({
   title: b.title,
   author: b.author_name,
   tone: coverTone(b.id),
-  uri: coverUri(b.cover_key, 104),
+  uri: coverUri(b.cover_key),
 });
 
 export default function Home() {

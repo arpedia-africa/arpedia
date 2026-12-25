@@ -147,7 +147,7 @@ function Fan({ books }: { books: PaywallBook[] }) {
               author={b.author}
               size={at.w as 88 | 104}
               tone={FAN_TONES[slots[i]!]}
-              uri={coverUri(b.cover_key, 104)}
+              uri={coverUri(b.cover_key)}
               center
               boxShadow={`0 ${s(16)}px ${s(28)}px -${s(14)}px rgba(0,0,0,0.55)`}
             />

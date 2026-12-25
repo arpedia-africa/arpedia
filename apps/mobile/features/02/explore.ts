@@ -20,7 +20,7 @@ export const listBook = (b: HomeBook): ListBook => ({
   meta: meta(b),
   credits: b.price_credits,
   tone: coverTone(b.id),
-  uri: coverUri(b.cover_key, 88),
+  uri: coverUri(b.cover_key),
 });
 
 export function useTop10() {

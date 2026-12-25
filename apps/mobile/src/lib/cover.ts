@@ -1,4 +1,3 @@
-import { PixelRatio } from 'react-native';
 import { coverUrl } from '@arpedia/core';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
@@ -6,18 +5,19 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 /**
  * Spec check 03-7, 05-7, 07-11: the real cover for a `cover_key` from any RPC, as `Cover`'s `uri`.
  * Undefined without a cover (or an api URL): `Cover` then draws the sample tone. The image is
- * cached on the phone by the platform image cache, so it shows offline once seen. It asks for the
- * JPEG size that is sharp at `width` dp, so a row of covers never downloads full-size uploads.
+ * cached on the phone by the platform image cache, so it shows offline once seen. Every
+ * screen asks for the same 480 px JPEG (sharp up to the book page's 150dp): lists never download
+ * full-size uploads, and a cover seen on one screen is ready, and offline, on all of them.
  */
-export const coverUri = (coverKey: string | null | undefined, width = 150): string | undefined =>
-  coverUrl(API_URL, coverKey, PixelRatio.getPixelSizeForLayoutSize(width)) ?? undefined;
+export const coverUri = (coverKey: string | null | undefined): string | undefined =>
+  coverUrl(API_URL, coverKey, 480) ?? undefined;
 
 /**
  * An author's own cover for the Studio, also before the book is out (`coverUri` answers 404 then).
  * The route needs the author's token: pass it to `Cover` as `headers`.
  */
-export const ownCoverUri = (coverKey: string | null | undefined, width?: number): string | undefined =>
-  coverUri(coverKey, width)?.replace('/v1/covers/', '/v1/covers/mine/');
+export const ownCoverUri = (coverKey: string | null | undefined): string | undefined =>
+  coverUri(coverKey)?.replace('/v1/covers/', '/v1/covers/mine/');
 
 /**
  * The cover of a revision, for lists that read `books.current_revision_id` but not its `cover_key`

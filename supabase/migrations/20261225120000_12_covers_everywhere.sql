@@ -202,7 +202,7 @@ begin
 end $function$
 ;
 
--- Author Studio: the newest revision's cover, else the live one.
+-- Author Studio: the newest revision's cover once its file has arrived, else the live one.
 CREATE OR REPLACE FUNCTION public.studio_books()
  RETURNS jsonb
  LANGUAGE sql
@@ -213,7 +213,7 @@ AS $function$
     select jsonb_build_object(
       'book_id', b.id, 'title', b.title, 'book_status', b.status, 'updated_at', greatest(b.updated_at, r.updated_at),
       'revision_id', r.id, 'revision_no', r.revision_no, 'revision_status', r.status, 'draft_step', r.draft_step,
-      'cover_key', coalesce(r.cover_key, cur.cover_key),
+      'cover_key', case when r.cover_sha256 is not null then r.cover_key else cur.cover_key end,
       'price_credits', coalesce(r.price_credits, cur.price_credits), 'live_revision_no', cur.revision_no,
       'chapters', (select count(*) from public.chapters c where c.revision_id = coalesce(cur.id, r.id)),
       'author_status',

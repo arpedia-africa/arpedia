@@ -4,7 +4,6 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { Icon } from '@/components/icon';
 import { useToast } from '@/components/toast';
-import { coverClass } from '../../books/shared';
 import { watTime } from '../../reports/labels';
 import { askAuthor, decideClaim } from '../actions';
 import {
@@ -17,6 +16,8 @@ import {
   type ClaimStatus,
   type ClaimType,
 } from '../labels';
+import { BookCover } from '../../books/cover';
+import { bookCoverSrc } from '../../books/cover-src';
 
 interface Passage {
   source: string;
@@ -348,7 +349,7 @@ export function ClaimView({
                   <dd>{`${num(detail.past_claims)} with Arpedia`}</dd>
                 </dl>
                 <div className="who">
-                  <span className={`cv ${coverClass(book.id)} x40`}></span>
+                  <BookCover bookId={book.id} src={bookCoverSrc(book.id, 'x40')} size="x40" />
                   <span>
                     <b>{book.title}</b>
                     <small>{`${book.author_name} · ${BOOK_STATUS[book.status] ?? book.status}${book.held && book.status !== 'taken_down' ? ' · Held' : ''}`}</small>

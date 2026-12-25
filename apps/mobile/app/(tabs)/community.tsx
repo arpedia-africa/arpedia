@@ -87,7 +87,7 @@ export default function Community() {
     books: summary.books.map((b) => ({
       title: b.title,
       tone: coverToneFor(b.id),
-      uri: coverUri(b.cover_key, 56),
+      uri: coverUri(b.cover_key),
     })),
   };
   // 06-12: live activity and reading now for the rows on screen (the 20 s poll stays as fallback).

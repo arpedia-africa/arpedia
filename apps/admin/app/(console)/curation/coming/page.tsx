@@ -1,7 +1,6 @@
 import CurationPage from '../page';
 import { serverSupabase } from '@/lib/supabase/server';
 import { ComingDrawer, type Candidate } from './client';
-import { coverClass } from '../../books/shared';
 
 /**
  * Coming soon entry (s-curation-coming): a drawer over Discover curation. Picks a scheduled book
@@ -42,7 +41,6 @@ export default async function ComingPage({ searchParams }: { searchParams: Promi
       teaser: e?.teaser ?? '',
       notify: e?.notify_count ?? 0,
       onShelf: !!e,
-      cover: coverClass(r.book_id),
       claimant: claimOf.get(r.book_id) ?? null,
     };
   });

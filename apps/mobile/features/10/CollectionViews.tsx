@@ -185,7 +185,7 @@ function BookGroup({
           author={g.author}
           size={40}
           tone={toneFor(g.book_id)}
-          uri={coverUri(g.cover_key, 48)}
+          uri={coverUri(g.cover_key)}
         />
         <View style={{ flex: 1, minWidth: 0, gap: s(4) }}>
           <Text variant="title" ellipsis>

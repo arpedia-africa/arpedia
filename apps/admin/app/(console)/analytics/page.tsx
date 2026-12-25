@@ -6,6 +6,8 @@ import { buckets, change, count, dash, metrics, num } from './data';
 import { finishedShare, latest, share, stickiness } from './overview';
 import { period } from './period';
 import { AnalyticsFrame, Columns, Hbars, NoData } from './shared';
+import { BookCover } from '../books/cover';
+import { bookCoverSrc } from '../books/cover-src';
 
 export const metadata: Metadata = { title: 'Analytics · Arpedia Admin' };
 
@@ -28,7 +30,6 @@ interface Books {
   preview_unlock?: { readers: number; share: number | null; bands: { label: string; share: number | null }[] };
 }
 
-const COVERS = ['c1', 'c3', 'c2', 'c6', 'c4', 'c5', 'c7', 'c8'];
 const READING = 'Counted from reading sessions of 30 seconds or more, which start with the Reading flow.';
 
 /** s-analytics: readers, reading hours, top books and genre share for the period, against the previous one. */
@@ -161,11 +162,11 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                     </tr>
                   </thead>
                   <tbody>
-                    {b.top.map((r, i) => (
+                    {b.top.map((r) => (
                       <tr key={r.id}>
                         <td>
                           <div className="who">
-                            <span className={`cv ${COVERS[i % COVERS.length]} x32`} />
+                            <BookCover bookId={r.id} src={bookCoverSrc(r.id, 'x32')} size="x32" />
                             <span>
                               <b>{r.title}</b>
                               <small>{r.genre ? `${r.author} · ${r.genre}` : r.author}</small>

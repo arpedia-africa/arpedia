@@ -1,12 +1,17 @@
 -- Covers in every app list: the reads that lacked `cover_key`, and an author's own covers.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 create function pg_temp.as_user(p uuid) returns void language plpgsql as $$
 begin
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true);
+end $$;
+create function pg_temp.as_owner() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('role', 'postgres', true);
 end $$;
 create function pg_temp.as_role(p text) returns void language plpgsql as $$
 begin
@@ -29,15 +34,15 @@ insert into public.books (id, author_id, title, genres, status)
 select ('12e00000-0000-4000-c000-00000000000' || n)::uuid, '12e00000-0000-4000-a000-000000000001', 'Book ' || n,
        '{Fiction}', (case n when 2 then 'draft' else 'live' end)::public.book_status
 from generate_series(1, 3) n;
-insert into public.book_revisions (id, book_id, revision_no, status, cover_key, published_at)
+insert into public.book_revisions (id, book_id, revision_no, status, cover_key, cover_sha256, published_at)
 values
   ('12e00000-0000-4000-d000-000000000001', '12e00000-0000-4000-c000-000000000001', 1, 'live',
-   'src/12e00000-0000-4000-d000-000000000001/cover', now()),
+   'src/12e00000-0000-4000-d000-000000000001/cover', repeat('a', 64), now()),
   ('12e00000-0000-4000-d000-000000000004', '12e00000-0000-4000-c000-000000000001', 2, 'ready_for_review',
-   'src/12e00000-0000-4000-e000-000000000004/cover', null),
+   'src/12e00000-0000-4000-e000-000000000004/cover', repeat('b', 64), null),
   ('12e00000-0000-4000-d000-000000000002', '12e00000-0000-4000-c000-000000000002', 1, 'ready_for_review',
-   'src/12e00000-0000-4000-d000-000000000002/cover', null),
-  ('12e00000-0000-4000-d000-000000000003', '12e00000-0000-4000-c000-000000000003', 1, 'live', null, now());
+   'src/12e00000-0000-4000-d000-000000000002/cover', repeat('c', 64), null),
+  ('12e00000-0000-4000-d000-000000000003', '12e00000-0000-4000-c000-000000000003', 1, 'live', null, null, now());
 update public.books set current_revision_id = '12e00000-0000-4000-d000-000000000001'
 where id = '12e00000-0000-4000-c000-000000000001';
 update public.books set current_revision_id = '12e00000-0000-4000-d000-000000000003'
@@ -88,6 +93,12 @@ select is((select count(*)::int from public.get_author_books('12e00000-0000-4000
 select ok(has_function_privilege('authenticated', 'public.studio_books()', 'execute')
           and has_function_privilege('authenticated', 'public.list_collection(text, text, text, integer)', 'execute'),
           'the app keeps its access to the changed reads');
+
+select pg_temp.as_owner();
+update public.book_revisions set cover_sha256 = null where id = '12e00000-0000-4000-d000-000000000004';
+select pg_temp.as_user('12e00000-0000-4000-a000-000000000001');
+select is((select x ->> 'cover_key' from jsonb_array_elements(public.studio_books()) x where x ->> 'title' = 'Book 1'),
+          'src/12e00000-0000-4000-d000-000000000001/cover', 'studio: the live cover until the new file arrives');
 
 select * from finish();
 rollback;

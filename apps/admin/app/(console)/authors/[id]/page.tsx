@@ -4,9 +4,11 @@ import { AUTHOR_RATE, creditsToNaira } from '@arpedia/core';
 import { Icon } from '@/components/icon';
 import { NoAccess } from '@/components/no-access';
 import { serverSupabase } from '@/lib/supabase/server';
-import { clock, coverClass, dayMonth, date, initials } from '../../books/shared';
+import { clock, dayMonth, date, initials } from '../../books/shared';
 import { authorName, avClass, gate, lagosMonth, loadAuthor, loadSocial, monthName, n0, naira } from '../shared';
 import { AuthorActions } from './client';
+import { BookCover } from '../../books/cover';
+import { bookCoverSrc } from '../../books/cover-src';
 
 const STAGE: Record<string, string> = {
   live: 'Live',
@@ -112,7 +114,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ id: str
                         <tr key={b.book_id}>
                           <td>
                             <div className="who">
-                              <span className={`cv ${coverClass(b.book_id)} x32`}></span>
+                              <BookCover bookId={b.book_id} src={bookCoverSrc(b.book_id, 'x32')} size="x32" />
                               <span>
                                 <b>{b.title}</b>
                                 <small>

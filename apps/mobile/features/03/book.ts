@@ -179,7 +179,7 @@ export function toModel(d: BookPageData): BookPageModel {
       id: b.id,
       title: b.title,
       author: b.author ?? '',
-      uri: coverUri(b.cover_key, 104),
+      uri: coverUri(b.cover_key),
     })),
   };
 }

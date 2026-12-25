@@ -95,7 +95,7 @@ export function toRow(n: ServerNotif): NotifRow {
         kind: 'book',
         title: n.book_title ?? '',
         tone: coverTone(n.book_id),
-        uri: coverUri(n.cover_key, 48),
+        uri: coverUri(n.cover_key),
       }
     : n.actor_id
       ? {

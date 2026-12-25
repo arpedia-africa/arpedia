@@ -199,8 +199,10 @@ export function Cover({
   const w = s(size);
   const h = s(coverH[size]);
   const [from, to, deg, fg] = covers[tone];
-  const [failedUri, setFailedUri] = useState<string>();
-  const showImage = !!uri && failedUri !== uri;
+  // A new sign-in token gets another try.
+  const request = `${uri} ${headers?.Authorization ?? ''}`;
+  const [failed, setFailed] = useState<string>();
+  const showImage = !!uri && failed !== request;
   const tiny = size <= 48;
   const titleSize = size === 150 ? 17 : size === 128 ? 15 : tiny ? 7.5 : 12;
   const frame: ViewStyle = {
@@ -308,7 +310,7 @@ export function Cover({
         {showImage ? (
           <Image
             source={{ uri, headers }}
-            onError={() => setFailedUri(uri)}
+            onError={() => setFailed(request)}
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
             resizeMode="cover"
             accessibilityIgnoresInvertColors

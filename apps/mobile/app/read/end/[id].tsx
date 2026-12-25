@@ -121,7 +121,7 @@ export default function BookEnd() {
                 title: next.title,
                 author: next.author ?? '',
                 tone: coverTone(next.id),
-                uri: coverUri(next.cover_key, 48),
+                uri: coverUri(next.cover_key),
               }
             : null,
         }}

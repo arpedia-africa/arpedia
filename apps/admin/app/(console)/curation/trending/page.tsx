@@ -3,7 +3,6 @@ import { NoAccess } from '@/components/no-access';
 import { canOpen } from '@/lib/nav';
 import { requireStaff } from '@/lib/staff';
 import { serverSupabase } from '@/lib/supabase/server';
-import { coverClass } from '../../books/shared';
 import { TrendingEditor, type ShelfBook } from './client';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -54,7 +53,6 @@ export default async function TrendingPage() {
       author: b?.author_name ?? '',
       pinned: r.pinned,
       live: !!b,
-      cover: coverClass(r.item_id),
     };
   };
   const liveBooks = (live.data ?? []).filter(r => !r.excluded).map(toBook);
