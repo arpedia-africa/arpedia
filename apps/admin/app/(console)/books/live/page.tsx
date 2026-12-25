@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { RowLink } from '../row';
-import { BooksHeader, FILE_TYPE, Toolbar, bookCounts, clock, coverClass, date } from '../shared';
+import { BookCover } from '../cover';
+import { BooksHeader, FILE_TYPE, Toolbar, bookCounts, clock, date } from '../shared';
 import { serverSupabase } from '@/lib/supabase/server';
 
 type Status = 'live' | 'scheduled' | 'unpublished' | 'taken_down' | 'rejected';
@@ -49,7 +50,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
   const { data: revs, error: revError } = ids.length
     ? await supabase
         .from('book_revisions')
-        .select('id, book_id, revision_no, status, source_type, price_credits, published_at, schedule_at, status_reason')
+        .select('id, book_id, revision_no, status, source_type, price_credits, published_at, schedule_at, status_reason, cover_key, cover_sha256')
         .in('book_id', ids)
     : { data: [], error: null };
   if (revError) throw revError;
@@ -134,7 +135,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
                       <RowLink key={b.id} href={href}>
                         <td>
                           <div className="who">
-                            <span className={`cv ${coverClass(b.id)} x32`}></span>
+                            <BookCover bookId={b.id} cover={rev} size="x32" />
                             <span>
                               <b>{b.title}</b>
                               <small>{[b.author?.full_name, FILE_TYPE[rev?.source_type ?? '']].filter(Boolean).join(' · ')}</small>

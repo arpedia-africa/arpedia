@@ -16,6 +16,7 @@ import {
   useTheme,
   type CoverTone,
 } from '@arpedia/ui';
+import { coverUri } from '@/lib/cover';
 
 export type CollectionKind = 'bookmark' | 'highlight' | 'note';
 
@@ -37,6 +38,7 @@ export interface CollectionGroup {
   book_id: string;
   title: string;
   author: string;
+  cover_key?: string | null;
   highlights: number;
   notes: number;
   owned: boolean;
@@ -178,7 +180,13 @@ function BookGroup({
   return (
     <View style={{ gap: s(12) }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: s(12) }}>
-        <Cover title={g.title} author={g.author} size={40} tone={toneFor(g.book_id)} />
+        <Cover
+          title={g.title}
+          author={g.author}
+          size={40}
+          tone={toneFor(g.book_id)}
+          uri={coverUri(g.cover_key)}
+        />
         <View style={{ flex: 1, minWidth: 0, gap: s(4) }}>
           <Text variant="title" ellipsis>
             {g.title}

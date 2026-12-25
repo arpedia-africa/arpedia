@@ -4,6 +4,7 @@ import type { Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { LAUNCH_PLANS, renewalDate, shortDate } from '@arpedia/core';
 import { Screen } from '@arpedia/ui';
+import { coverUri } from '@/lib/cover';
 import { supabase } from '@/lib/supabase';
 import {
   AllSetBody,
@@ -26,7 +27,7 @@ interface AllSetData {
   renews_at: string | null;
   /** False for a plan cancelled or paused inside its period (no renewal to show). */
   renewing: boolean | null;
-  book: { id: string; title: string; price: number | null } | null;
+  book: { id: string; title: string; price: number | null; cover_key: string | null } | null;
   author: { id: string; name: string; genre: string | null; books: number } | null;
 }
 
@@ -79,7 +80,7 @@ export default function AllSet() {
       key: 'book',
       title: 'Read the #1 book this week',
       sub: d.book.price ? `${d.book.title} · ${d.book.price} credits` : d.book.title,
-      lead: <BookLead title={d.book.title} />,
+      lead: <BookLead title={d.book.title} uri={coverUri(d.book.cover_key)} />,
       onPress: open({ pathname: '/book/[id]', params: { id: d.book.id, source: 'all_set' } }),
     });
   // "Join <club>" needs flow 06's clubs; hidden until they exist.

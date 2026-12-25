@@ -6,6 +6,8 @@ import { useEffect, useState, useTransition, type CSSProperties } from 'react';
 import { Icon } from '@/components/icon';
 import { useToast } from '@/components/toast';
 import { discardDraft, findBooks, publishShelf, saveDraft, setSectionConfig } from '../actions';
+import { BookCover } from '../../books/cover';
+import { bookCoverSrc } from '../../books/cover-src';
 
 export interface ShelfBook {
   id: string;
@@ -14,7 +16,6 @@ export interface ShelfBook {
   pinned: boolean;
   /** False when the book is no longer live (publishing would fail until it is removed). */
   live: boolean;
-  cover: string;
 }
 
 const MAX = 10;
@@ -105,7 +106,7 @@ export function TrendingEditor({
   };
   const add = (book: { id: string; title: string; author: string }) => {
     if (list.some(b => b.id === book.id)) return showToast(`${book.title} is already on Trending`);
-    let next = [...list, { ...book, pinned: false, live: true, cover: '' }];
+    let next = [...list, { ...book, pinned: false, live: true }];
     let msg = `${book.title} added at the end.`;
     if (next.length > MAX) {
       // Trending holds 10: the lowest unpinned book moves out.
@@ -212,7 +213,7 @@ export function TrendingEditor({
               {list.map((b, i) => (
                 <div className="ct-item" key={b.id}>
                   <span className="ct-rank">{i + 1}</span>
-                  <span className={`cv ${b.cover || 'c1'} x32`} />
+                  <BookCover bookId={b.id} src={bookCoverSrc(b.id, 'x32')} size="x32" />
                   <span className="grow">
                     <b>{b.title}</b>
                     <small>

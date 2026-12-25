@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { hoursRead, movement, type LengthBand } from '@arpedia/core';
+import { coverUri } from '@/lib/cover';
 import { supabase } from '@/lib/supabase';
 import { coverTone, type HomeBook } from './home';
 import type { GenreOption, ListBook, RankedBook, SortKey } from './ListViews';
@@ -19,6 +20,7 @@ export const listBook = (b: HomeBook): ListBook => ({
   meta: meta(b),
   credits: b.price_credits,
   tone: coverTone(b.id),
+  uri: coverUri(b.cover_key),
 });
 
 export function useTop10() {

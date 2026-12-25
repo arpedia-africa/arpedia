@@ -4,6 +4,7 @@ import { RefreshControl, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Screen, Section, useTheme, useToast } from '@arpedia/ui';
 import { greeting } from '@arpedia/core';
+import { coverUri } from '@/lib/cover';
 import {
   AuthorTile,
   BookTile,
@@ -34,6 +35,7 @@ const card = (b: HomeBook): BookCard => ({
   title: b.title,
   author: b.author_name,
   tone: coverTone(b.id),
+  uri: coverUri(b.cover_key),
 });
 
 export default function Home() {

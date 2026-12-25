@@ -5,6 +5,8 @@ import { requireStaff } from '@/lib/staff';
 import { ReaderActions, SignOutDevice } from '../../reader-actions';
 import { ReaderHeader, lastSeen } from '../../shared';
 import { loadReader, readerRights } from '../data';
+import { BookCover } from '../../../books/cover';
+import { bookCoverSrc } from '../../../books/cover-src';
 
 export const metadata: Metadata = { title: 'Reader: Reading and devices · Arpedia Admin' };
 
@@ -39,9 +41,9 @@ export default async function ReaderActivity({ params }: { params: Promise<{ id:
               </div>
               <div className="panel__body">
                 {r.reading.length ? (
-                  r.reading.map((b, i) => (
+                  r.reading.map(b => (
                     <div className="pp-read" key={b.book_id}>
-                      <span className={`cv c${(i % 6) + 1} x40`}></span>
+                      <BookCover bookId={b.book_id} src={bookCoverSrc(b.book_id, 'x40')} size="x40" />
                       <div>
                         <b>{b.title}</b>
                         <div className="hint">{`Last opened ${lastSeen(b.last_opened_at)}`}</div>

@@ -74,7 +74,7 @@ export interface BookPageData {
   plan: { state: PlanState; status?: string; plan_code?: string; period_end?: string };
   following: boolean;
   is_author: boolean;
-  related: { id: string; title: string; author: string | null; owned: boolean }[];
+  related: { id: string; title: string; author: string | null; cover_key: string | null; owned: boolean }[];
 }
 
 export const bookKey = (id: string) => ['book-page', id] as const;
@@ -175,6 +175,11 @@ export function toModel(d: BookPageData): BookPageModel {
           }
         : null,
     discussionOpen: (d.progress?.max_percent ?? 0) >= 95,
-    related: d.related.map((b) => ({ id: b.id, title: b.title, author: b.author ?? '' })),
+    related: d.related.map((b) => ({
+      id: b.id,
+      title: b.title,
+      author: b.author ?? '',
+      uri: coverUri(b.cover_key),
+    })),
   };
 }

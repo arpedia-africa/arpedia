@@ -38,6 +38,7 @@ export interface BookCard {
   title: string;
   author: string;
   tone?: CoverTone;
+  uri?: string;
 }
 
 export interface TopReview {
@@ -744,7 +745,13 @@ function Related({ m, a }: { m: BookPageModel; a: BookPageActions }) {
               accessibilityLabel={`${b.title} by ${b.author}`}
               style={{ width: s(104), gap: s(6) }}
             >
-              <Cover title={b.title} author={b.author} size={104} tone={b.tone ?? coverTone(b.id)} />
+              <Cover
+                title={b.title}
+                author={b.author}
+                size={104}
+                tone={b.tone ?? coverTone(b.id)}
+                uri={b.uri}
+              />
               <Text
                 size={13}
                 weight={600}

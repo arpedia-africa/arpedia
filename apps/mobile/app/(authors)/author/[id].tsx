@@ -4,6 +4,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authorCount, authorRating, postTime, ratingLabel } from '@arpedia/core';
 import { Btn, Callout, EmptyState, Screen, Sheet, Text, useTheme, useToast } from '@arpedia/ui';
+import { coverUri } from '@/lib/cover';
 import { supabase } from '@/lib/supabase';
 import { homeKey } from '../../../features/02/home';
 import { avatarTone, coverTone } from '../../../features/03/BookViews';
@@ -194,6 +195,7 @@ export default function AuthorPage() {
           .filter(Boolean)
           .join(' · '),
         tone: coverTone(b.id),
+        uri: coverUri(b.cover_key),
       })) ?? null,
     [books.data],
   );

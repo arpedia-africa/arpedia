@@ -9,6 +9,7 @@ import {
   studioBookLine,
   type AuthorClaim,
 } from '@arpedia/core';
+import { ownCoverUri } from '@/lib/cover';
 import { isNetworkError, useSession } from '../../../features/01/session';
 import { useOnline } from '../../../features/09/data';
 import { useCreateAppeal } from '../../../features/14/appeal';
@@ -31,7 +32,8 @@ import { SUBMIT, submitStep } from '../../../features/11/submit';
 /** s-studio-books: every book with its status and one next action (rules 14–16). */
 export default function StudioBooks() {
   const toast = useToast();
-  const uid = useSession()?.user.id;
+  const session = useSession();
+  const uid = session?.user.id;
   const books = useStudioBooks(uid);
   const home = useStudioHome(uid);
   const suspended = home.data?.status === 'suspended';
@@ -113,7 +115,9 @@ export default function StudioBooks() {
     <Screen top="org" contentStyle={{ flexGrow: 1 }}>
       <StudioBooksView
         sub={books.data ? (books.data.length ? bookCountsLine(null, books.data) : 'Nothing here yet') : ' '}
-        books={books.data?.map((b) => toModel(b, suspended, claimFor(b.book_id))) ?? null}
+        books={
+          books.data?.map((b) => toModel(b, suspended, claimFor(b.book_id), session?.access_token)) ?? null
+        }
         state={state}
         onBack={back}
         onSubmit={submit}
@@ -153,7 +157,13 @@ function continueStep(b: StudioBook): Href {
   return submitStep('processing', b.revision_id);
 }
 
-function toModel(b: StudioBook, suspended: boolean, claim: AuthorClaim | null): StudioBookModel {
+function toModel(
+  b: StudioBook,
+  suspended: boolean,
+  claim: AuthorClaim | null,
+  token: string | undefined,
+): StudioBookModel {
+  const cover = ownCoverUri(b.cover_key);
   const line = studioBookLine(b.author_status, b.revision_no, b.live_revision_no);
   const isLive = b.author_status === 'live' || b.author_status.startsWith('update_');
   const meta = [
@@ -180,6 +190,7 @@ function toModel(b: StudioBook, suspended: boolean, claim: AuthorClaim | null): 
     id: b.book_id,
     title: b.title,
     tone: toneFor(b.book_id),
+    cover: cover && token ? { uri: cover, headers: { Authorization: `Bearer ${token}` } } : undefined,
     status: b.author_status,
     label: line.label,
     line: soft,

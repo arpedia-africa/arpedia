@@ -169,6 +169,8 @@ export interface CoverProps {
   size?: CoverSize;
   /** Real cover image; without it a sample gradient cover is drawn. */
   uri?: string;
+  /** Request headers for a cover that needs a sign-in (an author's unpublished book). */
+  headers?: Record<string, string>;
   tone?: CoverTone;
   /** Fill the parent's width (cover grids) instead of a fixed size. */
   fluid?: boolean;
@@ -186,6 +188,7 @@ export function Cover({
   author,
   size = 104,
   uri,
+  headers,
   tone = 'c1',
   fluid,
   center,
@@ -196,8 +199,10 @@ export function Cover({
   const w = s(size);
   const h = s(coverH[size]);
   const [from, to, deg, fg] = covers[tone];
-  const [failedUri, setFailedUri] = useState<string>();
-  const showImage = !!uri && failedUri !== uri;
+  // A new sign-in token gets another try.
+  const request = `${uri} ${headers?.Authorization ?? ''}`;
+  const [failed, setFailed] = useState<string>();
+  const showImage = !!uri && failed !== request;
   const tiny = size <= 48;
   const titleSize = size === 150 ? 17 : size === 128 ? 15 : tiny ? 7.5 : 12;
   const frame: ViewStyle = {
@@ -304,8 +309,8 @@ export function Cover({
             cached copy, and if it fails (spec check 03-7, 05-7, 07-11). */}
         {showImage ? (
           <Image
-            source={{ uri }}
-            onError={() => setFailedUri(uri)}
+            source={{ uri, headers }}
+            onError={() => setFailed(request)}
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
             resizeMode="cover"
             accessibilityIgnoresInvertColors

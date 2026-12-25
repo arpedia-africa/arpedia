@@ -3,8 +3,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import type { TextInput } from 'react-native';
 import { Keyboard, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { coverUri } from '@/lib/cover';
 import { supabase } from '@/lib/supabase';
 import { useJoin } from '../../features/06/data';
+import { bookKey, type BookPageData } from '../../features/03/book';
 import { authorKey } from '../../features/08/data';
 import { Btn, EmptyState, Screen, Section, Sheet, Skeleton, Text, useTheme, useToast } from '@arpedia/ui';
 import { isSearchable, normalizeQuery, searchesLabel, type LengthBand } from '@arpedia/core';
@@ -236,6 +238,7 @@ export default function Search() {
         title: b.title,
         sub: b.author_name ? `Book · ${b.author_name}` : 'Book',
         tone: coverTone(b.book_id),
+        uri: coverUri(b.cover_key),
       }));
       const seen = new Set(books.map((b) => b.id));
       return [
@@ -245,7 +248,15 @@ export default function Search() {
           .filter((r) => r.kind !== 'query' && !seen.has(r.id!) && normalizeQuery(r.label).includes(q))
           .map((r): Suggestion =>
             r.kind === 'book'
-              ? { kind: 'book', id: r.id!, title: r.label, sub: 'Book', tone: coverTone(r.id!) }
+              ? {
+                  kind: 'book',
+                  id: r.id!,
+                  title: r.label,
+                  sub: 'Book',
+                  tone: coverTone(r.id!),
+                  // Its page was opened from here, so the phone may still have it.
+                  uri: coverUri(qc.getQueryData<BookPageData | null>(bookKey(r.id!))?.book.cover_key),
+                }
               : { kind: 'person', id: r.id!, title: r.label, sub: 'Author', tone: avatarTone(r.id!) },
           ),
       ];
@@ -299,7 +310,13 @@ export default function Search() {
                 {close.data.map((b) => (
                   <BookTile
                     key={b.id}
-                    book={{ id: b.id, title: b.title, author: b.author_name, tone: coverTone(b.id) }}
+                    book={{
+                      id: b.id,
+                      title: b.title,
+                      author: b.author_name,
+                      tone: coverTone(b.id),
+                      uri: coverUri(b.cover_key),
+                    }}
                     onPress={() => openBook(b.id, b.title)}
                   />
                 ))}
@@ -355,11 +372,7 @@ export default function Search() {
     return (
       <>
         {top ? (
-          <TopResultCard
-            book={{ ...listBook(top), uri: undefined }}
-            query={q}
-            onOpen={() => openBook(top.id, top.title, q)}
-          />
+          <TopResultCard book={listBook(top)} query={q} onOpen={() => openBook(top.id, top.title, q)} />
         ) : null}
         {books.length ? (
           <>
@@ -516,6 +529,7 @@ function toSuggestion(x: ServerSuggestion): Suggestion {
             ? `Book · ${x.sub} · topic “${x.topic}”`
             : `Book · ${x.sub}`,
         tone: coverTone(x.id),
+        uri: coverUri(x.cover_key),
       };
     case 'author':
       return {

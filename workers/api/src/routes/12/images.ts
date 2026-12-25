@@ -88,6 +88,36 @@ export async function coverSizes(
 
 const COVER_KEY = /^src\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/cover$/;
 
+/** The id in a cover key (`src/{id}/cover`): the revision or the staff upload it came with. */
+export const coverId = (key: string | null | undefined) => COVER_KEY.exec(key ?? '')?.[1] ?? null;
+
+const COVER_TYPES = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const;
+
+/** `?w=` as a cover width: null when absent, undefined when it is not one of ours. */
+export const coverWidth = (w: string | undefined): CoverWidth | null | undefined =>
+  w === undefined ? null : COVER_WIDTHS.find((n) => String(n) === w);
+
+/**
+ * A stored cover as an image response: the JPEG size when it was made, else the upload. Uploads are
+ * untrusted, so only real JPEG, PNG or WebP bytes go out, typed from their own bytes. Null: not there.
+ */
+export async function serveCover(env: Env, key: string, width: CoverWidth | null, cacheControl: string) {
+  const id = coverId(key);
+  const obj = (width && id && (await env.BOOKS.get(coverSizeKey(id, width)))) || (await env.BOOKS.get(key));
+  if (!obj) return null;
+  const bytes = new Uint8Array(await obj.arrayBuffer());
+  const kind = imageType(bytes);
+  if (!kind || kind === 'gif') return null;
+  return new Response(bytes, {
+    headers: {
+      'Content-Type': COVER_TYPES[kind],
+      'Cache-Control': cacheControl,
+      'X-Content-Type-Options': 'nosniff',
+      ETag: `"${obj.etag}"`,
+    },
+  });
+}
+
 /**
  * Writes `cover/{rev}/{120,240,480,960}.jpg` from a revision's uploaded cover (`src/{rev}/cover`).
  * They go under the revision that uploaded the cover, the id in the public cover URL (`coverUrl`),
@@ -95,7 +125,7 @@ const COVER_KEY = /^src\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
  * there are kept (a retried seal does no work twice).
  */
 export async function writeCoverSizes(env: Env, coverKey: string | null): Promise<boolean> {
-  const rev = COVER_KEY.exec(coverKey ?? '')?.[1];
+  const rev = coverId(coverKey);
   if (!coverKey || !rev || !env.IMAGES) return false;
   if (await env.BOOKS.head(coverSizeKey(rev, 960))) return true;
   const obj = await env.BOOKS.get(coverKey);

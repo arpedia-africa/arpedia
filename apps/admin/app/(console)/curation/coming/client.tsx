@@ -6,6 +6,8 @@ import { useState, useTransition, type MouseEvent } from 'react';
 import { Icon } from '@/components/icon';
 import { useToast } from '@/components/toast';
 import { saveComingSoon } from '../actions';
+import { BookCover } from '../../books/cover';
+import { bookCoverSrc } from '../../books/cover-src';
 
 export interface Candidate {
   bookId: string;
@@ -15,7 +17,6 @@ export interface Candidate {
   teaser: string;
   notify: number;
   onShelf: boolean;
-  cover: string;
   /** Who has a copyright claim open on the book (new or waiting on the author), if anyone. */
   claimant: string | null;
 }
@@ -92,7 +93,7 @@ export function ComingDrawer({ candidates, initial }: { candidates: Candidate[];
               <div className="f">
                 <label>Book</label>
                 <div className="file">
-                  <span className={`cv ${c.cover} x32`} />
+                  <BookCover bookId={c.bookId} src={bookCoverSrc(c.bookId, 'x32')} size="x32" />
                   <div className="grow">
                     <b>{c.title}</b>
                     <small>

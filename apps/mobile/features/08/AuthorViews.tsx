@@ -40,6 +40,7 @@ export interface BookRowView {
   /** "4.7★ · 90 credits" */
   sub: string;
   tone: CoverTone;
+  uri?: string;
 }
 
 export interface AuthorModel {
@@ -443,7 +444,7 @@ export function AuthorView({
                 ugc
                 title={b.title}
                 sub={b.sub}
-                lead={<Cover title={b.title} author={m.name} size={40} tone={b.tone} />}
+                lead={<Cover title={b.title} author={m.name} size={40} tone={b.tone} uri={b.uri} />}
                 chevron
                 onPress={() => a.onBook(b.id)}
               />

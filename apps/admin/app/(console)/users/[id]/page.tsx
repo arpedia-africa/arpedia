@@ -6,6 +6,8 @@ import { requireStaff } from '@/lib/staff';
 import { NoteForm, PhoneReveal, ReaderActions } from '../reader-actions';
 import { ReaderHeader, countryName, day, lastSeen, planLabel } from '../shared';
 import { loadReader, readerRights } from './data';
+import { BookCover } from '../../books/cover';
+import { bookCoverSrc } from '../../books/cover-src';
 
 export const metadata: Metadata = { title: 'Reader · Arpedia Admin' };
 
@@ -101,9 +103,9 @@ export default async function ReaderOverview({ params }: { params: Promise<{ id:
               <div className="panel__body">
                 {r.unlocked.length ? (
                   <div className="pp-covers">
-                    {r.unlocked.slice(0, 10).map((b, i) => (
+                    {r.unlocked.slice(0, 10).map(b => (
                       <div key={b.book_id}>
-                        <span className={`cv c${(i % 6) + 1} x80`}></span>
+                        <BookCover bookId={b.book_id} src={bookCoverSrc(b.book_id, 'x80')} size="x80" />
                         <b>{b.title}</b>
                         <small>{`${lastSeen(b.at).replace(/^Today, .*/, 'Today')}${b.credits ? ` · ${b.credits} cr` : ''}`}</small>
                       </div>

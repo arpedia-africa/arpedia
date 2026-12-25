@@ -16,3 +16,12 @@
     animation: m-fade 1.2s var(--ease) infinite alternate;
   }
 }
+
+/* A real cover fills the prototype's cover box (`.cv`), which draws sample covers only. */
+.cv > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

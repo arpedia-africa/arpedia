@@ -9,12 +9,13 @@ import { share } from '../overview';
 import { period } from '../period';
 import { AnalyticsFrame, NoData } from '../shared';
 import { EMPTY, held, pagesDelta, paragraphHint, perFinished, tookPart, type Reading } from './reading';
+import { BookCover } from '../../books/cover';
+import { bookCoverSrc } from '../../books/cover-src';
 
 export const metadata: Metadata = { title: 'Analytics: Reading · Arpedia Admin' };
 
 const SESSIONS = 'Reading sessions start with the Reading flow; offline sessions count once the phone reconnects.';
 const PAGES = 'Shown once the app sends pages and offline reading with each session.';
-const COVERS = ['c1', 'c3', 'c5', 'c2', 'c7', 'c4', 'c6', 'c8'];
 
 /** s-analytics-reading: when and how readers read, how far they get, highlights, discussions and rooms. */
 export default async function ReadingPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
@@ -177,11 +178,11 @@ export default async function ReadingPage({ searchParams }: { searchParams: Prom
                   </tr>
                 </thead>
                 <tbody>
-                  {r.books.map((b, i) => (
+                  {r.books.map((b) => (
                     <tr key={b.id}>
                       <td>
                         <div className="who">
-                          <span className={`cv ${COVERS[i % COVERS.length]} x32`} />
+                          <BookCover bookId={b.id} src={bookCoverSrc(b.id, 'x32')} size="x32" />
                           <span>
                             <b>{b.title}</b>
                             <small>{b.author}</small>

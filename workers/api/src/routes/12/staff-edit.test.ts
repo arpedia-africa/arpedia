@@ -15,22 +15,28 @@ const db = {
   book: { status: 'live', current_revision_id: BASE } as Record<string, unknown> | null,
   open: 0,
   existing: 0,
+  covers: [] as { id: string; cover_key: string; book: { current_revision_id: string | null } }[],
   base: { id: BASE, work_version: 4, sealed_work_version: 3 },
 };
 const rpc = vi.fn();
 function query(table: string) {
   let open = false;
+  let covers = false;
   const q = {
     select: () => q,
     eq: () => q,
     in: () => ((open = true), q),
+    not: () => ((covers = true), q),
+    order: () => q,
     maybeSingle: async () => ({ data: db.book, error: null }),
     single: async () => ({ data: db.base, error: null }),
     then: (ok: (v: unknown) => void) =>
       ok(
         table === 'staff_roles'
           ? { data: db.roles, error: null }
-          : { count: open ? db.open : db.existing, data: null, error: null },
+          : covers
+            ? { data: db.covers, error: null }
+            : { count: open ? db.open : db.existing, data: null, error: null },
       ),
   };
   return q;
@@ -79,11 +85,21 @@ app.use('*', async (c, next) => {
   await next();
 });
 app.route('/', edit);
+const ctx = { waitUntil: () => {}, passThroughOnException: () => {} } as unknown as ExecutionContext;
+/** The id the checked cover was stored under; the uploaded object itself is gone. */
+const savedId = () => {
+  const keys = [...objects.keys()].filter((k) => /^src\/.+\/cover$/.test(k));
+  expect(keys).toHaveLength(1);
+  expect(keys[0]).not.toBe(`src/${NEW}/cover`);
+  return keys[0]!.split('/')[1];
+};
+const get = (path: string) => app.request(path, {}, env, ctx);
 const post = async (path: string, body: unknown) => {
   const res = await app.request(
     path,
     { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } },
     env,
+    ctx,
   );
   return { status: res.status, json: (await res.json()) as Record<string, unknown> };
 };
@@ -97,6 +113,7 @@ beforeEach(() => {
   db.book = { status: 'live', current_revision_id: BASE };
   db.open = 0;
   db.existing = 0;
+  db.covers = [];
 });
 
 describe('coverFlags', () => {
@@ -174,7 +191,7 @@ describe('Replace cover', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('saves with the cover hash and flags, under the id in the token', async () => {
+  it('saves with the cover hash and flags, under an id the upload link cannot reach', async () => {
     objects.set(`src/${NEW}/cover`, png(600, 900));
     rpc.mockResolvedValue({
       data: { revision_id: NEW, revision_no: 2, status: 'ready_for_review' },
@@ -183,7 +200,7 @@ describe('Replace cover', () => {
     const res = await post('/', { book_id: BOOK, cover_token: await coverToken() });
     expect(res.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith('staff_revise_book', {
-      p_rev: NEW,
+      p_rev: savedId(),
       p_book: BOOK,
       p_meta: {},
       p_actor: STAFF,
@@ -215,5 +232,87 @@ describe('Replace cover', () => {
     expect((await post('/', { book_id: BOOK, cover_token: await coverToken() })).status).toBe(400);
     expect(objects.has(`src/${NEW}/cover`)).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('Cover of a book still in the pipeline', () => {
+  const REV = '0a1b2c3d-0000-4000-d000-000000000009';
+
+  it('POST /cover works for an open revision of a book that is not live, for Publishers only', async () => {
+    db.book = { status: 'draft', current_revision_id: null };
+    expect((await post('/cover', { revision_id: REV })).status).toBe(200);
+    db.roles = [];
+    expect((await post('/cover', { revision_id: REV })).status).toBe(403);
+  });
+
+  it('sets the uploaded cover with its hash, flags and note', async () => {
+    objects.set(`src/${NEW}/cover`, png(600, 900));
+    rpc.mockResolvedValue({
+      data: { revision_id: REV, revision_no: 1, status: 'ready_for_review' },
+      error: null,
+    });
+    const res = await post('/set-cover', {
+      revision_id: REV,
+      cover_token: await coverToken(),
+      note: ' New ',
+    });
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('staff_set_cover', {
+      p_rev: REV,
+      p_upload: savedId(),
+      p_cover: {
+        sha256: 'ab'.repeat(32),
+        flags: [expect.objectContaining({ check_key: 'cover_too_small' })],
+      },
+      p_actor: STAFF,
+      p_note: 'New',
+    });
+  });
+
+  it('refuses other staff, forged tokens, missing files and files that are not images', async () => {
+    const save = async (cover_token: string) =>
+      (await post('/set-cover', { revision_id: REV, cover_token })).status;
+    expect(await save('forged.token')).toBe(409);
+    expect(await save(await coverToken())).toBe(409);
+    objects.set(`src/${NEW}/cover`, new TextEncoder().encode('<html>'));
+    expect(await save(await coverToken())).toBe(400);
+    expect(objects.has(`src/${NEW}/cover`)).toBe(false);
+    db.roles = [];
+    expect(await save(await coverToken())).toBe(403);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('GET /cover/:id serves an unreleased cover to staff only', async () => {
+    objects.set(`src/${NEW}/cover`, png(600, 900));
+    const ok = await get(`/cover/${NEW}?w=240`);
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('Content-Type')).toBe('image/png');
+    expect(ok.headers.get('Cache-Control')).toMatch(/^private/);
+    expect((await get(`/cover/${NEW}?w=99`)).status).toBe(400);
+    expect((await get('/cover/nope')).status).toBe(404);
+    expect((await get(`/cover/${REV}`)).status).toBe(404);
+    db.roles = [];
+    expect((await get(`/cover/${NEW}`)).status).toBe(403);
+  });
+
+  it("GET /cover/book/:id serves the book's current cover, else its newest", async () => {
+    const at = (id: string, current: string | null) => ({
+      id,
+      cover_key: `src/${id}/cover`,
+      book: { current_revision_id: current },
+    });
+    objects.set(`src/${NEW}/cover`, png(600, 900));
+    objects.set(`src/${BASE}/cover`, png(600, 901));
+    db.covers = [at(NEW, BASE), at(BASE, BASE)];
+    const live = await get(`/cover/book/${BOOK}?w=120`);
+    expect(new Uint8Array(await live.arrayBuffer())).toEqual(png(600, 901));
+    expect(live.headers.get('Cache-Control')).toBe('private, max-age=300');
+    db.covers = [at(NEW, null)];
+    const newest = await get(`/cover/book/${BOOK}`);
+    expect(new Uint8Array(await newest.arrayBuffer())).toEqual(png(600, 900));
+    db.covers = [];
+    expect((await get(`/cover/book/${BOOK}`)).status).toBe(404);
+    db.roles = [];
+    expect((await get(`/cover/book/${BOOK}`)).status).toBe(403);
   });
 });

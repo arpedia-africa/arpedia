@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Icon } from '@/components/icon';
 import { serverSupabase } from '@/lib/supabase/server';
-import { FILE_TYPE, coverClass, dayMonth as day, queuePosition, waited } from '../../shared';
+import { BookCover } from '../../cover';
+import { hasCover } from '../../cover-src';
+import { FILE_TYPE, dayMonth as day, queuePosition, waited } from '../../shared';
 import { previewAccess, previewBook, spotStarts, type SpotStart } from '@arpedia/convert';
 import type { ChapterAccess } from '@arpedia/core';
 import type { SpotBook } from '@/lib/reader-host';
@@ -100,6 +102,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
       .select(
         `id, status, source_type, words, pages, price_credits, readiness, routed_at, chapters_confirmed_at,
          preview_percent, preview_cut_para_id, preview_cut_chapter_uid, base_revision_id, meta, assigned_to, screening,
+         cover_key, cover_sha256,
          assignee:profiles!book_revisions_assigned_to_fkey(full_name),
          book:books!book_revisions_book_id_fkey(id, title, genres, author:profiles!books_author_id_fkey(full_name))`,
       )
@@ -197,9 +200,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
           <span>Quick review</span>
         </div>
         <div className="ph__row">
-          <span className={`cv ${coverClass(rev.book?.id ?? id)} x56`}>
-            <b>{title}</b>
-          </span>
+          <BookCover bookId={rev.book?.id ?? id} cover={rev} size="x56" title={title} />
           <div className="ph__title">
             <h1>{title}</h1>
             <div className="ph__meta">
@@ -317,15 +318,14 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                           <span>{`${n0(rev.price_credits ?? 0)} credits · or pay as you read`}</span>
                         </div>
                         <div className="ct-reader" style={{ alignItems: 'center', justifyContent: 'center' }}>
-                          <span className={`cv ${coverClass(rev.book?.id ?? id)} x160`}>
-                            <b>{title}</b>
-                            <small>{author}</small>
-                          </span>
+                          <BookCover bookId={rev.book?.id ?? id} cover={rev} size="x160" title={title} author={author} />
                         </div>
                       </div>
                     </div>
                     <b>Cover on phone</b>
-                    <small>{results[2]!.ok ? 'Readable as a thumbnail' : 'Flagged: check it'}</small>
+                    <small>
+                      {!hasCover(rev) ? 'No cover yet' : results[2]!.ok ? 'Readable as a thumbnail' : 'Flagged: check it'}
+                    </small>
                   </div>
                 </div>
                 </SpotBookProvider>
@@ -344,6 +344,18 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 <dd>{author}</dd>
                 <dt>Genre</dt>
                 <dd>{(rev.book?.genres ?? []).join(', ')}</dd>
+                <dt>Cover</dt>
+                <dd>
+                  {hasCover(rev) ? 'Uploaded' : 'None yet'}
+                  {rev.book && (
+                    <>
+                      {' · '}
+                      <Link className="link" href={`/books/${rev.book.id}/edit?cover=1`}>
+                        {hasCover(rev) ? 'Replace cover' : 'Add cover'}
+                      </Link>
+                    </>
+                  )}
+                </dd>
                 <dt>Length</dt>
                 <dd>
                   {`${n0(rev.words ?? 0)} words → ${n0(rev.pages ?? 0)} pages → `}

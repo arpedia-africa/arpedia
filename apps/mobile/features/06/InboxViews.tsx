@@ -229,7 +229,7 @@ export function UnreadBar({
 export interface RoomsSummary {
   people: { name: string; tone: AvatarTone }[];
   readingNow: number;
-  books: { title: string; tone: CoverTone }[];
+  books: { title: string; tone: CoverTone; uri?: string }[];
 }
 
 /** `.rt-card`: 16 padding, radius 18, 1px inset line (rooms: tinted, row with covers). */
@@ -355,6 +355,7 @@ export function ReadTogether({
                   <Cover
                     title={b.title}
                     tone={b.tone}
+                    uri={b.uri}
                     size={48}
                     fluid
                     boxShadow="0 10px 18px -10px rgba(0,0,0,0.45)"

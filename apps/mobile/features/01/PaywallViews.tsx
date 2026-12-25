@@ -29,6 +29,7 @@ import {
   useTheme,
   type CoverTone,
 } from '@arpedia/ui';
+import { coverUri } from '@/lib/cover';
 import { FormError, OnbSheet } from './parts';
 import { storeText } from '../09/storeCopy';
 
@@ -102,6 +103,7 @@ export interface PaywallBook {
   id: string;
   title: string;
   author: string;
+  cover_key?: string | null;
 }
 
 const FAN_TONES: CoverTone[] = ['c6', 'c1', 'c2'];
@@ -145,6 +147,7 @@ function Fan({ books }: { books: PaywallBook[] }) {
               author={b.author}
               size={at.w as 88 | 104}
               tone={FAN_TONES[slots[i]!]}
+              uri={coverUri(b.cover_key)}
               center
               boxShadow={`0 ${s(16)}px ${s(28)}px -${s(14)}px rgba(0,0,0,0.55)`}
             />
@@ -690,7 +693,9 @@ export interface AllSetStep {
   onPress: () => void;
 }
 
-export const BookLead = ({ title }: { title: string }) => <Cover title={title} size={40} tone="c1" />;
+export const BookLead = ({ title, uri }: { title: string; uri?: string }) => (
+  <Cover title={title} size={40} tone="c1" uri={uri} />
+);
 export const PersonLead = ({ name }: { name: string }) => <Avatar name={name} tone="m" />;
 
 /** `.hero.hero--low` with the xl title, the credits pill and the plan pill. */

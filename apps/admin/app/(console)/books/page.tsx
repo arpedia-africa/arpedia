@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { QueueToast } from './queue-toast';
 import { RowLink } from './row';
+import { BookCover } from './cover';
 import { BooksHeader, FILE_TYPE, Toolbar, bookCounts, coverClass, initials, waited, type Supa } from './shared';
 import { serverSupabase } from '@/lib/supabase/server';
 
@@ -86,7 +87,7 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
     supabase
       .from('book_revisions')
       .select(
-        `id, status, source_type, readiness, routed_at, due_at, base_revision_id,
+        `id, status, source_type, readiness, routed_at, due_at, base_revision_id, cover_key, cover_sha256,
          book:books!book_revisions_book_id_fkey(id, title, genres, author:profiles!books_author_id_fkey(full_name)),
          assignee:profiles!book_revisions_assigned_to_fkey(full_name),
          flags:book_flags!book_flags_revision_id_fkey(count),
@@ -163,7 +164,7 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
                       <RowLink key={r.id} href={href}>
                         <td>
                           <div className="who">
-                            <span className={`cv ${coverClass(r.book?.id ?? r.id)} x32`}></span>
+                            <BookCover bookId={r.book?.id ?? r.id} cover={r} size="x32" />
                             <span>
                               <b>{r.book?.title}</b>
                               <small>
