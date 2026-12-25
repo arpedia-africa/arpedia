@@ -116,7 +116,7 @@ export interface RoomsFriend {
 export interface MyRoomsSummary {
   people: RoomsFriend[];
   readingNow: number;
-  books: { id: string; title: string }[];
+  books: { id: string; title: string; cover_key: string | null }[];
 }
 
 /**
@@ -135,12 +135,12 @@ export function useRoomsSummary(enabled: boolean) {
       const d = data as unknown as {
         reading_now: number;
         people: { id: string; name: string }[];
-        books: { id: string; title: string }[];
+        books: { id: string; title: string; cover_key: string | null }[];
       };
       return {
         people: d.people.map((p) => ({ user_id: p.id, name: p.name })),
         readingNow: d.reading_now,
-        books: d.books.map((b) => ({ id: b.id, title: b.title })),
+        books: d.books.map((b) => ({ id: b.id, title: b.title, cover_key: b.cover_key })),
       };
     },
   });

@@ -30,7 +30,7 @@ export interface BookEndModel {
   discussionSub: string;
   author: { name: string; tone: AvatarTone } | null;
   tipFrom: number;
-  next: { id: string; title: string; author: string; tone: CoverTone } | null;
+  next: { id: string; title: string; author: string; tone: CoverTone; uri?: string } | null;
 }
 
 export function BookEndView({
@@ -120,7 +120,7 @@ export function BookEndView({
         <Section title="Read next" style={{ paddingBottom: s(28) }}>
           <Group>
             <Cell
-              lead={<Cover title={m.next.title} size={48} tone={m.next.tone} />}
+              lead={<Cover title={m.next.title} size={48} tone={m.next.tone} uri={m.next.uri} />}
               title={m.next.title}
               sub={`${m.next.author} · readers of this book loved it`}
               chevron

@@ -1,8 +1,17 @@
+import type { Context, Next } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '../../env';
 
 const rpc = vi.fn();
 vi.mock('../../db', () => ({ serviceDb: () => ({ rpc }) }));
+vi.mock('../../auth', () => ({
+  requireUser: async (c: Context, next: Next) => {
+    const id = c.req.header('Authorization');
+    if (!id) return c.json({ error: 'unauthorized' }, 401);
+    c.set('user', { sub: id });
+    await next();
+  },
+}));
 
 const { default: covers } = await import('./covers');
 
@@ -87,5 +96,27 @@ describe('GET /v1/covers/:rev', () => {
   it('reports a database failure as a 500', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'down' } });
     expect((await get(`/${REV}`)).status).toBe(500);
+  });
+});
+
+describe('GET /v1/covers/mine/:rev', () => {
+  const mine = (path: string, user?: string) =>
+    covers.request(`/mine${path}`, user ? { headers: { Authorization: user } } : {}, env);
+
+  it("serves the author's own cover, for that phone only", async () => {
+    rpc.mockResolvedValue({ data: `src/${REV}/cover`, error: null });
+    objects.set(`src/${REV}/cover`, JPEG);
+    const res = await mine(`/${REV}?w=120`, 'author');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('private, max-age=86400');
+    expect(rpc).toHaveBeenCalledWith('own_cover_key', { p_rev: REV, p_user: 'author' });
+  });
+
+  it('needs a sign-in, and is not found for anyone else', async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    objects.set(`src/${REV}/cover`, JPEG);
+    expect((await mine(`/${REV}`)).status).toBe(401);
+    expect(rpc).not.toHaveBeenCalled();
+    expect((await mine(`/${REV}`, 'someone-else')).status).toBe(404);
   });
 });

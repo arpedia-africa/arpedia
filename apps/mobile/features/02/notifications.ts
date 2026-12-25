@@ -1,5 +1,6 @@
 // Notifications feed (docs/prd/02-discovery.md rules 30–33): latest 50, older on scroll, mark read.
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { coverUri } from '@/lib/cover';
 import { supabase } from '@/lib/supabase';
 import { useTrack } from './analytics';
 import { avatarTone, coverTone, homeKey } from './home';
@@ -90,7 +91,12 @@ export function ago(iso: string, now = Date.now()): string {
 /** Book alerts show the cover, people alerts the avatar, others nothing (rule 31). */
 export function toRow(n: ServerNotif): NotifRow {
   const lead: NotifRow['lead'] = n.book_id
-    ? { kind: 'book', title: n.book_title ?? '', tone: coverTone(n.book_id) }
+    ? {
+        kind: 'book',
+        title: n.book_title ?? '',
+        tone: coverTone(n.book_id),
+        uri: coverUri(n.cover_key, 48),
+      }
     : n.actor_id
       ? {
           kind: 'person',

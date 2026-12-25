@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { EmptyState, Hero, IconButton, Screen, Skeleton, useTheme } from '@arpedia/ui';
+import { coverUri } from '@/lib/cover';
 import { supabase } from '@/lib/supabase';
 import { bookKey, useBookPage, useOnline } from '../../../features/03/book';
 import { avatarTone, coverTone } from '../../../features/03/BookViews';
@@ -115,7 +116,13 @@ export default function BookEnd() {
               : null,
           tipFrom: tipMin,
           next: next
-            ? { id: next.id, title: next.title, author: next.author ?? '', tone: coverTone(next.id) }
+            ? {
+                id: next.id,
+                title: next.title,
+                author: next.author ?? '',
+                tone: coverTone(next.id),
+                uri: coverUri(next.cover_key, 48),
+              }
             : null,
         }}
         onClose={close}

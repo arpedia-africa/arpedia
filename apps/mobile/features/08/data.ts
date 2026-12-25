@@ -57,6 +57,7 @@ export interface AuthorBookRow {
   avg_rating: number | null;
   rating_count: number;
   price_credits: number | null;
+  cover_key: string | null;
 }
 
 export interface PostData {

@@ -69,6 +69,8 @@ export interface StudioBook {
   revision_id: string;
   revision_no: number;
   revision_status: string;
+  /** The newest revision's cover, else the live one (`ownCoverUri`). */
+  cover_key: string | null;
   /** book_revisions.draft_step (flow 12's enum); null outside a draft. */
   draft_step: 'upload' | 'converting' | 'checking' | 'chapters' | 'preview' | null;
   price_credits: number | null;

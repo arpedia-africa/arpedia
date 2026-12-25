@@ -385,6 +385,8 @@ export interface StudioBookModel {
   id: string;
   title: string;
   tone: CoverTone;
+  /** The author's own cover and the token its route needs. */
+  cover?: { uri: string; headers: Record<string, string> };
   status: StudioBookStatus;
   label: string;
   /** Soft line under the title (meta for live books, the next step for drafts, reasons). */
@@ -425,7 +427,7 @@ function BookCard({
   return (
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: s(12) }}>
-        <Cover title={b.title} size={48} tone={b.tone} />
+        <Cover title={b.title} size={48} tone={b.tone} uri={b.cover?.uri} headers={b.cover?.headers} />
         <View style={{ flex: 1, minWidth: 0, gap: s(8) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: s(8) }}>
             <Text

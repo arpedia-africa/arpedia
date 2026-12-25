@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import type { TextInput } from 'react-native';
 import { Keyboard, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { coverUri } from '@/lib/cover';
 import { supabase } from '@/lib/supabase';
 import { useJoin } from '../../features/06/data';
 import { authorKey } from '../../features/08/data';
@@ -236,6 +237,7 @@ export default function Search() {
         title: b.title,
         sub: b.author_name ? `Book · ${b.author_name}` : 'Book',
         tone: coverTone(b.book_id),
+        uri: coverUri(b.cover_key, 48),
       }));
       const seen = new Set(books.map((b) => b.id));
       return [
@@ -299,7 +301,13 @@ export default function Search() {
                 {close.data.map((b) => (
                   <BookTile
                     key={b.id}
-                    book={{ id: b.id, title: b.title, author: b.author_name, tone: coverTone(b.id) }}
+                    book={{
+                      id: b.id,
+                      title: b.title,
+                      author: b.author_name,
+                      tone: coverTone(b.id),
+                      uri: coverUri(b.cover_key, 104),
+                    }}
                     onPress={() => openBook(b.id, b.title)}
                   />
                 ))}
@@ -355,11 +363,7 @@ export default function Search() {
     return (
       <>
         {top ? (
-          <TopResultCard
-            book={{ ...listBook(top), uri: undefined }}
-            query={q}
-            onOpen={() => openBook(top.id, top.title, q)}
-          />
+          <TopResultCard book={listBook(top)} query={q} onOpen={() => openBook(top.id, top.title, q)} />
         ) : null}
         {books.length ? (
           <>
@@ -516,6 +520,7 @@ function toSuggestion(x: ServerSuggestion): Suggestion {
             ? `Book · ${x.sub} · topic “${x.topic}”`
             : `Book · ${x.sub}`,
         tone: coverTone(x.id),
+        uri: coverUri(x.cover_key, 48),
       };
     case 'author':
       return {

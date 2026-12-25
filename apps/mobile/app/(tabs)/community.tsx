@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { Screen, useTheme } from '@arpedia/ui';
 import { groupTypeLabel, inboxTime, memberCount } from '@arpedia/core';
+import { coverUri } from '@/lib/cover';
 import {
   CommunityHero,
   InboxEmpty,
@@ -83,7 +84,11 @@ export default function Community() {
   const rooms = summary && {
     people: summary.people.map((p) => ({ name: p.name, tone: toneFor(p.user_id) })),
     readingNow: summary.readingNow,
-    books: summary.books.map((b) => ({ title: b.title, tone: coverToneFor(b.id) })),
+    books: summary.books.map((b) => ({
+      title: b.title,
+      tone: coverToneFor(b.id),
+      uri: coverUri(b.cover_key, 56),
+    })),
   };
   // 06-12: live activity and reading now for the rows on screen (the 20 s poll stays as fallback).
   const focused = useIsFocused();

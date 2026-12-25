@@ -7606,7 +7606,7 @@ isOneToOne: false
                            },
 "get_author_books":
 { Args: { "p_author": string }; Returns: {
-              "avg_rating": number,"genres": (string)[],"id": string,"price_credits": number,"rating_count": number,"title": string
+              "avg_rating": number,"cover_key": string,"genres": (string)[],"id": string,"price_credits": number,"rating_count": number,"title": string
             }[]
                            },
 "get_author_dm_costs":
@@ -8093,6 +8093,9 @@ isOneToOne: false
       } },
 "onboarding_step_ord":
 { Args: { "p_step": string }; Returns: number
+                           },
+"own_cover_key":
+{ Args: { "p_rev": string,"p_user": string }; Returns: string
                            },
 "pause_author_payouts":
 { Args: { "p_author": string,"p_note"?: string,"p_reason": string }; Returns: undefined
