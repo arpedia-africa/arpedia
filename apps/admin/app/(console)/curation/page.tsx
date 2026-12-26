@@ -54,6 +54,9 @@ export default async function CurationPage({ searchParams }: { searchParams?: Pr
       case 'coming_soon':
         parts.push(plural(coming.count ?? 0, 'book'));
         break;
+      case 'classics':
+        parts.push('every live book marked as a classic, newest first');
+        break;
       case 'following':
         parts.push("each reader's followed authors, newest books first");
         break;

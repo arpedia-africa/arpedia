@@ -32,7 +32,7 @@ export interface HomeGenre {
 }
 export type HomeSection =
   | {
-      key: 'trending' | 'new_arrivals' | 'top10' | 'recommended' | 'following';
+      key: 'trending' | 'new_arrivals' | 'top10' | 'recommended' | 'following' | 'classics';
       title: string;
       items: HomeBook[];
     }

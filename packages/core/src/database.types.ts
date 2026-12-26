@@ -566,14 +566,14 @@ isOneToOne: false
                   ]
                 },"author_profiles": {
                   Row: {
-                    "application_id": string | null,"approved_at": string,"bio": string,"club_group_id": string | null,"created_at": string,"legal_name": string,"location": string | null,"payee_type": Database["public"]['Enums']["payee_type"],"payouts_paused": boolean,"payouts_paused_reason": string | null,"pen_name": string,"photo_url": string | null,"status": Database["public"]['Enums']["author_status"],"suspended_reason": string | null,"updated_at": string,"user_id": string,"visibility": Database["public"]['Enums']["author_visibility"]
+                    "application_id": string | null,"approved_at": string,"bio": string,"club_group_id": string | null,"created_at": string,"is_house": boolean,"legal_name": string,"location": string | null,"payee_type": Database["public"]['Enums']["payee_type"],"payouts_paused": boolean,"payouts_paused_reason": string | null,"pen_name": string,"photo_url": string | null,"status": Database["public"]['Enums']["author_status"],"suspended_reason": string | null,"updated_at": string,"user_id": string,"visibility": Database["public"]['Enums']["author_visibility"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "application_id"?: string | null,"approved_at"?: string,"bio"?: string,"club_group_id"?: string | null,"created_at"?: string,"legal_name"?: string,"location"?: string | null,"payee_type"?: Database["public"]['Enums']["payee_type"],"payouts_paused"?: boolean,"payouts_paused_reason"?: string | null,"pen_name": string,"photo_url"?: string | null,"status"?: Database["public"]['Enums']["author_status"],"suspended_reason"?: string | null,"updated_at"?: string,"user_id": string,"visibility"?: Database["public"]['Enums']["author_visibility"]
+                    "application_id"?: string | null,"approved_at"?: string,"bio"?: string,"club_group_id"?: string | null,"created_at"?: string,"is_house"?: boolean,"legal_name"?: string,"location"?: string | null,"payee_type"?: Database["public"]['Enums']["payee_type"],"payouts_paused"?: boolean,"payouts_paused_reason"?: string | null,"pen_name": string,"photo_url"?: string | null,"status"?: Database["public"]['Enums']["author_status"],"suspended_reason"?: string | null,"updated_at"?: string,"user_id": string,"visibility"?: Database["public"]['Enums']["author_visibility"]
                   }
                   Update: {
-                    "application_id"?: string | null,"approved_at"?: string,"bio"?: string,"club_group_id"?: string | null,"created_at"?: string,"legal_name"?: string,"location"?: string | null,"payee_type"?: Database["public"]['Enums']["payee_type"],"payouts_paused"?: boolean,"payouts_paused_reason"?: string | null,"pen_name"?: string,"photo_url"?: string | null,"status"?: Database["public"]['Enums']["author_status"],"suspended_reason"?: string | null,"updated_at"?: string,"user_id"?: string,"visibility"?: Database["public"]['Enums']["author_visibility"]
+                    "application_id"?: string | null,"approved_at"?: string,"bio"?: string,"club_group_id"?: string | null,"created_at"?: string,"is_house"?: boolean,"legal_name"?: string,"location"?: string | null,"payee_type"?: Database["public"]['Enums']["payee_type"],"payouts_paused"?: boolean,"payouts_paused_reason"?: string | null,"pen_name"?: string,"photo_url"?: string | null,"status"?: Database["public"]['Enums']["author_status"],"suspended_reason"?: string | null,"updated_at"?: string,"user_id"?: string,"visibility"?: Database["public"]['Enums']["author_visibility"]
                   }
                   Relationships: [
                     {
@@ -1348,14 +1348,14 @@ isOneToOne: false
                   ]
                 },"books": {
                   Row: {
-                    "access_removed_at": string | null,"author_id": string,"claim_hold_at": string | null,"comments_count": number,"created_at": string,"current_revision_id": string | null,"description": string | null,"genres": (string)[],"id": string,"new_arrival_until": string | null,"preview_override_percent": number | null,"preview_override_reason": string | null,"price_override_credits": number | null,"price_override_reason": string | null,"reads_count": number,"status": Database["public"]['Enums']["book_status"],"subtitle": string | null,"tags": (string)[],"title": string,"unpublish_reason": Database["public"]['Enums']["unpublish_reason"] | null,"unpublished_at": string | null,"updated_at": string
+                    "access_removed_at": string | null,"author_id": string,"claim_hold_at": string | null,"classic_from": string | null,"comments_count": number,"created_at": string,"current_revision_id": string | null,"description": string | null,"genres": (string)[],"id": string,"is_classic": boolean,"new_arrival_until": string | null,"preview_override_percent": number | null,"preview_override_reason": string | null,"price_override_credits": number | null,"price_override_reason": string | null,"reads_count": number,"status": Database["public"]['Enums']["book_status"],"subtitle": string | null,"tags": (string)[],"title": string,"unpublish_reason": Database["public"]['Enums']["unpublish_reason"] | null,"unpublished_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "access_removed_at"?: string | null,"author_id": string,"claim_hold_at"?: string | null,"comments_count"?: number,"created_at"?: string,"current_revision_id"?: string | null,"description"?: string | null,"genres"?: (string)[],"id"?: string,"new_arrival_until"?: string | null,"preview_override_percent"?: number | null,"preview_override_reason"?: string | null,"price_override_credits"?: number | null,"price_override_reason"?: string | null,"reads_count"?: number,"status"?: Database["public"]['Enums']["book_status"],"subtitle"?: string | null,"tags"?: (string)[],"title": string,"unpublish_reason"?: Database["public"]['Enums']["unpublish_reason"] | null,"unpublished_at"?: string | null,"updated_at"?: string
+                    "access_removed_at"?: string | null,"author_id": string,"claim_hold_at"?: string | null,"classic_from"?: string | null,"comments_count"?: number,"created_at"?: string,"current_revision_id"?: string | null,"description"?: string | null,"genres"?: (string)[],"id"?: string,"is_classic"?: boolean,"new_arrival_until"?: string | null,"preview_override_percent"?: number | null,"preview_override_reason"?: string | null,"price_override_credits"?: number | null,"price_override_reason"?: string | null,"reads_count"?: number,"status"?: Database["public"]['Enums']["book_status"],"subtitle"?: string | null,"tags"?: (string)[],"title": string,"unpublish_reason"?: Database["public"]['Enums']["unpublish_reason"] | null,"unpublished_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "access_removed_at"?: string | null,"author_id"?: string,"claim_hold_at"?: string | null,"comments_count"?: number,"created_at"?: string,"current_revision_id"?: string | null,"description"?: string | null,"genres"?: (string)[],"id"?: string,"new_arrival_until"?: string | null,"preview_override_percent"?: number | null,"preview_override_reason"?: string | null,"price_override_credits"?: number | null,"price_override_reason"?: string | null,"reads_count"?: number,"status"?: Database["public"]['Enums']["book_status"],"subtitle"?: string | null,"tags"?: (string)[],"title"?: string,"unpublish_reason"?: Database["public"]['Enums']["unpublish_reason"] | null,"unpublished_at"?: string | null,"updated_at"?: string
+                    "access_removed_at"?: string | null,"author_id"?: string,"claim_hold_at"?: string | null,"classic_from"?: string | null,"comments_count"?: number,"created_at"?: string,"current_revision_id"?: string | null,"description"?: string | null,"genres"?: (string)[],"id"?: string,"is_classic"?: boolean,"new_arrival_until"?: string | null,"preview_override_percent"?: number | null,"preview_override_reason"?: string | null,"price_override_credits"?: number | null,"price_override_reason"?: string | null,"reads_count"?: number,"status"?: Database["public"]['Enums']["book_status"],"subtitle"?: string | null,"tags"?: (string)[],"title"?: string,"unpublish_reason"?: Database["public"]['Enums']["unpublish_reason"] | null,"unpublished_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -5989,12 +5989,14 @@ isOneToOne: false
               "access_removed_at": string | null,
 "author_id": string,
 "claim_hold_at": string | null,
+"classic_from": string | null,
 "comments_count": number,
 "created_at": string,
 "current_revision_id": string | null,
 "description": string | null,
 "genres": (string)[],
 "id": string,
+"is_classic": boolean,
 "new_arrival_until": string | null,
 "preview_override_percent": number | null,
 "preview_override_reason": string | null,
@@ -6223,6 +6225,9 @@ isOneToOne: false
                            },
 "_has_staff_role":
 { Args: { "p_roles": (Database["public"]['Enums']["staff_role"])[],"p_user": string }; Returns: boolean
+                           },
+"_house_author":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "_in_bands":
 { Args: { "p_bands": (string)[],"p_price": number }; Returns: boolean
@@ -7639,6 +7644,9 @@ isOneToOne: false
 "get_book_page":
 { Args: { "p_book": string }; Returns: Json
                            },
+"get_classics":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_close_matches":
 { Args: { "p_q": string }; Returns: Json
                            },
@@ -7994,6 +8002,9 @@ isOneToOne: false
                            },
 "log_unmatched_store_event":
 { Args: { "p_app_user_id": string,"p_event_id": string,"p_product_id": string,"p_provider": string }; Returns: boolean
+                           },
+"make_house_author":
+{ Args: { "p_bio"?: string,"p_name": string,"p_photo_url"?: string,"p_user": string }; Returns: undefined
                            },
 "make_username":
 { Args: { "p_name": string }; Returns: string
@@ -8976,6 +8987,9 @@ isOneToOne: false
                            },
 "staff_session_fresh":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"staff_set_classic":
+{ Args: { "p_actor"?: string,"p_book": string,"p_on": boolean }; Returns: Json
                            },
 "staff_set_cover":
 { Args: { "p_actor"?: string,"p_cover": Json,"p_note"?: string,"p_rev": string,"p_upload": string }; Returns: Json

@@ -33,7 +33,7 @@ export async function BookHead({
   action: ReactNode;
   live: boolean;
 }) {
-  const { shown, target, label } = await coverState(bookId);
+  const { shown, target, label, classic } = await coverState(bookId);
   const crumb = TABS.find(t => t[0] === tab)!;
   return (
     <>
@@ -67,6 +67,7 @@ export async function BookHead({
               bookId={bookId}
               title={title}
               live={live}
+              classic={classic}
               coverLabel={label}
               coverWhyNot={target.kind === 'none' ? target.why : null}
             />

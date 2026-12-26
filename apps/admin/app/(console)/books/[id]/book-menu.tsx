@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { Icon } from '@/components/icon';
 import { useToast } from '@/components/toast';
+import { setClassic } from '../actions';
 
 /** A header button that only explains (the prototype's data-toast actions). */
 export function ToastButton({ label, message, className }: { label: string; message: string; className: string }) {
@@ -19,19 +21,23 @@ export function ToastButton({ label, message, className }: { label: string; mess
 }
 
 /**
- * The book header's ⋯ menu (s-book): app preview, edit details, replace cover, Unpublish. Edit
+ * The book header's ⋯ menu (s-book): app preview, edit details, replace cover, Arpedia Classics,
+ * Unpublish. Edit
  * details and Replace cover open /books/[id]/edit (flow 12 rule 41).
  */
 export function BookMenu({
   bookId,
   title,
   live,
+  classic,
   coverLabel,
   coverWhyNot,
 }: {
   bookId: string;
   title: string;
   live: boolean;
+  /** In Arpedia Classics: Arpedia is its author. */
+  classic: boolean;
   /** "Add cover" or "Replace cover". */
   coverLabel: string;
   /** Why the cover can't change now, or null when it can. */
@@ -39,6 +45,8 @@ export function BookMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [toast, show] = useToast();
+  const router = useRouter();
+  const [pending, start] = useTransition();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -56,6 +64,14 @@ export function BookMenu({
     setOpen(false);
     show(msg);
   };
+  const toggleClassic = () => {
+    setOpen(false);
+    start(async () => {
+      const r = await setClassic(bookId, !classic);
+      show(r.ok ? r.message : r.error);
+      if (r.ok) router.refresh();
+    });
+  };
   return (
     <div className="mwrap" ref={ref}>
       <button
@@ -63,6 +79,7 @@ export function BookMenu({
         type="button"
         aria-expanded={open}
         aria-label="More actions"
+        disabled={pending}
         onClick={() => setOpen(o => !o)}
       >
         <Icon name="more" />
@@ -90,6 +107,9 @@ export function BookMenu({
               {coverLabel}
             </a>
           )}
+          <a role="button" tabIndex={0} onClick={toggleClassic}>
+            {classic ? 'Take out of Classics' : 'Move to Arpedia Classics'}
+          </a>
           {live && (
             <>
               <hr />

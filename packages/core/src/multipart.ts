@@ -48,3 +48,16 @@ export const linkUsable = (expiresAt: string | number, now = Date.now(), marginM
   const t = typeof expiresAt === 'number' ? expiresAt : Date.parse(expiresAt);
   return Number.isFinite(t) && t - marginMs > now;
 };
+
+/** Whether two upload fingerprints (`[source, title, …]`) are for a book of the same title. */
+export function sameUploadTitle(a: string, b: string): boolean {
+  const title = (f: string) => {
+    try {
+      return String((JSON.parse(f) as unknown[])[1]).toLowerCase();
+    } catch {
+      return null;
+    }
+  };
+  const x = title(a);
+  return x !== null && x === title(b);
+}
