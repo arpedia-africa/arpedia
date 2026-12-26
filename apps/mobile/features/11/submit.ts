@@ -3,7 +3,13 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useQuery } from '@tanstack/react-query';
 import type { Href } from 'expo-router';
-import { linkUsable, samplePreviewPages, type PreviewPageSample, type SampleWork } from '@arpedia/core';
+import {
+  linkUsable,
+  samplePreviewPages,
+  sameUploadTitle,
+  type PreviewPageSample,
+  type SampleWork,
+} from '@arpedia/core';
 import { supabase } from '@/lib/supabase';
 import { isNetworkError } from '../01/session';
 import type { SourceType, SubmitValues } from './SubmitViews';
@@ -201,9 +207,12 @@ export async function uploadBook(
   let replaceDraft = replace;
   let target = bookId;
   if (p && p.fingerprint !== fingerprint) {
-    // Other files or details than the try that stopped: start again over that draft.
-    target = p.book_id;
-    replaceDraft = true;
+    // Other files or details than the try that stopped: start again over that draft. A new book with
+    // another title is another book: it gets its own, and the earlier one stays as it is.
+    if (bookId || sameUploadTitle(p.fingerprint, fingerprint)) {
+      target = p.book_id;
+      replaceDraft = true;
+    }
     p = null;
   }
   if (p && !linkUsable(p.expires_at)) {

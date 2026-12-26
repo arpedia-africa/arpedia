@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FINISHED_PERCENT } from '@arpedia/core';
 import { Callout, EmptyState, Screen, Sheet, useTheme, useToast } from '@arpedia/ui';
+import { useIsHouseAuthor } from '@/lib/classics';
 import { supabase } from '@/lib/supabase';
 import { useTrack } from '../../../features/03/analytics';
 import { useTrack as useReaderTrack } from '../../../features/04/analytics';
@@ -38,6 +39,7 @@ export default function BookPage() {
   const qc = useQueryClient();
   const page = useBookPage(id);
   const d = page.data;
+  const house = useIsHouseAuthor(d?.book.author.id);
   const online = useOnline();
 
   const viewed = useRef(false);
@@ -293,7 +295,7 @@ export default function BookPage() {
               setOverlay('tip');
             },
             onReport: () => setOverlay('report'),
-            flags,
+            flags: { ...flags, tips: flags.tips && !house },
           })}
         />
       </Sheet>

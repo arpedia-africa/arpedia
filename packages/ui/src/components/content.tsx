@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Image, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -182,6 +182,34 @@ export interface CoverProps {
   titleOneLine?: number;
 }
 
+/** Cover images (`Cover`'s `uri`) that carry the "Classic" tag. One provider tags every screen. */
+const ClassicCovers = createContext<ReadonlySet<string>>(new Set());
+export const ClassicCoversProvider = ClassicCovers.Provider;
+
+/** "Classic" tag on an Arpedia Classics cover (owner request, 26 Dec): `.pill.night` at cover scale. */
+function ClassicTag({ size }: { size: CoverSize }) {
+  const { c, s } = useTheme();
+  const small = size <= 64;
+  const inset = s(small ? 3 : 6);
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        top: inset,
+        left: inset,
+        borderRadius: 999,
+        paddingVertical: s(small ? 1 : 2.5),
+        paddingHorizontal: s(small ? 4 : 7),
+        backgroundColor: c.night,
+      }}
+    >
+      <Text size={small ? 6.5 : 9.5} weight={700} color={c.nightOn} oneLine>
+        Classic
+      </Text>
+    </View>
+  );
+}
+
 /** `.cv`: 2:3 book cover with a soft drop shadow and a spine highlight. */
 export function Cover({
   title,
@@ -203,6 +231,7 @@ export function Cover({
   const request = `${uri} ${headers?.Authorization ?? ''}`;
   const [failed, setFailed] = useState<string>();
   const showImage = !!uri && failed !== request;
+  const classic = useContext(ClassicCovers).has(uri ?? '');
   const tiny = size <= 48;
   const titleSize = size === 150 ? 17 : size === 128 ? 15 : tiny ? 7.5 : 12;
   const frame: ViewStyle = {
@@ -218,7 +247,7 @@ export function Cover({
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={author ? `${title} by ${author}` : title}
+      accessibilityLabel={`${author ? `${title} by ${author}` : title}${classic ? ', Arpedia Classic' : ''}`}
       style={{
         borderRadius: s(6),
         ...(boxShadow
@@ -316,6 +345,7 @@ export function Cover({
             accessibilityIgnoresInvertColors
           />
         ) : null}
+        {classic ? <ClassicTag size={size} /> : null}
       </View>
     </View>
   );

@@ -81,6 +81,24 @@ export async function republish(bookId: string): Promise<{ ok: boolean; error?: 
   return { ok: true };
 }
 
+/** Arpedia Classics: on makes Arpedia the book's author; off gives the book back to who it came from. */
+export async function setClassic(
+  bookId: string,
+  on: boolean,
+): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  const supabase = await serverSupabase();
+  const { error } = await supabase.rpc('staff_set_classic', { p_book: bookId, p_on: on });
+  if (error) {
+    if (error.code === '42501') return { ok: false, error: 'Only publishers can change Arpedia Classics.' };
+    return { ok: false, error: "Couldn't change it. Try again." };
+  }
+  revalidatePath('/books', 'layout');
+  return {
+    ok: true,
+    message: on ? 'Moved to Arpedia Classics. Arpedia is now its author.' : 'Taken out of Classics. It is back with its author.',
+  };
+}
+
 /** Retry a stuck job (12-14): a processing book with no new step for 10 minutes runs its step again. */
 export async function retryJob(revisionId: string): Promise<{ ok: boolean; error?: string }> {
   const supabase = await serverSupabase();

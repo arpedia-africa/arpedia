@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { EmptyState, Hero, IconButton, Screen, Skeleton, useTheme } from '@arpedia/ui';
+import { useIsHouseAuthor } from '@/lib/classics';
 import { coverUri } from '@/lib/cover';
 import { supabase } from '@/lib/supabase';
 import { bookKey, useBookPage, useOnline } from '../../../features/03/book';
@@ -37,6 +38,7 @@ export default function BookEnd() {
   const tipMin = Math.min(...useTipPresets());
   const page = useBookPage(id);
   const d = page.data;
+  const house = useIsHouseAuthor(d?.book.author.id);
   const [tip, setTip] = useState(false);
   const [short, setShort] = useState(0);
   const pack = useBuyPack([bookKey(id)]);
@@ -111,7 +113,7 @@ export default function BookEnd() {
           stars: d.my_review?.stars ?? 0,
           discussionSub: `${n(d.comments)} ${d.comments === 1 ? 'comment' : 'comments'} · spoilers allowed`,
           author:
-            tipsOn && authorName && !d.is_author
+            tipsOn && !house && authorName && !d.is_author
               ? { name: authorName, tone: avatarTone(d.book.author.id) }
               : null,
           tipFrom: tipMin,

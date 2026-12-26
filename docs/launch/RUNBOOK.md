@@ -65,6 +65,9 @@ Then, by hand:
   3. Check the next morning: console → Analytics → Growth shows Installs with a date in its explanation, and the source bars.
 - [ ] `BACKUP_KEY`: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. **Keep a copy outside GitHub** (password manager). Without it no backup can be read.
 
+### Arpedia Classics (once per environment)
+Classics belong to a house author, "Arpedia". Make an auth user for it with the Auth admin API (email `classics@arpedia.africa`, confirmed, a random password nobody keeps), then call `make_house_author(user id, 'Arpedia', bio, photo url)` with the service role. After that, staff move a book in or out from the book page's ⋯ menu in the console (**Move to Arpedia Classics** / **Take out of Classics**).
+
 ### Staging sample content (coordinator, staging only)
 An empty staging database gets something to test with: 6 original sample books (several genres, 10% free preview, chapters of different lengths, covers) sealed into `arpedia-books-staging`, 2 author profiles, the public club "Staging Readers", and Trending, Arpedia authors, New arrivals and Top 10 on Home.
 ```sh

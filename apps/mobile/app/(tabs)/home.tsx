@@ -146,6 +146,8 @@ export default function Home() {
           if (noBooks && sec.key === 'trending') return <NoBooks key="empty" />;
           if (!sec.items.length) return null;
           const recommended = sec.key === 'recommended';
+          // Classics carries its whole list for See all; Home shows the first 10 like the other rails.
+          const books = sec.items.slice(0, 10);
           return (
             <Section
               key={sec.key}
@@ -155,7 +157,7 @@ export default function Home() {
               onLink={() => seeAll(sec.key)}
             >
               <Rail label={sec.title}>
-                {sec.items.map((b, i) => (
+                {books.map((b, i) => (
                   <BookTile
                     key={b.id}
                     book={card(b)}

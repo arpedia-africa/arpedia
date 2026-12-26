@@ -10,7 +10,7 @@ import { OPEN, coverTarget } from './cover-target';
 export const coverState = cache(async (bookId: string) => {
   const supabase = await serverSupabase();
   const [{ data: book }, { data: revs }] = await Promise.all([
-    supabase.from('books').select('status, current_revision_id').eq('id', bookId).maybeSingle(),
+    supabase.from('books').select('status, current_revision_id, is_classic').eq('id', bookId).maybeSingle(),
     supabase
       .from('book_revisions')
       .select('id, revision_no, status, draft_step, base_revision_id, created_at, cover_key, cover_sha256')
@@ -24,5 +24,5 @@ export const coverState = cache(async (bookId: string) => {
   const replaces = target.kind === 'set' ? open : shown;
   /** The number a new revision would get. */
   const nextNo = (all[0]?.revision_no ?? 0) + 1;
-  return { shown, open, target, replaces, nextNo, label: hasCover(replaces) ? 'Replace cover' : 'Add cover' };
+  return { classic: !!book?.is_classic, shown, open, target, replaces, nextNo, label: hasCover(replaces) ? 'Replace cover' : 'Add cover' };
 });

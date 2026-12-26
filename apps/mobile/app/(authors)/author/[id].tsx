@@ -4,6 +4,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authorCount, authorRating, postTime, ratingLabel } from '@arpedia/core';
 import { Btn, Callout, EmptyState, Screen, Sheet, Text, useTheme, useToast } from '@arpedia/ui';
+import { useIsHouseAuthor } from '@/lib/classics';
 import { coverUri } from '@/lib/cover';
 import { supabase } from '@/lib/supabase';
 import { homeKey } from '../../../features/02/home';
@@ -88,9 +89,12 @@ export default function AuthorPage() {
   const online = useOnline();
   const tipsOn = useFlag('tips', true);
   const messagesOn = useFlag('author_messages', true);
+  const house = useIsHouseAuthor(id);
   const profile = useAuthorProfile(id);
   const p = profile.data;
-  const [tab, setTab] = useState<AuthorTab>('posts');
+  // Arpedia (the Classics author) has books and no posts: open on Books.
+  const [picked, setTab] = useState<AuthorTab | null>(null);
+  const tab = picked ?? (house ? 'books' : 'posts');
   const posts = useAuthorPosts(id, !!p && !p.blocked_by_me);
   const books = useAuthorBooks(id, !!p);
   const [overlay, setOverlay] = useState<'unfollow' | 'confirm' | 'tip' | null>(null);
@@ -270,7 +274,7 @@ export default function AuthorPage() {
             <View style={{ paddingHorizontal: s(16), paddingTop: s(16) }}>
               <Callout tone="quiet">Offline. Showing the last copy you opened.</Callout>
             </View>
-          ) : reason && !m.isMe && !m.blockedByMe && !m.gone ? (
+          ) : reason && !house && !m.isMe && !m.blockedByMe && !m.gone ? (
             <View style={{ paddingHorizontal: s(16), paddingTop: s(16) }}>
               <Callout tone="quiet">{reason}</Callout>
             </View>
@@ -286,7 +290,7 @@ export default function AuthorPage() {
           },
           onMessage: reason || !messagesOn ? undefined : openMessage,
           onTip:
-            tipsOn && p.state === 'active'
+            tipsOn && !house && p.state === 'active'
               ? () => {
                   if (!online) return offline();
                   track('tip_started_from_profile', { author_id: id });

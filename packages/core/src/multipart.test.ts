@@ -3,6 +3,7 @@ import {
   completeParts,
   isMultipart,
   linkUsable,
+  sameUploadTitle,
   missingParts,
   partSlices,
   UPLOAD_PART_SIZE,
@@ -55,5 +56,17 @@ describe('multipart upload plan', () => {
     expect(linkUsable('2026-11-29T10:10:00Z', now)).toBe(true);
     expect(linkUsable('2026-11-29T10:01:00Z', now)).toBe(false);
     expect(linkUsable('nonsense', now)).toBe(false);
+  });
+});
+
+describe('sameUploadTitle', () => {
+  const f = (title: string, uri = 'a') =>
+    JSON.stringify(['epub', title, '', 'About', ['Fiction'], uri, 1, 'c', 2]);
+  it('continues a stopped upload of the same book with another file', () => {
+    expect(sameUploadTitle(f('Three People'), f('three people', 'b'))).toBe(true);
+  });
+  it('never takes over another book', () => {
+    expect(sameUploadTitle(f('Young People Abroad'), f('Three People'))).toBe(false);
+    expect(sameUploadTitle('not json', f('Three People'))).toBe(false);
   });
 });
