@@ -7,6 +7,7 @@ export * from './preview';
 export * from './preview-pages';
 export * from './readiness';
 export * from './anchors';
+export * from './arrange';
 export * from './seal';
 export * from './trust';
 export * from './studio';

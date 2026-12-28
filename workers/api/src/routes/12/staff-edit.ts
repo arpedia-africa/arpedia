@@ -39,6 +39,8 @@ const Meta = z
     content_notes: z.array(z.string().max(40)).max(10).optional(),
     age: z.string().max(10).optional(),
     language: z.string().max(10).optional(),
+    /** Classics only; the RPC drops it for other books. */
+    original_author: z.string().trim().max(120).optional(),
   })
   .strict();
 

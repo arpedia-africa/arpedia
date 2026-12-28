@@ -1198,14 +1198,14 @@ isOneToOne: false
                   ]
                 },"book_revisions": {
                   Row: {
-                    "age_rating": string | null,"anchors_moved": Json | null,"artifact_prefix": string | null,"assigned_to": string | null,"base_revision_id": string | null,"book_id": string,"chapters_confirmed_at": string | null,"content_notes": (string)[],"converted_key": string | null,"converted_sha256": string | null,"cover_key": string | null,"cover_sha256": string | null,"created_at": string,"created_via": Database["public"]['Enums']["revision_origin"],"desk_claimed_by": string | null,"desk_lease_until": string | null,"desk_reason": string | null,"draft_step": Database["public"]['Enums']["draft_step"] | null,"due_at": string | null,"fast_lane": boolean,"file_bytes": number | null,"free_through_ord": number,"generation": number,"id": string,"isbn": string | null,"language": string | null,"last_activity_at": string | null,"late_alerted_at": string | null,"live_preview_percent": number | null,"manifest_key": string | null,"meta": NonNullable<Json>,"no_explicit": boolean,"notify_followers": boolean,"pages": number | null,"preview_cut_chapter_uid": string | null,"preview_cut_para_id": string | null,"preview_percent": number | null,"price_credits": number | null,"published_at": string | null,"published_by": string | null,"publisher": string | null,"readiness": number,"review_opened_at": string | null,"revision_no": number,"routed_at": string | null,"schedule_at": string | null,"screening": NonNullable<Json>,"sealed_generation": number | null,"sealed_work_version": number | null,"sent_back_note": string | null,"source_key": string | null,"source_sha256": string | null,"source_type": Database["public"]['Enums']["source_type"] | null,"staff_edit": Json | null,"status": Database["public"]['Enums']["revision_status"],"status_reason": string | null,"steps": NonNullable<Json>,"submitted_at": string | null,"updated_at": string,"uploaded_by": string | null,"words": number | null,"work_version": number
+                    "age_rating": string | null,"anchors_moved": Json | null,"arrangement": boolean,"artifact_prefix": string | null,"assigned_to": string | null,"base_revision_id": string | null,"book_id": string,"chapters_confirmed_at": string | null,"content_notes": (string)[],"converted_key": string | null,"converted_sha256": string | null,"cover_key": string | null,"cover_sha256": string | null,"created_at": string,"created_via": Database["public"]['Enums']["revision_origin"],"desk_claimed_by": string | null,"desk_lease_until": string | null,"desk_reason": string | null,"draft_step": Database["public"]['Enums']["draft_step"] | null,"due_at": string | null,"fast_lane": boolean,"file_bytes": number | null,"free_through_ord": number,"generation": number,"id": string,"isbn": string | null,"language": string | null,"last_activity_at": string | null,"late_alerted_at": string | null,"live_preview_percent": number | null,"manifest_key": string | null,"meta": NonNullable<Json>,"no_explicit": boolean,"notify_followers": boolean,"pages": number | null,"preview_cut_chapter_uid": string | null,"preview_cut_para_id": string | null,"preview_percent": number | null,"price_credits": number | null,"published_at": string | null,"published_by": string | null,"publisher": string | null,"readiness": number,"review_opened_at": string | null,"revision_no": number,"routed_at": string | null,"schedule_at": string | null,"screening": NonNullable<Json>,"sealed_generation": number | null,"sealed_work_version": number | null,"sent_back_note": string | null,"source_key": string | null,"source_sha256": string | null,"source_type": Database["public"]['Enums']["source_type"] | null,"staff_edit": Json | null,"status": Database["public"]['Enums']["revision_status"],"status_reason": string | null,"steps": NonNullable<Json>,"submitted_at": string | null,"updated_at": string,"uploaded_by": string | null,"words": number | null,"work_version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "age_rating"?: string | null,"anchors_moved"?: Json | null,"artifact_prefix"?: string | null,"assigned_to"?: string | null,"base_revision_id"?: string | null,"book_id": string,"chapters_confirmed_at"?: string | null,"content_notes"?: (string)[],"converted_key"?: string | null,"converted_sha256"?: string | null,"cover_key"?: string | null,"cover_sha256"?: string | null,"created_at"?: string,"created_via"?: Database["public"]['Enums']["revision_origin"],"desk_claimed_by"?: string | null,"desk_lease_until"?: string | null,"desk_reason"?: string | null,"draft_step"?: Database["public"]['Enums']["draft_step"] | null,"due_at"?: string | null,"fast_lane"?: boolean,"file_bytes"?: number | null,"free_through_ord"?: number,"generation"?: number,"id"?: string,"isbn"?: string | null,"language"?: string | null,"last_activity_at"?: string | null,"late_alerted_at"?: string | null,"live_preview_percent"?: number | null,"manifest_key"?: string | null,"meta"?: NonNullable<Json>,"no_explicit"?: boolean,"notify_followers"?: boolean,"pages"?: number | null,"preview_cut_chapter_uid"?: string | null,"preview_cut_para_id"?: string | null,"preview_percent"?: number | null,"price_credits"?: number | null,"published_at"?: string | null,"published_by"?: string | null,"publisher"?: string | null,"readiness"?: number,"review_opened_at"?: string | null,"revision_no": number,"routed_at"?: string | null,"schedule_at"?: string | null,"screening"?: NonNullable<Json>,"sealed_generation"?: number | null,"sealed_work_version"?: number | null,"sent_back_note"?: string | null,"source_key"?: string | null,"source_sha256"?: string | null,"source_type"?: Database["public"]['Enums']["source_type"] | null,"staff_edit"?: Json | null,"status"?: Database["public"]['Enums']["revision_status"],"status_reason"?: string | null,"steps"?: NonNullable<Json>,"submitted_at"?: string | null,"updated_at"?: string,"uploaded_by"?: string | null,"words"?: number | null,"work_version"?: number
+                    "age_rating"?: string | null,"anchors_moved"?: Json | null,"arrangement"?: boolean,"artifact_prefix"?: string | null,"assigned_to"?: string | null,"base_revision_id"?: string | null,"book_id": string,"chapters_confirmed_at"?: string | null,"content_notes"?: (string)[],"converted_key"?: string | null,"converted_sha256"?: string | null,"cover_key"?: string | null,"cover_sha256"?: string | null,"created_at"?: string,"created_via"?: Database["public"]['Enums']["revision_origin"],"desk_claimed_by"?: string | null,"desk_lease_until"?: string | null,"desk_reason"?: string | null,"draft_step"?: Database["public"]['Enums']["draft_step"] | null,"due_at"?: string | null,"fast_lane"?: boolean,"file_bytes"?: number | null,"free_through_ord"?: number,"generation"?: number,"id"?: string,"isbn"?: string | null,"language"?: string | null,"last_activity_at"?: string | null,"late_alerted_at"?: string | null,"live_preview_percent"?: number | null,"manifest_key"?: string | null,"meta"?: NonNullable<Json>,"no_explicit"?: boolean,"notify_followers"?: boolean,"pages"?: number | null,"preview_cut_chapter_uid"?: string | null,"preview_cut_para_id"?: string | null,"preview_percent"?: number | null,"price_credits"?: number | null,"published_at"?: string | null,"published_by"?: string | null,"publisher"?: string | null,"readiness"?: number,"review_opened_at"?: string | null,"revision_no": number,"routed_at"?: string | null,"schedule_at"?: string | null,"screening"?: NonNullable<Json>,"sealed_generation"?: number | null,"sealed_work_version"?: number | null,"sent_back_note"?: string | null,"source_key"?: string | null,"source_sha256"?: string | null,"source_type"?: Database["public"]['Enums']["source_type"] | null,"staff_edit"?: Json | null,"status"?: Database["public"]['Enums']["revision_status"],"status_reason"?: string | null,"steps"?: NonNullable<Json>,"submitted_at"?: string | null,"updated_at"?: string,"uploaded_by"?: string | null,"words"?: number | null,"work_version"?: number
                   }
                   Update: {
-                    "age_rating"?: string | null,"anchors_moved"?: Json | null,"artifact_prefix"?: string | null,"assigned_to"?: string | null,"base_revision_id"?: string | null,"book_id"?: string,"chapters_confirmed_at"?: string | null,"content_notes"?: (string)[],"converted_key"?: string | null,"converted_sha256"?: string | null,"cover_key"?: string | null,"cover_sha256"?: string | null,"created_at"?: string,"created_via"?: Database["public"]['Enums']["revision_origin"],"desk_claimed_by"?: string | null,"desk_lease_until"?: string | null,"desk_reason"?: string | null,"draft_step"?: Database["public"]['Enums']["draft_step"] | null,"due_at"?: string | null,"fast_lane"?: boolean,"file_bytes"?: number | null,"free_through_ord"?: number,"generation"?: number,"id"?: string,"isbn"?: string | null,"language"?: string | null,"last_activity_at"?: string | null,"late_alerted_at"?: string | null,"live_preview_percent"?: number | null,"manifest_key"?: string | null,"meta"?: NonNullable<Json>,"no_explicit"?: boolean,"notify_followers"?: boolean,"pages"?: number | null,"preview_cut_chapter_uid"?: string | null,"preview_cut_para_id"?: string | null,"preview_percent"?: number | null,"price_credits"?: number | null,"published_at"?: string | null,"published_by"?: string | null,"publisher"?: string | null,"readiness"?: number,"review_opened_at"?: string | null,"revision_no"?: number,"routed_at"?: string | null,"schedule_at"?: string | null,"screening"?: NonNullable<Json>,"sealed_generation"?: number | null,"sealed_work_version"?: number | null,"sent_back_note"?: string | null,"source_key"?: string | null,"source_sha256"?: string | null,"source_type"?: Database["public"]['Enums']["source_type"] | null,"staff_edit"?: Json | null,"status"?: Database["public"]['Enums']["revision_status"],"status_reason"?: string | null,"steps"?: NonNullable<Json>,"submitted_at"?: string | null,"updated_at"?: string,"uploaded_by"?: string | null,"words"?: number | null,"work_version"?: number
+                    "age_rating"?: string | null,"anchors_moved"?: Json | null,"arrangement"?: boolean,"artifact_prefix"?: string | null,"assigned_to"?: string | null,"base_revision_id"?: string | null,"book_id"?: string,"chapters_confirmed_at"?: string | null,"content_notes"?: (string)[],"converted_key"?: string | null,"converted_sha256"?: string | null,"cover_key"?: string | null,"cover_sha256"?: string | null,"created_at"?: string,"created_via"?: Database["public"]['Enums']["revision_origin"],"desk_claimed_by"?: string | null,"desk_lease_until"?: string | null,"desk_reason"?: string | null,"draft_step"?: Database["public"]['Enums']["draft_step"] | null,"due_at"?: string | null,"fast_lane"?: boolean,"file_bytes"?: number | null,"free_through_ord"?: number,"generation"?: number,"id"?: string,"isbn"?: string | null,"language"?: string | null,"last_activity_at"?: string | null,"late_alerted_at"?: string | null,"live_preview_percent"?: number | null,"manifest_key"?: string | null,"meta"?: NonNullable<Json>,"no_explicit"?: boolean,"notify_followers"?: boolean,"pages"?: number | null,"preview_cut_chapter_uid"?: string | null,"preview_cut_para_id"?: string | null,"preview_percent"?: number | null,"price_credits"?: number | null,"published_at"?: string | null,"published_by"?: string | null,"publisher"?: string | null,"readiness"?: number,"review_opened_at"?: string | null,"revision_no"?: number,"routed_at"?: string | null,"schedule_at"?: string | null,"screening"?: NonNullable<Json>,"sealed_generation"?: number | null,"sealed_work_version"?: number | null,"sent_back_note"?: string | null,"source_key"?: string | null,"source_sha256"?: string | null,"source_type"?: Database["public"]['Enums']["source_type"] | null,"staff_edit"?: Json | null,"status"?: Database["public"]['Enums']["revision_status"],"status_reason"?: string | null,"steps"?: NonNullable<Json>,"submitted_at"?: string | null,"updated_at"?: string,"uploaded_by"?: string | null,"words"?: number | null,"work_version"?: number
                   }
                   Relationships: [
                     {
@@ -1348,14 +1348,14 @@ isOneToOne: false
                   ]
                 },"books": {
                   Row: {
-                    "access_removed_at": string | null,"author_id": string,"claim_hold_at": string | null,"classic_from": string | null,"comments_count": number,"created_at": string,"current_revision_id": string | null,"description": string | null,"genres": (string)[],"id": string,"is_classic": boolean,"new_arrival_until": string | null,"preview_override_percent": number | null,"preview_override_reason": string | null,"price_override_credits": number | null,"price_override_reason": string | null,"reads_count": number,"status": Database["public"]['Enums']["book_status"],"subtitle": string | null,"tags": (string)[],"title": string,"unpublish_reason": Database["public"]['Enums']["unpublish_reason"] | null,"unpublished_at": string | null,"updated_at": string
+                    "access_removed_at": string | null,"author_id": string,"claim_hold_at": string | null,"classic_from": string | null,"comments_count": number,"created_at": string,"current_revision_id": string | null,"description": string | null,"genres": (string)[],"id": string,"is_classic": boolean,"is_free": boolean,"new_arrival_until": string | null,"original_author": string | null,"preview_override_percent": number | null,"preview_override_reason": string | null,"price_override_credits": number | null,"price_override_reason": string | null,"reads_count": number,"status": Database["public"]['Enums']["book_status"],"subtitle": string | null,"tags": (string)[],"title": string,"unpublish_reason": Database["public"]['Enums']["unpublish_reason"] | null,"unpublished_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "access_removed_at"?: string | null,"author_id": string,"claim_hold_at"?: string | null,"classic_from"?: string | null,"comments_count"?: number,"created_at"?: string,"current_revision_id"?: string | null,"description"?: string | null,"genres"?: (string)[],"id"?: string,"is_classic"?: boolean,"new_arrival_until"?: string | null,"preview_override_percent"?: number | null,"preview_override_reason"?: string | null,"price_override_credits"?: number | null,"price_override_reason"?: string | null,"reads_count"?: number,"status"?: Database["public"]['Enums']["book_status"],"subtitle"?: string | null,"tags"?: (string)[],"title": string,"unpublish_reason"?: Database["public"]['Enums']["unpublish_reason"] | null,"unpublished_at"?: string | null,"updated_at"?: string
+                    "access_removed_at"?: string | null,"author_id": string,"claim_hold_at"?: string | null,"classic_from"?: string | null,"comments_count"?: number,"created_at"?: string,"current_revision_id"?: string | null,"description"?: string | null,"genres"?: (string)[],"id"?: string,"is_classic"?: boolean,"is_free"?: boolean,"new_arrival_until"?: string | null,"original_author"?: string | null,"preview_override_percent"?: number | null,"preview_override_reason"?: string | null,"price_override_credits"?: number | null,"price_override_reason"?: string | null,"reads_count"?: number,"status"?: Database["public"]['Enums']["book_status"],"subtitle"?: string | null,"tags"?: (string)[],"title": string,"unpublish_reason"?: Database["public"]['Enums']["unpublish_reason"] | null,"unpublished_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "access_removed_at"?: string | null,"author_id"?: string,"claim_hold_at"?: string | null,"classic_from"?: string | null,"comments_count"?: number,"created_at"?: string,"current_revision_id"?: string | null,"description"?: string | null,"genres"?: (string)[],"id"?: string,"is_classic"?: boolean,"new_arrival_until"?: string | null,"preview_override_percent"?: number | null,"preview_override_reason"?: string | null,"price_override_credits"?: number | null,"price_override_reason"?: string | null,"reads_count"?: number,"status"?: Database["public"]['Enums']["book_status"],"subtitle"?: string | null,"tags"?: (string)[],"title"?: string,"unpublish_reason"?: Database["public"]['Enums']["unpublish_reason"] | null,"unpublished_at"?: string | null,"updated_at"?: string
+                    "access_removed_at"?: string | null,"author_id"?: string,"claim_hold_at"?: string | null,"classic_from"?: string | null,"comments_count"?: number,"created_at"?: string,"current_revision_id"?: string | null,"description"?: string | null,"genres"?: (string)[],"id"?: string,"is_classic"?: boolean,"is_free"?: boolean,"new_arrival_until"?: string | null,"original_author"?: string | null,"preview_override_percent"?: number | null,"preview_override_reason"?: string | null,"price_override_credits"?: number | null,"price_override_reason"?: string | null,"reads_count"?: number,"status"?: Database["public"]['Enums']["book_status"],"subtitle"?: string | null,"tags"?: (string)[],"title"?: string,"unpublish_reason"?: Database["public"]['Enums']["unpublish_reason"] | null,"unpublished_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -5721,7 +5721,7 @@ isOneToOne: false
                   ]
                 },"catalog_books": {
                   Row: {
-                    "author_avatar": string | null,"author_id": string,"author_name": string,"author_norm": string | null,"cover_key": string | null,"genre": string | null,"genres": (string)[],"id": string,"pages": number | null,"price_credits": number | null,"published_at": string | null,"subtitle": string | null,"title": string,"title_norm": string | null,"words": number | null,"_book_json": Json | null
+                    "author_avatar": string | null,"author_id": string,"author_name": string | null,"author_norm": string | null,"cover_key": string | null,"genre": string | null,"genres": (string)[],"id": string,"is_free": boolean | null,"pages": number | null,"price_credits": number | null,"published_at": string | null,"subtitle": string | null,"title": string,"title_norm": string | null,"words": number | null,"_book_json": Json | null
                   }
                   ComputedFields: "_book_json"
                   Relationships: [
@@ -5809,7 +5809,7 @@ isOneToOne: false
                   ]
                 },"search_catalog": {
                   Row: {
-                    "author_avatar": string | null,"author_id": string | null,"author_name": string | null,"author_norm": string | null,"coming_soon": boolean | null,"cover_key": string | null,"genre": string | null,"genres": (string)[] | null,"id": string | null,"pages": number | null,"price_credits": number | null,"published_at": string | null,"subtitle": string | null,"title": string | null,"title_norm": string | null,"words": number | null,"_book_json": Json | null
+                    "author_avatar": string | null,"author_id": string | null,"author_name": string | null,"author_norm": string | null,"coming_soon": boolean | null,"cover_key": string | null,"genre": string | null,"genres": (string)[] | null,"id": string | null,"is_free": boolean | null,"pages": number | null,"price_credits": number | null,"published_at": string | null,"subtitle": string | null,"title": string | null,"title_norm": string | null,"words": number | null,"_book_json": Json | null
                   }
                   ComputedFields: "_book_json"
                   Relationships: [
@@ -5823,6 +5823,9 @@ isOneToOne: false
                            },
 "_add_comment_base":
 { Args: { "p_body": string,"p_client_id": string,"p_parent": string,"p_post": string }; Returns: Json
+                           },
+"_after_arrangement":
+{ Args: { "p_book": string,"p_new": string,"p_old": string }; Returns: undefined
                            },
 "_agreement_version":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -5997,7 +6000,9 @@ isOneToOne: false
 "genres": (string)[],
 "id": string,
 "is_classic": boolean,
+"is_free": boolean,
 "new_arrival_until": string | null,
+"original_author": string | null,
 "preview_override_percent": number | null,
 "preview_override_reason": string | null,
 "price_override_credits": number | null,
@@ -6244,6 +6249,9 @@ isOneToOne: false
 "_is_active_staff":
 { Args: { "p_user": string }; Returns: boolean
                            },
+"_is_free":
+{ Args: { "p_book": string }; Returns: boolean
+                           },
 "_is_new_account":
 { Args: { "p_user": string }; Returns: boolean
                            },
@@ -6274,6 +6282,7 @@ isOneToOne: false
 { Args: { "p_rev": string }; Returns: {
               "age_rating": string | null,
 "anchors_moved": Json | null,
+"arrangement": boolean,
 "artifact_prefix": string | null,
 "assigned_to": string | null,
 "base_revision_id": string | null,
@@ -6556,6 +6565,7 @@ isOneToOne: false
 { Args: { "p_book": string,"p_user": string }; Returns: {
               "age_rating": string | null,
 "anchors_moved": Json | null,
+"arrangement": boolean,
 "artifact_prefix": string | null,
 "assigned_to": string | null,
 "base_revision_id": string | null,
@@ -6776,6 +6786,9 @@ isOneToOne: false
 "_set_content_state":
 { Args: { "p_id": string,"p_state": string,"p_type": Database["public"]['Enums']["report_content_type"] }; Returns: undefined
                            },
+"_set_free":
+{ Args: { "p_actor": string,"p_book": string,"p_on": boolean,"p_reason": string }; Returns: Json
+                           },
 "_settle_payout":
 { Args: { "p_payout": string,"p_reason": string,"p_status": Database["public"]['Enums']["payout_status"] }; Returns: boolean
                            },
@@ -6944,6 +6957,9 @@ isOneToOne: false
                            },
 "admin_book_stats":
 { Args: { "p_book": string }; Returns: Json
+                           },
+"admin_chapter_changes":
+{ Args: { "p_rev": string }; Returns: Json
                            },
 "admin_community_stats":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -7190,6 +7206,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"author_set_free":
+{ Args: { "p_book": string,"p_on": boolean }; Returns: Json
+                           },
 "author_stats_refresh":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -7329,6 +7348,9 @@ isOneToOne: false
                            },
 "clawback_purchase":
 { Args: { "p_credits"?: number,"p_end_sub"?: boolean,"p_reason": string,"p_transaction": string }; Returns: Json
+                           },
+"clear_shelf":
+{ Args: { "p_section": string }; Returns: undefined
                            },
 "clear_staff_signin_failures":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -8104,6 +8126,9 @@ isOneToOne: false
       } },
 "onboarding_step_ord":
 { Args: { "p_step": string }; Returns: number
+                           },
+"open_arrangement":
+{ Args: { "p_actor": string,"p_base": string,"p_book": string,"p_meta"?: Json,"p_result": Json,"p_rev": string }; Returns: Json
                            },
 "own_cover_key":
 { Args: { "p_rev": string,"p_user": string }; Returns: string
@@ -8996,6 +9021,9 @@ isOneToOne: false
                            },
 "staff_set_export_schedule":
 { Args: { "p_enabled": boolean,"p_kind": string }; Returns: undefined
+                           },
+"staff_set_free":
+{ Args: { "p_actor"?: string,"p_book": string,"p_on": boolean,"p_reason": string }; Returns: Json
                            },
 "staff_set_push_type":
 { Args: { "p_body"?: string,"p_enabled"?: boolean,"p_key": string,"p_title"?: string }; Returns: undefined
