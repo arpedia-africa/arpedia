@@ -213,9 +213,12 @@ export default function BookPage() {
               message: `${d.book.title}${d.book.author.name ? ` by ${d.book.author.name}` : ''}, on Arpedia`,
             }),
           onMore: () => setOverlay('more'),
+          // A classic shows who wrote it; their books here are the Classics list.
           onAuthor: () =>
-            router.push({ pathname: '/author/[id]', params: { id: d.book.author.id, source: 'book' } }),
-          onFollow: d.is_author ? undefined : () => follow.mutate(!d.following),
+            house
+              ? router.push({ pathname: '/see-all', params: { section: 'classics' } })
+              : router.push({ pathname: '/author/[id]', params: { id: d.book.author.id, source: 'book' } }),
+          onFollow: d.is_author || house ? undefined : () => follow.mutate(!d.following),
           onReviews: () => go('reviews'),
           onDiscussion: () => {
             if (!finished) track('discussion_locked_tapped', { percent: d.progress?.max_percent ?? 0 });
@@ -295,7 +298,8 @@ export default function BookPage() {
               setOverlay('tip');
             },
             onReport: () => setOverlay('report'),
-            flags: { ...flags, tips: flags.tips && !house },
+            free: d.is_free,
+            flags: { ...flags, gifts: flags.gifts && !d.is_free, tips: flags.tips && !house },
           })}
         />
       </Sheet>

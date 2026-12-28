@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Share, View } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { authorCount, authorRating, postTime, ratingLabel } from '@arpedia/core';
+import { authorCount, authorRating, postTime, priceLabel, ratingLabel } from '@arpedia/core';
 import { Btn, Callout, EmptyState, Screen, Sheet, Text, useTheme, useToast } from '@arpedia/ui';
 import { useIsHouseAuthor } from '@/lib/classics';
 import { coverUri } from '@/lib/cover';
@@ -194,7 +194,7 @@ export default function AuthorPage() {
         title: b.title,
         sub: [
           b.avg_rating != null ? `${ratingLabel(b.avg_rating)}★` : null,
-          b.price_credits != null ? `${n(b.price_credits)} credits` : null,
+          b.price_credits != null ? priceLabel(b.price_credits) : null,
         ]
           .filter(Boolean)
           .join(' · '),

@@ -10,6 +10,7 @@ import {
   paymentLine,
   type LibraryItem,
   type LibrarySort,
+  priceLabel,
 } from '@arpedia/core';
 import { Screen, Sheet, useTheme, useToast } from '@arpedia/ui';
 import { coverUri } from '@/lib/cover';
@@ -73,8 +74,9 @@ function stateLine(i: LibraryItem, shelf: AccountShelf): string | null {
   if (shelf === 'reading') return i.preview_ended ? 'Preview ended' : null;
   if (i.coming_soon_at) return `Out ${DATE.format(new Date(i.coming_soon_at))}`;
   if (i.gift_from_name) return `Gift from ${i.gift_from_name}`;
+  if (i.is_free) return 'Free to read';
   if (i.owns_book) return 'Unlocked';
-  return i.price_credits != null ? `${n(i.price_credits)} credits` : null;
+  return i.price_credits != null ? priceLabel(i.price_credits) : null;
 }
 
 /** The shelf a search result is on ("Reading", "Saved · Offline"). */

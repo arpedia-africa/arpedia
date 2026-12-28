@@ -13,6 +13,7 @@ import {
   useRevisionBook,
   useRevisionPreviewPages,
   useRevisionStatus,
+  useStepBack,
   type RevisionStatus,
 } from '../../../../features/11/submit';
 import { StepFoot, SubmitPreviewView } from '../../../../features/11/SubmitViews';
@@ -38,7 +39,10 @@ export default function SubmitPreview() {
   const [error, setError] = useState<string | null>(null);
   const d = status.data;
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(submitStep('chapters', rev)));
+  const back = () => {
+    if (!busy) router.replace(submitStep('chapters', rev));
+  };
+  useStepBack(back);
 
   const submit = async () => {
     if (!d) return;
@@ -85,7 +89,7 @@ export default function SubmitPreview() {
       </View>
     );
   } else {
-    const m = model(d);
+    const m = model(d, !!book.data?.books?.is_free);
     body = (
       <SubmitPreviewView
         pages={previewPages.data ?? null}
@@ -122,7 +126,7 @@ export default function SubmitPreview() {
   );
 }
 
-function model(d: RevisionStatus) {
+function model(d: RevisionStatus, free: boolean) {
   const price = d.price_credits ?? 0;
   const readiness = Math.max(0, Math.min(100, d.readiness ?? 0));
   const coverFlag = d.flags.find((f) => f.check_key.includes('cover'));
@@ -139,9 +143,9 @@ function model(d: RevisionStatus) {
     ],
     price: {
       k: `${num(d.words ?? 0)} words → ${num(d.pages ?? 0)} pages`,
-      v: `${num(price)} credits (₦${num(creditsToNaira(price))})`,
+      v: free ? 'Free to read' : `${num(price)} credits (₦${num(creditsToNaira(price))})`,
     },
-    earn: formatKobo(perReadEarningKobo(price)),
+    earn: free ? '₦0' : formatKobo(perReadEarningKobo(price)),
     blockers: blocking.length
       ? `Before you submit: ${blocking.map((f) => f.suggestion ?? f.message).join(' ')}`
       : null,

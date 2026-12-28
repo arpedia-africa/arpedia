@@ -38,7 +38,8 @@ function StepBand({
   sub,
   onBack,
 }: {
-  step: 1 | 2 | 3 | 4;
+  /** Null outside the five steps (the chapters of a live book). */
+  step: 1 | 2 | 3 | 4 | null;
   title: string;
   sub: string;
   onBack: () => void;
@@ -50,32 +51,36 @@ function StepBand({
       sub={sub}
       onBack={onBack}
       action={
-        <Text size={12} weight={700} color="onOrg" tabular oneLine style={{ lineHeight: s(12) * 1.4 }}>
-          {`Step ${step} of 5`}
-        </Text>
+        step ? (
+          <Text size={12} weight={700} color="onOrg" tabular oneLine style={{ lineHeight: s(12) * 1.4 }}>
+            {`Step ${step} of 5`}
+          </Text>
+        ) : undefined
       }
     >
       {/* .st-flow: 4px track, night fill = step / 5, margin-top 10 */}
-      <View
-        accessibilityRole="progressbar"
-        accessibilityValue={{ min: 1, max: 5, now: step }}
-        style={{
-          height: s(4),
-          borderRadius: s(4),
-          backgroundColor: 'rgba(26,17,0,0.18)',
-          overflow: 'hidden',
-          marginTop: s(10),
-        }}
-      >
+      {step ? (
         <View
+          accessibilityRole="progressbar"
+          accessibilityValue={{ min: 1, max: 5, now: step }}
           style={{
-            width: `${(step / 5) * 100}%`,
-            height: '100%',
+            height: s(4),
             borderRadius: s(4),
-            backgroundColor: c.night,
+            backgroundColor: 'rgba(26,17,0,0.18)',
+            overflow: 'hidden',
+            marginTop: s(10),
           }}
-        />
-      </View>
+        >
+          <View
+            style={{
+              width: `${(step / 5) * 100}%`,
+              height: '100%',
+              borderRadius: s(4),
+              backgroundColor: c.night,
+            }}
+          />
+        </View>
+      ) : null}
     </SubHero>
   );
 }
@@ -535,10 +540,10 @@ export function SubmitProcessingFoot({
 
 // ─── 3 · s-studio-chapters ──────────────────────────────────────────────────
 export interface ChapterRow {
-  ord: number;
-  title: string | null;
+  /** Stays with the chapter while it is moved. */
+  key: string;
+  title: string;
   words: number;
-  canMerge: boolean;
   /** Front matter (title page, copyright…): listed, not counted (flow 12 rule 7). */
   front?: boolean;
 }
@@ -568,8 +573,9 @@ export function SubmitChaptersView({
   totals,
   note,
   onRename,
-  onMerge,
+  onMore,
   onBack,
+  live,
 }: {
   sub: string;
   flags: { tone: CalloutTone; text: string }[];
@@ -577,14 +583,23 @@ export function SubmitChaptersView({
   /** `.t-xs.t-muted.t-center` under the list ("Showing 7 of 22…"); the app lists every chapter. */
   note?: string;
   totals: { words: string; pages: string; price: string };
-  onRename: (ord: number) => void;
-  onMerge: (ord: number) => void;
+  /** Both by place in the list. */
+  onRename: (at: number) => void;
+  /** Move, join, split or remove. */
+  onMore: (at: number) => void;
   onBack: () => void;
+  /** The chapters of a book readers already have. */
+  live?: boolean;
 }) {
   const { c, s, bw } = useTheme();
   return (
     <>
-      <StepBand step={3} title="Check your chapters" sub={sub} onBack={onBack} />
+      <StepBand
+        step={live ? null : 3}
+        title={live ? 'Edit chapters' : 'Check your chapters'}
+        sub={sub}
+        onBack={onBack}
+      />
       <View style={{ paddingTop: s(16), paddingHorizontal: s(16), paddingBottom: s(28), gap: s(16) }}>
         {flags.length ? (
           <View style={{ gap: s(8) }}>
@@ -598,7 +613,7 @@ export function SubmitChaptersView({
         <Card>
           {chapters.map((ch, i) => (
             <View
-              key={ch.ord}
+              key={ch.key}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -612,7 +627,7 @@ export function SubmitChaptersView({
               </Text>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text size={14.5} weight={600} ellipsis>
-                  {ch.title ?? 'No title'}
+                  {ch.title || 'No title'}
                 </Text>
                 <Text size={12} color="ink3" tabular oneLine>
                   {ch.front ? 'Not counted' : `${ch.words.toLocaleString('en-NG')} words`}
@@ -621,15 +636,13 @@ export function SubmitChaptersView({
               <StLink
                 label={ch.title ? 'Rename' : 'Add title'}
                 a11y={ch.title ? `Rename chapter ${i + 1}` : `Add a title to chapter ${i + 1}`}
-                onPress={() => onRename(ch.ord)}
+                onPress={() => onRename(i)}
               />
-              {ch.canMerge ? (
-                <StLink
-                  label="Merge up"
-                  a11y={`Merge chapter ${i + 1} into chapter ${i}`}
-                  onPress={() => onMerge(ch.ord)}
-                />
-              ) : null}
+              <StLink
+                label="More"
+                a11y={`Move, join, split or remove chapter ${i + 1}`}
+                onPress={() => onMore(i)}
+              />
             </View>
           ))}
         </Card>

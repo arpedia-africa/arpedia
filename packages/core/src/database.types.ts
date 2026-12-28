@@ -7192,6 +7192,9 @@ isOneToOne: false
 "audit_log_partitions":
 { Args: { "p_ahead"?: number }; Returns: number
                            },
+"author_draft_details":
+{ Args: { "p_meta": Json,"p_rev": string }; Returns: undefined
+                           },
 "author_in_good_standing":
 { Args: { "p_author": string }; Returns: boolean
                            },

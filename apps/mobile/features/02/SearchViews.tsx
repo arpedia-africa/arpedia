@@ -25,7 +25,7 @@ import {
   type CoverTone,
   type IconName,
 } from '@arpedia/ui';
-import { normalizeQuery } from '@arpedia/core';
+import { normalizeQuery, priceLabel } from '@arpedia/core';
 
 const n = (v: number) => v.toLocaleString('en-NG');
 
@@ -708,13 +708,24 @@ export function TopResultCard({
           {book.meta}
         </Text>
         <View style={{ marginTop: 'auto', paddingTop: s(10), alignItems: 'flex-start', gap: s(6) }}>
-          <Btn label="Read free preview" variant="p" size="sm" onPress={onPreview ?? open} />
-          <Text size={12.5} color="ink2" oneLine>
-            {'or unlock for '}
-            <Text size={12.5} weight={700}>
-              {`${n(book.credits)} credits`}
+          <Btn
+            label={book.credits > 0 ? 'Read free preview' : 'Read'}
+            variant="p"
+            size="sm"
+            onPress={onPreview ?? open}
+          />
+          {book.credits > 0 ? (
+            <Text size={12.5} color="ink2" oneLine>
+              {'or unlock for '}
+              <Text size={12.5} weight={700}>
+                {priceLabel(book.credits)}
+              </Text>
             </Text>
-          </Text>
+          ) : (
+            <Text size={12.5} color="ink2" oneLine>
+              Free to read
+            </Text>
+          )}
         </View>
       </View>
     </Press>
@@ -856,7 +867,7 @@ export function ResultList({
             <View style={{ alignSelf: 'center' }}>
               <Pill
                 tone={it.comingSoon ? 'brand' : 'grey'}
-                label={it.comingSoon ? 'Coming soon' : `${n(it.credits)} cr`}
+                label={it.comingSoon ? 'Coming soon' : priceLabel(it.credits, true)}
               />
             </View>
           ) : (

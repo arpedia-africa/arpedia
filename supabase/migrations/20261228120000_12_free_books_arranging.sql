@@ -1780,6 +1780,108 @@ end $$;
 revoke all on function public.clear_shelf(uuid) from public, anon;
 grant execute on function public.clear_shelf(uuid) to authenticated, service_role;
 
+-- ─── Going back a step while uploading (flow 11 rule 17) ─────────────────────
+-- The author corrects a draft's title, subtitle, genres and description without sending the file
+-- again. Like the details of a new upload, they reach a live book only when the update is published.
+create function public.author_draft_details(p_rev uuid, p_meta jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_user uuid := public._uid();
+  v_rev public.book_revisions;
+  v_book public.books;
+  v_meta jsonb;
+begin
+  v_rev := public._lock_revision(p_rev);
+  select * into v_book from public.books where id = v_rev.book_id for update;
+  if v_user is null or v_book.author_id <> v_user or public._author_state(v_user) <> 'active' then
+    perform public._raise('not_found');
+  end if;
+  if v_rev.status <> 'draft' or coalesce(v_rev.draft_step, 'upload') not in ('chapters', 'preview') then
+    raise exception 'author_draft_details: this book was already sent' using errcode = 'check_violation';
+  end if;
+  select coalesce(jsonb_object_agg(key, case when jsonb_typeof(value) = 'string'
+                                             then to_jsonb(btrim(value #>> '{}')) else value end), '{}')
+  into v_meta from jsonb_each(coalesce(p_meta, '{}')) where key in ('title', 'subtitle', 'description', 'genres');
+  if coalesce(v_meta ->> 'title', 'x') = '' or length(v_meta ->> 'title') > 200
+     or length(v_meta ->> 'subtitle') > 200 or length(v_meta ->> 'description') > 5000
+     or (v_meta ? 'genres' and (jsonb_typeof(v_meta -> 'genres') <> 'array'
+                                or jsonb_array_length(v_meta -> 'genres') not between 1 and 5)) then
+    raise exception 'author_draft_details: bad details' using errcode = 'invalid_parameter_value';
+  end if;
+  update public.book_revisions set meta = coalesce(meta, '{}') || v_meta where id = p_rev;
+  -- A book nobody has read yet takes them at once, so My books shows the new title.
+  if v_book.current_revision_id is null then
+    update public.books set
+      title = coalesce(v_meta ->> 'title', title),
+      subtitle = coalesce(v_meta ->> 'subtitle', subtitle),
+      description = coalesce(v_meta ->> 'description', description),
+      genres = case when v_meta ? 'genres'
+                    then (select array_agg(g) from jsonb_array_elements_text(v_meta -> 'genres') g) else genres end
+    where id = v_book.id;
+  end if;
+end $$;
+revoke all on function public.author_draft_details(uuid, jsonb) from public, anon;
+grant execute on function public.author_draft_details(uuid, jsonb) to authenticated, service_role;
+
+-- staff_set_cover, now also for the author of a draft.
+create or replace function public.staff_set_cover(p_rev uuid, p_upload uuid, p_cover jsonb, p_note text default null,
+                                       p_actor uuid default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid;
+  v_rev public.book_revisions;
+  v_key text := format('src/%s/cover', p_upload);
+  v_title text;
+  v_score int;
+begin
+  perform public._require_service('staff_set_cover');
+  v_rev := public._lock_revision(p_rev);
+  -- The author, while the upload is still theirs to finish in Studio; else a Publisher.
+  if v_rev.status = 'draft' and p_actor = (select author_id from public.books where id = v_rev.book_id)
+     and public._author_state(p_actor) = 'active' then
+    v_uid := p_actor;
+  else
+    v_uid := public._actor(p_actor, array['publisher']::public.staff_role[], 'staff_set_cover');
+  end if;
+  if v_rev.status = 'processing' then
+    raise exception 'staff_set_cover: this book is still being processed' using errcode = 'check_violation';
+  end if;
+  if v_rev.status not in ('draft', 'with_desk', 'needs_fixes', 'ready_for_review')
+     or (v_rev.status = 'draft' and coalesce(v_rev.draft_step, 'upload') not in ('chapters', 'preview')) then
+    raise exception 'staff_set_cover: this revision cannot take a new cover' using errcode = 'check_violation';
+  end if;
+  if p_upload is null or nullif(p_cover ->> 'sha256', '') is null then
+    raise exception 'staff_set_cover: the new cover has not arrived' using errcode = 'invalid_parameter_value';
+  end if;
+  if exists (select 1 from public.book_revisions where id = p_upload or cover_key = v_key) then
+    raise exception 'staff_set_cover: this cover was already saved' using errcode = 'unique_violation';
+  end if;
+
+  update public.book_revisions set cover_key = v_key, cover_sha256 = p_cover ->> 'sha256' where id = p_rev;
+
+  -- The old cover's flags go with it; the new one brings its own.
+  update public.book_flags set status = 'fixed', fixed_by = v_uid
+   where revision_id = p_rev and status = 'open' and check_key in ('cover_too_small', 'cover_aspect');
+  perform public._insert_flags(p_rev, p_cover -> 'flags', 'worker');
+  -- An update already compared with the live revision; one not sealed yet is compared at its seal.
+  update public.revision_diffs d
+     set cover_changed = (p_cover ->> 'sha256') is distinct from b.cover_sha256
+    from public.book_revisions b
+   where d.revision_id = p_rev and b.id = d.base_revision_id;
+  v_score := public._rescore(p_rev);
+
+  select title into v_title from public.books where id = v_rev.book_id;
+  perform public._audit(v_uid, 'books', 'book.set_cover', 'book_revision', p_rev::text, v_title,
+    format('%s the cover of revision %s', case when v_rev.cover_sha256 is null then 'Added' else 'Replaced' end,
+           v_rev.revision_no),
+    jsonb_build_object('cover_key', v_rev.cover_key, 'cover_sha256', v_rev.cover_sha256),
+    jsonb_build_object('cover_key', v_key, 'cover_sha256', p_cover ->> 'sha256'),
+    nullif(trim(p_note), ''));
+
+  return jsonb_build_object('book_id', v_rev.book_id, 'revision_id', p_rev, 'revision_no', v_rev.revision_no,
+                            'status', v_rev.status, 'cover_key', v_key, 'readiness', v_score);
+end $$;
+
 revoke all on function public._set_free(uuid, boolean, uuid, text), public.author_set_free(uuid, boolean),
   public.staff_set_free(uuid, boolean, text, uuid), public.admin_chapter_changes(uuid),
   public.open_arrangement(uuid, uuid, uuid, uuid, jsonb, jsonb) from public, anon, authenticated;

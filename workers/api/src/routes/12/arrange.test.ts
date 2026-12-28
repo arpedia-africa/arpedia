@@ -94,7 +94,12 @@ beforeEach(() => {
   }));
 });
 
-const drop = { edits: [{ op: 'remove', ord: 3 }, { op: 'remove', ord: 0 }] };
+const drop = {
+  edits: [
+    { op: 'remove', ord: 3 },
+    { op: 'remove', ord: 0 },
+  ],
+};
 
 describe('POST /v1/books/arrange', () => {
   it('keeps the changes on a copy; the live book’s files stay as they are', async () => {
@@ -128,7 +133,9 @@ describe('POST /v1/books/arrange', () => {
     user = STAFF;
     expect((await post(drop)).status).toBe(404);
     user = AUTHOR;
-    expect((await post({ ...drop, base_revision_id: '0a1b2c3d-0000-4000-d000-000000000009' })).status).toBe(409);
+    expect((await post({ ...drop, base_revision_id: '0a1b2c3d-0000-4000-d000-000000000009' })).status).toBe(
+      409,
+    );
     expect((await post({})).status).toBe(400);
     expect((await post({ edits: [{ op: 'move', ord: 0, to: 9 }] })).status).toBe(400);
     expect((await post({ edits: [{ op: 'erase', ord: 0 }] })).status).toBe(400);

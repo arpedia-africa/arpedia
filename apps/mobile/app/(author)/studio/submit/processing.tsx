@@ -9,6 +9,7 @@ import { deviceRamMb, loadJob, runJob, type ConvertOutcome } from '../../../../f
 import { STUDIO_BOOKS } from '../../../../features/11/studio';
 import {
   isChaptersReady,
+  submitDetails,
   SubmitError,
   submitStep,
   useRevisionBook,
@@ -140,7 +141,8 @@ export default function SubmitProcessing() {
               ? { tone: 'err', text: 'Couldn’t check on your book. We’ll keep trying.' }
               : view.callout
         }
-        onBack={leave}
+        // Once the chapters are found, step 1 opens again with the draft's own file and details.
+        onBack={ready ? () => router.replace(submitDetails(rev)) : leave}
       />
     </Screen>
   );

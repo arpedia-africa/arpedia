@@ -29,6 +29,30 @@ export interface OutlineChapter {
   paras: OutlinePara[];
 }
 
+/** The parts of a book's working copy (packages/convert `WorkCopy`) that a chapter list needs. */
+export interface OutlineSource {
+  chapters: {
+    title: string;
+    front?: string | boolean | null;
+    words: number;
+    blocks: { text: string; words: number; sceneBreak?: boolean; images?: unknown[] }[];
+  }[];
+  anchors: { uids: string[] };
+}
+
+/** The chapter list to arrange, from a book's working copy. */
+export const chapterOutline = (work: OutlineSource): OutlineChapter[] =>
+  work.chapters.map((c, i) => ({
+    key: work.anchors.uids[i] ?? String(i),
+    title: c.title.trim(),
+    front: !!c.front,
+    words: c.words,
+    paras: c.blocks.map((b) => ({
+      text: b.sceneBreak ? '* * *' : b.text.trim() || (b.images?.length ? '[Picture]' : ''),
+      words: b.words,
+    })),
+  }));
+
 const words = (paras: OutlinePara[]) => paras.reduce((n, p) => n + p.words, 0);
 
 /** The list after one edit, or null when the edit can't be made (the same limits as `applyEdits`). */

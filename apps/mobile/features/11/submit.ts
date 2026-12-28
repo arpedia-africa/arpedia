@@ -1,15 +1,22 @@
+import { useCallback, useRef } from 'react';
+import { BackHandler } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
+import { File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { useQuery } from '@tanstack/react-query';
-import type { Href } from 'expo-router';
+import { useFocusEffect, type Href } from 'expo-router';
 import {
+  chapterOutline,
   linkUsable,
   samplePreviewPages,
   sameUploadTitle,
+  type ChapterEdit,
+  type OutlineSource,
   type PreviewPageSample,
   type SampleWork,
 } from '@arpedia/core';
+import { ownCoverUri } from '@/lib/cover';
 import { supabase } from '@/lib/supabase';
 import { isNetworkError } from '../01/session';
 import type { SourceType, SubmitValues } from './SubmitViews';
@@ -24,6 +31,26 @@ const api = process.env.EXPO_PUBLIC_API_URL ?? '';
 export const SUBMIT = '/studio/submit' as Href;
 export const submitStep = (step: 'processing' | 'chapters' | 'preview' | 'done', rev: string) =>
   `/studio/submit/${step}?rev=${rev}` as Href;
+/** Step 1 again for a draft whose chapters were found: its file, cover and details as they stand. */
+export const submitDetails = (rev: string) => `/studio/submit?rev=${rev}` as Href;
+/** The chapters of a live book (`rev` is the one readers have). */
+export const editChapters = (book: string, rev: string) =>
+  `/studio/submit/chapters?book=${book}&rev=${rev}` as Href;
+
+/** Android's back button does what the screen's own Back does. */
+export function useStepBack(back: () => void) {
+  const ref = useRef(back);
+  ref.current = back;
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        ref.current();
+        return true;
+      });
+      return () => sub.remove();
+    }, []),
+  );
+}
 
 const MB = 1024 * 1024;
 export const SOURCE_LIMIT: Record<SourceType, number> = { docx: 50 * MB, epub: 50 * MB, pdf: 100 * MB };
@@ -70,6 +97,10 @@ function plainError(e: string | undefined) {
   if (!e) return 'Something went wrong. Try again.';
   if (/still open/.test(e)) return 'This book already has an upload in progress. Finish or replace it first.';
   if (/not an author/.test(e)) return 'Only approved authors can submit books.';
+  if (/another revision/.test(e)) return 'This book already has an update in progress. Finish it first.';
+  if (/changed meanwhile/.test(e)) return 'This book was updated meanwhile. Go back and open it again.';
+  if (/already s(ent|ubmitted)|not ready to confirm/.test(e))
+    return 'This book was already sent. See My books.';
   if (/closed/.test(e)) return 'This book can’t be updated. See My books for why.';
   if (/^[A-Z]/.test(e) && !e.includes(':')) return e; // already written for people
   return 'Something went wrong. Try again.';
@@ -354,38 +385,37 @@ export function useRevisionStatus(rev: string | undefined) {
 export const isChaptersReady = (d: Pick<RevisionStatus, 'status' | 'draft_step'>) =>
   d.status === 'draft' && (d.draft_step === 'chapters' || d.draft_step === 'preview');
 
-export interface RevisionChapter {
-  ord: number;
-  kind: string;
-  title: string;
-  words: number;
-  front: string | null;
+/** The working copy behind a short-lived link the Worker signs for the book's author. */
+async function workCopy<T>(rev: string): Promise<T> {
+  const link = await call<{ book_url: string }>('/preview-url', { revision_id: rev });
+  const res = await fetch(link.book_url);
+  if (!res.ok) throw new SubmitError('Couldn’t load your book.');
+  return (await res.json()) as T;
 }
 
-export function useRevisionChapters(rev: string | undefined, enabled: boolean) {
+/**
+ * Every chapter with its paragraphs, to arrange. Edits are places in this exact list, so it is never
+ * fetched again behind the screen; saving drops it.
+ */
+export function useRevisionOutline(rev: string | undefined, enabled: boolean) {
   return useQuery({
-    queryKey: ['revision-chapters', rev],
+    queryKey: ['revision-outline', rev],
     enabled: !!rev && enabled,
     retry,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('chapters')
-        .select('ord, kind, title, words, front')
-        .eq('revision_id', rev!)
-        .order('ord');
-      if (error) throw error;
-      return data as RevisionChapter[];
-    },
+    staleTime: Infinity,
+    queryFn: async () => chapterOutline(await workCopy<OutlineSource>(rev!)),
   });
 }
-
-export type ChapterEdit = { op: 'rename'; ord: number; title: string } | { op: 'merge_up'; ord: number };
 
 export const confirmChapters = (rev: string, edits: ChapterEdit[]) =>
   call<{ words: number; pages: number; price_credits: number; readiness: number }>('/confirm', {
     revision_id: rev,
     edits,
   });
+
+/** Changed chapters of a live book: a new draft to preview and send; readers keep the live one. */
+export const arrangeLive = (book: string, rev: string, edits: ChapterEdit[]) =>
+  call<{ revision_id: string }>('/arrange', { book_id: book, base_revision_id: rev, edits });
 
 export const submitRevision = (rev: string) => call<{ status: string }>('/submit', { revision_id: rev });
 
@@ -400,16 +430,52 @@ export function useRevisionPreviewPages(rev: string | undefined, enabled: boolea
     enabled: !!rev && enabled,
     retry,
     staleTime: 5 * 60_000,
-    queryFn: async (): Promise<PreviewPageSample[]> => {
-      const link = await call<{ book_url: string }>('/preview-url', { revision_id: rev });
-      const res = await fetch(link.book_url);
-      if (!res.ok) throw new SubmitError('Couldn’t load your pages.');
-      return samplePreviewPages((await res.json()) as SampleWork);
-    },
+    queryFn: async (): Promise<PreviewPageSample[]> => samplePreviewPages(await workCopy<SampleWork>(rev!)),
   });
 }
 
-/** The book a revision belongs to (title for the bands). */
+/** Step 1 again: the draft's title, subtitle, genres and description, without sending the file again. */
+export async function saveDraftDetails(rev: string, v: SubmitValues) {
+  const { error } = await supabase.rpc('author_draft_details', {
+    p_rev: rev,
+    p_meta: {
+      title: v.title.trim(),
+      subtitle: v.subtitle.trim(),
+      description: v.description.trim(),
+      genres: v.genres,
+    },
+  });
+  if (error)
+    throw new SubmitError(
+      isNetworkError(error) ? 'You’re offline. Connect to save your changes.' : plainError(error.message),
+    );
+}
+
+/** Step 1 again: another cover for a draft, keeping its file and chapters. */
+export async function saveDraftCover(rev: string, cover: PickedFile) {
+  const t = await call<{ cover_token: string; upload: string }>('/staff-edit/cover', { revision_id: rev });
+  await putBytes(t.upload, await (await fetch(cover.uri)).arrayBuffer(), cover.type);
+  await call('/staff-edit/set-cover', { revision_id: rev, cover_token: t.cover_token });
+}
+
+/** The draft's cover as uploaded, on the phone, to send again beside a new manuscript. */
+export async function draftCoverFile(coverKey: string): Promise<PickedFile> {
+  const url = ownCoverUri(coverKey)?.replace(/\?.*$/, '');
+  try {
+    const res = await fetch(url!, { headers: await authHeader() });
+    if (!res.ok) throw new Error(String(res.status));
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const type = bytes[0] === 0x89 ? 'image/png' : 'image/jpeg';
+    const f = new File(Paths.cache, 'draft-cover');
+    f.create({ overwrite: true });
+    f.write(bytes);
+    return { uri: f.uri, name: 'Your cover', size: bytes.byteLength, type };
+  } catch {
+    throw new SubmitError('Couldn’t get your cover ready. Check your connection, or choose the cover again.');
+  }
+}
+
+/** The book a revision belongs to (title for the bands), and what step 1 needs to open again. */
 export function useRevisionBook(rev: string | undefined) {
   return useQuery({
     queryKey: ['revision-book', rev],
@@ -418,7 +484,9 @@ export function useRevisionBook(rev: string | undefined) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('book_revisions')
-        .select('id, source_type, submitted_at, revision_no, books ( id, title )')
+        .select(
+          'id, book_id, source_type, submitted_at, revision_no, status, arrangement, cover_key, meta, books!book_revisions_book_id_fkey ( id, title, subtitle, description, genres, is_free )',
+        )
         .eq('id', rev!)
         .single();
       if (error) throw error;

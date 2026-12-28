@@ -1,7 +1,7 @@
 -- Free books, original author names, one-Publisher classics, arranging a live book, findable authors.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(66);
+select plan(73);
 
 create function pg_temp.id(p text, n int) returns uuid language sql immutable as $$
   select ('12f00000-0000-4000-' || p || '000-00000000000' || n)::uuid
@@ -287,6 +287,31 @@ select public.clear_shelf((select id from public.home_sections where key = 'auth
 select pg_temp.as_owner();
 select is((select count(*)::int from public.shelf_items i join public.home_sections h on h.id = i.section_id
            where h.key = 'authors'), 0, 'a Publisher clears every pick');
+
+-- ─── Going back a step while uploading ──────────────────────────────────────
+select pg_temp.as_owner();
+insert into public.books (id, author_id, title, genres) values (pg_temp.id('c', 7), pg_temp.id('a', 1), 'Frist Draft', '{Fiction}');
+insert into public.book_revisions (id, book_id, revision_no, status, draft_step, source_type, uploaded_by, meta)
+values (pg_temp.id('d', 9), pg_temp.id('c', 7), 1, 'draft', 'preview', 'docx', pg_temp.id('a', 1), '{"title": "Frist Draft", "language": "en"}');
+select pg_temp.as_user(9, 'aal1');
+select throws_ok($$select public.author_draft_details(pg_temp.id('d', 9), '{"title": "Mine"}')$$, 'P0001', 'not_found',
+  'only the author changes a draft''s details');
+select pg_temp.as_user(1, 'aal1');
+select throws_ok($$select public.author_draft_details(pg_temp.id('d', 9), '{"title": " "}')$$, '22023', null, 'a title is needed');
+select lives_ok($$select public.author_draft_details(pg_temp.id('d', 9),
+  '{"title": " First Draft ", "genres": ["Romance", "History"], "original_author": "X"}')$$, 'the author corrects the details');
+select throws_ok($$select public.author_draft_details(pg_temp.id('d', 6), '{"title": "Late"}')$$, '23514', null,
+  'not once the book was sent');
+select pg_temp.as_owner();
+select is((select row(b.title, b.genres, b.original_author, r.meta)::text from public.books b join public.book_revisions r on r.book_id = b.id
+           where r.id = pg_temp.id('d', 9)),
+  row('First Draft'::text, '{Romance,History}'::text[], null::text,
+      '{"title": "First Draft", "genres": ["Romance", "History"], "language": "en"}'::jsonb)::text, 'on the draft and the unpublished book');
+select pg_temp.as_service();
+select is(public.staff_set_cover(pg_temp.id('d', 9), 'b7000000-0000-4000-8000-000000000001', '{"sha256": "ab", "flags": []}', null,
+  pg_temp.id('a', 1)) ->> 'status', 'draft', 'the author swaps the cover of a draft');
+select throws_ok($$select public.staff_set_cover(pg_temp.id('d', 9), 'b7000000-0000-4000-8000-000000000002',
+  '{"sha256": "ab", "flags": []}', null, pg_temp.id('a', 9))$$, '42501', null, 'another reader can''t');
 
 select * from finish();
 rollback;

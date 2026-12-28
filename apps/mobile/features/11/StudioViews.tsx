@@ -17,6 +17,7 @@ import {
   Section,
   Skeleton,
   Text,
+  Toggle,
   useTheme,
   type CoverTone,
   type KeyValueRow,
@@ -398,6 +399,10 @@ export interface StudioBookModel {
   action: string | null;
   /** Flow 14 rule 31: a claim staff sent to the author, with its answer button. */
   claim?: { text: string; action: string } | null;
+  /** A live book with no update open: its chapters can be edited. */
+  editable?: boolean;
+  /** The Free to read switch (rule 26); null where it doesn't apply. */
+  free?: boolean | null;
 }
 
 const PILL: Record<StudioBookStatus, PillTone> = {
@@ -417,10 +422,14 @@ function BookCard({
   b,
   onAction,
   onClaim,
+  onEdit,
+  onFree,
 }: {
   b: StudioBookModel;
   onAction: (b: StudioBookModel) => void;
   onClaim?: (b: StudioBookModel) => void;
+  onEdit?: (b: StudioBookModel) => void;
+  onFree?: (b: StudioBookModel) => void;
 }) {
   const { s } = useTheme();
   const appeal = b.status === 'taken_down' || b.status === 'rejected';
@@ -464,9 +473,20 @@ function BookCard({
           ) : null}
           {b.action && appeal ? (
             <Link label={b.action} onPress={() => onAction(b)} />
-          ) : b.action ? (
-            <View style={{ flexDirection: 'row' }}>
-              <Btn label={b.action} variant="s" size="sm" onPress={() => onAction(b)} />
+          ) : b.action || b.editable ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: s(8) }}>
+              {b.editable && onEdit ? (
+                <Btn label="Edit chapters" variant="s" size="sm" onPress={() => onEdit(b)} />
+              ) : null}
+              {b.action ? <Btn label={b.action} variant="s" size="sm" onPress={() => onAction(b)} /> : null}
+            </View>
+          ) : null}
+          {b.free != null && onFree ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: s(12), minHeight: s(44) }}>
+              <Text size={13.5} weight={600} oneLine style={{ flex: 1 }}>
+                Free to read
+              </Text>
+              <Toggle value={b.free} onChange={() => onFree(b)} label={`Free to read, ${b.title}`} />
             </View>
           ) : null}
         </View>
@@ -483,6 +503,8 @@ export function StudioBooksView({
   onSubmit,
   onAction,
   onClaim,
+  onEdit,
+  onFree,
   onRetry,
   canSubmit = true,
 }: {
@@ -493,6 +515,10 @@ export function StudioBooksView({
   onSubmit: () => void;
   onAction: (b: StudioBookModel) => void;
   onClaim?: (b: StudioBookModel) => void;
+  /** Edit chapters of a live book. */
+  onEdit?: (b: StudioBookModel) => void;
+  /** Free to read, on or off: asks first. */
+  onFree?: (b: StudioBookModel) => void;
   onRetry: () => void;
   canSubmit?: boolean;
 }) {
@@ -537,7 +563,14 @@ export function StudioBooksView({
       ) : (
         <View style={{ paddingTop: s(16), paddingHorizontal: s(16), paddingBottom: s(28), gap: s(12) }}>
           {books.map((b) => (
-            <BookCard key={b.id} b={b} onAction={onAction} onClaim={onClaim} />
+            <BookCard
+              key={b.id}
+              b={b}
+              onAction={onAction}
+              onClaim={onClaim}
+              onEdit={onEdit}
+              onFree={onFree}
+            />
           ))}
         </View>
       )}

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import type { OutlineChapter } from '@arpedia/core';
+import { chapterOutline } from '@arpedia/core';
 import { serverSupabase } from '@/lib/supabase/server';
 import { BookCover } from '../../cover';
 import { FILE_TYPE, reviewHref } from '../../shared';
@@ -117,17 +117,6 @@ export default async function ChaptersPage({
       href: `/books/${bookId}`,
       label: 'Back to the book',
     });
-  const outline: OutlineChapter[] = copy.work.chapters.map((c, i) => ({
-    key: copy.work.anchors.uids[i] ?? String(i),
-    title: c.title,
-    front: !!c.front,
-    words: c.words,
-    paras: c.blocks.map(b => ({
-      text: b.sceneBreak ? '* * *' : b.text.trim() || (b.images?.length ? '[Picture]' : ''),
-      words: b.words,
-    })),
-  }));
-
   return (
     <ArrangeChapters
       key={rev.id}
@@ -139,7 +128,7 @@ export default async function ChaptersPage({
       live={!draft}
       liveNo={live?.revision_no ?? null}
       revisionNo={draft ? rev.revision_no : revs[0]!.revision_no + 1}
-      chapters={outline}
+      chapters={chapterOutline(copy.work)}
       flags={(draft ? (flags ?? []) : []).map(f => ({ id: f.id, message: f.message, blocking: f.blocking }))}
     />
   );

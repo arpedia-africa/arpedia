@@ -68,6 +68,8 @@ export interface BookPageModel {
     | { kind: 'rest'; paid: number; price: number; left: number; balance: number }
     | null;
   owned: boolean;
+  /** Free to read, so there is nothing to unlock. */
+  free?: boolean;
   description: string;
   tags: string[];
   reviewCount: number;
@@ -457,9 +459,9 @@ function Actions({ m, a }: { m: BookPageModel; a: BookPageActions }) {
   return (
     <View style={{ gap: s(10), paddingTop: s(18), paddingHorizontal: s(16) }}>
       <Btn label={m.mainLabel} block onPress={a.onMain} disabled={a.mainOff} />
-      {m.owned ? (
+      {m.owned || m.free ? (
         <View style={{ alignItems: 'center' }}>
-          <Pill label="Unlocked" tone="ok" />
+          <Pill label={m.free ? 'Free to read' : 'Unlocked'} tone="ok" />
         </View>
       ) : null}
       {b?.kind === 'options' ? (
