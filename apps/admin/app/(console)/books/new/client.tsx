@@ -108,13 +108,27 @@ export function Drop({
   );
 }
 
-/** Upload a book (s-book-new, rule 51). */
-export function NewBookForm({ q, authors, genres }: { q: string; authors: Author[]; genres: string[] }) {
+/**
+ * Upload a book (s-book-new, rule 51). With `classic` (the Arpedia account) it uploads to Arpedia
+ * Classics: the original author's name takes the place of picking an author.
+ */
+export function NewBookForm({
+  q,
+  authors,
+  genres,
+  classic,
+}: {
+  q: string;
+  authors: Author[];
+  genres: string[];
+  classic?: Author;
+}) {
   const router = useRouter();
   const [toast, show] = useToast();
   const [pending, start] = useTransition();
   const [search, setSearch] = useState(q);
-  const [author, setAuthor] = useState<Author | null>(null);
+  const [author, setAuthor] = useState<Author | null>(classic ?? null);
+  const [originalAuthor, setOriginalAuthor] = useState('');
   const [title, setTitle] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [cover, setCover] = useState<File | null>(null);
@@ -129,10 +143,10 @@ export function NewBookForm({ q, authors, genres }: { q: string; authors: Author
   const started = useRef<Started | null>(null);
 
   useEffect(() => {
-    if (search === q) return;
+    if (classic || search === q) return;
     const t = setTimeout(() => router.replace(`/books/new${search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ''}`, { scroll: false }), 250);
     return () => clearTimeout(t);
-  }, [search, q, router]);
+  }, [classic, search, q, router]);
 
   const rows = author && !authors.some(a => a.id === author.id) ? [author, ...authors] : authors;
   const first = author?.name.split(' ')[0] ?? 'The author';
@@ -151,10 +165,13 @@ export function NewBookForm({ q, authors, genres }: { q: string; authors: Author
 
   const upload = () => {
     if (!author) return show('Pick the author first.');
+    if (classic && !originalAuthor.trim()) return show('Add the original author.');
     if (!title.trim()) return show('Add the book title.');
+    if (classic && !picked.length) return show('Pick at least one genre.');
     if (!file) return show('Choose the manuscript file.');
     if (!cover) return show('Choose the cover image.');
-    if (!rights) return show('Confirm the author holds the rights.');
+    if (!rights)
+      return show(classic ? 'Confirm the book is free to publish.' : 'Confirm the author holds the rights.');
     const sourceType = typeOf(file)!;
     start(async () => {
       let s = started.current;
@@ -168,6 +185,7 @@ export function NewBookForm({ q, authors, genres }: { q: string; authors: Author
           genres: picked,
           language,
           age,
+          ...(classic ? { originalAuthor } : {}),
         });
         if (!r.ok) return show(r.error);
         s = started.current = r.data;
@@ -181,7 +199,8 @@ export function NewBookForm({ q, authors, genres }: { q: string; authors: Author
       if (ok.includes(false)) return show("The upload didn't finish. Check your connection and press Upload book again.");
       const f = await finishUpload(s.revision_id, sourceType === 'epub');
       if (!f.ok) return show(f.error);
-      router.push(`/books/processing?added=${s.revision_id}`);
+      // A classic has no author in Studio, so the next step is here: its chapters.
+      router.push(classic ? `/books/${s.book_id}/chapters` : `/books/processing?added=${s.revision_id}`);
     });
   };
 
@@ -191,13 +210,15 @@ export function NewBookForm({ q, authors, genres }: { q: string; authors: Author
         <div className="crumbs">
           <Link href="/books">Books</Link>
           <Icon name="chev" size="s" />
-          <span>New book</span>
+          <span>{classic ? 'New classic' : 'New book'}</span>
         </div>
         <div className="ph__row">
           <div className="ph__title">
-            <h1>Upload a book</h1>
+            <h1>{classic ? 'Upload a classic' : 'Upload a book'}</h1>
             <div className="ph__meta">
-              <span>On behalf of an author, logged against your name</span>
+              <span>
+                {classic ? 'Free to read in Arpedia Classics, logged against your name' : 'On behalf of an author, logged against your name'}
+              </span>
             </div>
           </div>
           <div className="ph__acts">
@@ -212,6 +233,7 @@ export function NewBookForm({ q, authors, genres }: { q: string; authors: Author
       </div>
       <div className="page">
         <div className="stack s20" style={{ maxWidth: 820 }}>
+          {!classic && (
           <div className="panel">
             <div className="panel__head">
               <h2>Author</h2>
@@ -274,6 +296,7 @@ export function NewBookForm({ q, authors, genres }: { q: string; authors: Author
               </div>
             </div>
           </div>
+          )}
           <div className="panel">
             <div className="panel__head">
               <h2>Book</h2>
@@ -293,6 +316,22 @@ export function NewBookForm({ q, authors, genres }: { q: string; authors: Author
                     />
                   </div>
                 </div>
+                {classic && (
+                  <div className="f full">
+                    <label htmlFor="nb-orig">Original author</label>
+                    <div className="inp">
+                      <input
+                        id="nb-orig"
+                        value={originalAuthor}
+                        maxLength={120}
+                        aria-label="Original author"
+                        placeholder="Who wrote the book"
+                        onChange={e => setOriginalAuthor(e.target.value)}
+                      />
+                    </div>
+                    <span className="hint">Readers see this name on the book. Leave “By” out of the title.</span>
+                  </div>
+                )}
               </div>
               <Drop
                 title="Drop the manuscript here"
@@ -324,17 +363,23 @@ export function NewBookForm({ q, authors, genres }: { q: string; authors: Author
                   onKeyDown={e => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), setRights(v => !v))}
                 ></span>
                 <span onClick={() => setRights(v => !v)}>
-                  The author told us they hold the rights to publish this book and accepted the publishing agreement.
+                  {classic
+                    ? 'This book is out of copyright in Nigeria, or we have permission to publish it.'
+                    : 'The author told us they hold the rights to publish this book and accepted the publishing agreement.'}
                 </span>
               </label>
             </div>
           </div>
-          <details className="fold">
+          <details className="fold" open={!!classic}>
             <summary>
               More options <small>description, genres, subtitle, language, age rating</small>
             </summary>
             <div className="fold__b">
-              <span className="hint">{`Optional. ${author ? first : 'The author'} can add the description and genres in Studio.`}</span>
+              <span className="hint">
+                {classic
+                  ? 'Add at least one genre, so readers can find it.'
+                  : `Optional. ${author ? first : 'The author'} can add the description and genres in Studio.`}
+              </span>
               <div className="fgrid">
                 <div className="f">
                   <label>Genres</label>
@@ -428,7 +473,9 @@ export function NewBookForm({ q, authors, genres }: { q: string; authors: Author
             </div>
           </details>
           <span className="hint">
-            {`Next: the book is converted in 1 to 3 minutes, then ${author ? first : 'the author'} confirms chapters and previews in Studio.`}
+            {classic
+              ? 'Next: the file is checked in 1 to 3 minutes, then you arrange its chapters.'
+              : `Next: the book is converted in 1 to 3 minutes, then ${author ? first : 'the author'} confirms chapters and previews in Studio.`}
           </span>
         </div>
       </div>

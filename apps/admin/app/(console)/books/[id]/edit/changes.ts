@@ -7,6 +7,8 @@ export interface Current {
   genres: string[];
   language: string;
   age: string;
+  /** Classics only: who wrote the book. */
+  original_author?: string;
 }
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -23,5 +25,7 @@ export function changes(now: Current, next: Current): EditMeta {
   if (!same(next.genres, now.genres)) m.genres = next.genres;
   if (next.language !== now.language) m.language = next.language;
   if (next.age !== now.age) m.age = next.age;
+  const by = next.original_author?.trim();
+  if (by !== undefined && by !== (now.original_author ?? '').trim()) m.original_author = by;
   return m;
 }

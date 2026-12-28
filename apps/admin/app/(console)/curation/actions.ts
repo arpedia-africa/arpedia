@@ -113,3 +113,38 @@ export async function publishShelf(sectionId: string): Promise<Result & { live?:
   revalidatePath('/curation');
   return { ok: true, live: data ?? 0 };
 }
+
+/** Authors whose name or username matches (Add an author), Arpedia's own account left out. */
+export async function findAuthors(q: string): Promise<{ id: string; name: string; books: number }[]> {
+  const term = q.trim().replace(/[%_,()]/g, ' ');
+  if (term.length < 2) return [];
+  const supabase = await serverSupabase();
+  const [{ data: people }, { data: classics }] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('id, full_name')
+      .eq('is_author', true)
+      .or(`full_name.ilike.%${term}%,username.ilike.%${term}%`)
+      .order('full_name')
+      .limit(9),
+    supabase.rpc('get_classics'),
+  ]);
+  const house = (classics as { author_id?: string | null } | null)?.author_id;
+  const found = (people ?? []).filter(p => p.id !== house).slice(0, 8);
+  if (!found.length) return [];
+  const { data: live } = await supabase
+    .from('books')
+    .select('author_id')
+    .eq('status', 'live')
+    .in('author_id', found.map(p => p.id));
+  return found.map(p => ({ id: p.id, name: p.full_name, books: (live ?? []).filter(b => b.author_id === p.id).length }));
+}
+
+/** Take every pick and hidden author off the authors row, so it fills itself again. */
+export async function clearShelf(sectionId: string): Promise<Result> {
+  const supabase = await serverSupabase();
+  const { error } = await supabase.rpc('clear_shelf', { p_section: sectionId });
+  if (error) return { ok: false, error: denied(error.code) ?? "Couldn't publish. Try again." };
+  revalidatePath('/curation');
+  return { ok: true };
+}

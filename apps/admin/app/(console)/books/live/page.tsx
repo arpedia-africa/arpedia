@@ -39,7 +39,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
       .from('books')
       .select(
         `id, title, genres, current_revision_id, unpublished_at, unpublish_reason, updated_at,
-         author:profiles!books_author_id_fkey(full_name)`,
+         original_author, author:profiles!books_author_id_fkey(full_name)`,
       )
       .eq('status', status),
   ]);
@@ -75,7 +75,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
   const q = sp.q?.trim().toLowerCase();
   const rows = (books ?? [])
     .filter(b => {
-      if (q && !`${b.title} ${b.author?.full_name ?? ''}`.toLowerCase().includes(q)) return false;
+      if (q && !`${b.title} ${b.original_author ?? ''} ${b.author?.full_name ?? ''}`.toLowerCase().includes(q)) return false;
       if (sp.type && pick.get(b.id)?.source_type !== sp.type) return false;
       if (sp.genre && !b.genres.includes(sp.genre)) return false;
       return true;
@@ -138,7 +138,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
                             <BookCover bookId={b.id} cover={rev} size="x32" />
                             <span>
                               <b>{b.title}</b>
-                              <small>{[b.author?.full_name, FILE_TYPE[rev?.source_type ?? '']].filter(Boolean).join(' · ')}</small>
+                              <small>{[b.original_author ?? b.author?.full_name, FILE_TYPE[rev?.source_type ?? '']].filter(Boolean).join(' · ')}</small>
                             </span>
                           </div>
                         </td>

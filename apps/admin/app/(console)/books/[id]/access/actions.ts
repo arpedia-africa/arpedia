@@ -98,3 +98,21 @@ export async function setPreview(
         : `Preview set to ${percent}%. Readers see it once the preview is rebuilt; anyone already past it is not affected.`,
   };
 }
+
+/** Make a book free to read, or bring its price back (`staff_set_free`, audited). */
+export async function setFree(bookId: string, on: boolean, reason: string): Promise<Result> {
+  if (!reason.trim()) return { ok: false, error: 'Add a reason. It goes in the audit log.' };
+  const supabase = await serverSupabase();
+  const { error } = await supabase.rpc('staff_set_free', { p_book: bookId, p_on: on, p_reason: reason.trim() });
+  if (error) {
+    if (error.code === '42501') return { ok: false, error: 'Only Publishers and Super admins can change this.' };
+    if (error.message === 'book_on_hold')
+      return { ok: false, error: 'This book is on hold or taken down, so it stays as it is.' };
+    return { ok: false, error: "Couldn't save that. Nothing changed. Try again." };
+  }
+  revalidatePath(`/books/${bookId}`, 'layout');
+  return {
+    ok: true,
+    message: on ? 'The book is free to read now.' : 'The book is back to its price. Readers who paid keep access.',
+  };
+}

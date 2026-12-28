@@ -20,6 +20,7 @@ const KIND_LABEL: Record<string, string> = { curated: 'Curated', automatic: 'Aut
 /** Where each section's Edit goes; the rest say what they would edit (as the prototype's toasts). */
 const EDIT_HREF: Record<string, string> = {
   trending: '/curation/trending',
+  authors: '/curation/authors',
   coming_soon: '/curation/coming',
   genres: '/genres',
 };

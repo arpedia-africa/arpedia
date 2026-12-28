@@ -144,6 +144,10 @@ export function BooksHeader({ tab, counts }: { tab: Tab; counts: Counts }) {
             <h1>Books</h1>
           </div>
           <div className="band__acts">
+            <Link className="btn btn-n" href="/books/new?classic=1">
+              <Icon name="plus" size="s" />
+              New classic
+            </Link>
             <Link className="btn btn-n" href="/books/new">
               <Icon name="plus" size="s" />
               New book

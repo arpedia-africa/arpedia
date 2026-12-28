@@ -21,8 +21,8 @@ export function ToastButton({ label, message, className }: { label: string; mess
 }
 
 /**
- * The book header's ⋯ menu (s-book): app preview, edit details, replace cover, Arpedia Classics,
- * Unpublish. Edit
+ * The book header's ⋯ menu (s-book): app preview, edit details, chapters, replace cover, Arpedia
+ * Classics, Unpublish. Edit
  * details and Replace cover open /books/[id]/edit (flow 12 rule 41).
  */
 export function BookMenu({
@@ -97,6 +97,11 @@ export function BookMenu({
             <a role="button" tabIndex={0} onClick={pick('Details change through a new revision once the book is live.')}>
               Edit details
             </a>
+          )}
+          {live && (
+            <Link href={`/books/${bookId}/chapters`} onClick={() => setOpen(false)}>
+              Chapters
+            </Link>
           )}
           {coverWhyNot === null ? (
             <Link href={`/books/${bookId}/edit?cover=1`} onClick={() => setOpen(false)}>

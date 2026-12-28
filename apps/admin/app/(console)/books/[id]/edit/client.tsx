@@ -35,6 +35,7 @@ export function EditBookModal({
   const [genreOpen, setGenreOpen] = useState(false);
   const closeHref = `/books/${bookId}`;
   const next = liveNo + 1;
+  const classic = current.original_author !== undefined;
   const set = <K extends keyof Current>(k: K, v: Current[K]) => setForm(f => ({ ...f, [k]: v }));
 
   const save = () => {
@@ -58,7 +59,7 @@ export function EditBookModal({
         <div className="modal__h">
           <div className="grow">
             <h2>{title}</h2>
-            <p>{`Saved as revision ${next}. Readers keep revision ${liveNo} until another Publisher publishes it.`}</p>
+            <p>{`Saved as revision ${next}. Readers keep revision ${liveNo} until ${classic ? 'it is published' : 'another Publisher publishes it'}.`}</p>
           </div>
           <Link className="ib" href={closeHref} aria-label="Close">
             <Icon name="x" />
@@ -98,6 +99,21 @@ export function EditBookModal({
                 />
               </div>
             </div>
+            {form.original_author !== undefined && (
+              <div className="f full">
+                <label htmlFor="ed-orig">Original author</label>
+                <div className="inp">
+                  <input
+                    id="ed-orig"
+                    value={form.original_author}
+                    maxLength={120}
+                    aria-label="Original author"
+                    onChange={e => set('original_author', e.target.value)}
+                  />
+                </div>
+                <span className="hint">Readers see this name on the book</span>
+              </div>
+            )}
             <div className="f full">
               <label htmlFor="ed-desc">Description</label>
               <textarea

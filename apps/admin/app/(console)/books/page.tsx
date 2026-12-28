@@ -31,7 +31,7 @@ interface Search {
 
 const meterClass = (score: number) => (score >= 90 ? 'ok' : score >= 70 ? 'warn' : 'err');
 
-type Row = { id: string; book: { title: string; author: { full_name: string | null } | null } | null };
+type Row = { id: string; book: { title: string; is_classic: boolean; author: { full_name: string | null } | null } | null };
 
 /** The toast for a book that just left the queue (Mark fixed, Send back, or Approve). */
 async function queueToast(supabase: Supa, sp: Search, rows: Row[]) {
@@ -55,7 +55,7 @@ async function queueToast(supabase: Supa, sp: Search, rows: Row[]) {
   if (!row) {
     const { data } = await supabase
       .from('book_revisions')
-      .select('id, book:books!book_revisions_book_id_fkey(title, author:profiles!books_author_id_fkey(full_name))')
+      .select('id, book:books!book_revisions_book_id_fkey(title, is_classic, author:profiles!books_author_id_fkey(full_name))')
       .eq('id', id)
       .maybeSingle();
     row = data ?? undefined;
@@ -66,9 +66,13 @@ async function queueToast(supabase: Supa, sp: Search, rows: Row[]) {
   const first = author.split(' ')[0] || 'The author';
   if (sp.released) return { msg: `${title} is ready for review. ${first} is told when it goes live.`, undoId: id };
   if (sp.published && sp.update)
-    return { msg: `${title} update (r${sp.update}) is live. ${first} is told; readers move to the new version.` };
+    return {
+      msg: `${title} update (r${sp.update}) is live. ${row.book?.is_classic ? 'Readers' : `${first} is told; readers`} move to the new version.`,
+    };
   if (sp.published && sp.scheduled)
     return { msg: `${title} is scheduled. It shows under Coming soon until it goes live.` };
+  if (sp.published && row.book?.is_classic)
+    return { msg: `${title} is live in Arpedia Classics${sp.quiet ? '' : ', and followers are told'}.` };
   if (sp.published)
     return { msg: sp.quiet ? `${title} is live. ${first} is told.` : `${title} is live. ${first} and followers notified.` };
   if (sp.rejected) return { msg: `${title} is rejected. ${first} gets a push and an email with your reason.` };
@@ -88,7 +92,7 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
       .from('book_revisions')
       .select(
         `id, status, source_type, readiness, routed_at, due_at, base_revision_id, cover_key, cover_sha256,
-         book:books!book_revisions_book_id_fkey(id, title, genres, author:profiles!books_author_id_fkey(full_name)),
+         book:books!book_revisions_book_id_fkey(id, title, genres, is_classic, original_author, author:profiles!books_author_id_fkey(full_name)),
          assignee:profiles!book_revisions_assigned_to_fkey(full_name),
          flags:book_flags!book_flags_revision_id_fkey(count),
          diff:revision_diffs!revision_diffs_revision_id_fkey(changed_pct)`,
@@ -102,7 +106,7 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
   const now = Date.now();
   const q = sp.q?.trim().toLowerCase();
   const rows = (data ?? []).filter(r => {
-    const author = r.book?.author?.full_name ?? '';
+    const author = r.book?.original_author ?? r.book?.author?.full_name ?? '';
     if (q && !`${r.book?.title ?? ''} ${author}`.toLowerCase().includes(q)) return false;
     if (sp.type && r.source_type !== sp.type) return false;
     if (sp.nobody && r.assignee) return false;
@@ -170,7 +174,7 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
                               <small>
                                 {update && pct != null
                                   ? `Update · ${Number(pct).toLocaleString('en-NG', { maximumFractionDigits: 1 })}% changed`
-                                  : `${r.book?.author?.full_name ?? ''} · ${FILE_TYPE[r.source_type ?? '']}`}
+                                  : `${r.book?.original_author ?? r.book?.author?.full_name ?? ''} · ${FILE_TYPE[r.source_type ?? '']}`}
                               </small>
                             </span>
                           </div>

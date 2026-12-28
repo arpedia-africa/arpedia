@@ -105,6 +105,8 @@ export function ApproveModal({
   author,
   working,
   price,
+  free,
+  classic,
   closeHref,
 }: {
   revisionId: string;
@@ -114,6 +116,10 @@ export function ApproveModal({
   /** "71,480 words → 286 pages → 143 credits (₦429)" */
   working: string;
   price: string;
+  /** Free to read: no price to pay or override. */
+  free: boolean;
+  /** An Arpedia Classic: there is no author to tell. */
+  classic: boolean;
   closeHref: string;
 }) {
   const router = useRouter();
@@ -140,8 +146,14 @@ export function ApproveModal({
         <div className="modal__b">
           <span>
             <b>{scheduled ? `Goes live on ${when}.` : 'Goes live in the app within a minute.'}</b>
-            {notify ? ` ${author} and their followers get one push.` : ` ${author} gets a push.`} The book is added to
-            New arrivals for 30 days.
+            {classic
+              ? notify
+                ? ` ${author}’s followers get one push.`
+                : ''
+              : notify
+                ? ` ${author} and their followers get one push.`
+                : ` ${author} gets a push.`}{' '}
+            The book is added to New arrivals for 30 days.
           </span>
           <details className="fold">
             <summary>
@@ -188,11 +200,13 @@ export function ApproveModal({
               )}
               <div className="kv-row">
                 <span>Price</span>
-                <b>{`${price} · upfront or pay as you read`}</b>
+                <b>{free ? price : `${price} · upfront or pay as you read`}</b>
               </div>
-              <Link className="link" href={`/books/${bookId}/access`} style={{ fontSize: 13 }}>
-                Override the price
-              </Link>
+              {!free && (
+                <Link className="link" href={`/books/${bookId}/access`} style={{ fontSize: 13 }}>
+                  Override the price
+                </Link>
+              )}
               <div className="setrow">
                 <span className="setrow__b">
                   <b>Show under Coming soon until launch</b>

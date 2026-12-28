@@ -24,6 +24,7 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
     .from('books')
     .select(
       `id, title, subtitle, description, genres, status, author_id, current_revision_id, comments_count,
+       is_free, is_classic, original_author,
        author:profiles!books_author_id_fkey(full_name)`,
     )
     .eq('id', id)
@@ -60,8 +61,9 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
   const author = book.author?.full_name ?? '';
   const price = eff?.effective_price ?? rev?.price_credits ?? null;
   const computed = rev?.pages != null ? bookPrice(rev.pages) : null;
+  const free = book.is_free || book.is_classic;
   const meta = [
-    author,
+    book.original_author ?? author,
     book.genres[0] ?? '',
     rev?.words != null ? `${n0(rev.words)} words` : '',
     rev ? `Revision ${rev.revision_no}` : 'No live revision',
@@ -107,7 +109,13 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
                       <dd>{book.subtitle}</dd>
                     </>
                   )}
-                  <dt>Author</dt>
+                  {book.is_classic && (
+                    <>
+                      <dt>Original author</dt>
+                      <dd>{book.original_author || <span className="muted">Not set. Readers see Arpedia.</span>}</dd>
+                    </>
+                  )}
+                  <dt>{book.is_classic ? 'Published by' : 'Author'}</dt>
                   <dd>
                     <span className="link">{author}</span>
                     {` · ${n0(authorLive ?? 0)} book${authorLive === 1 ? '' : 's'} live`}
@@ -131,8 +139,12 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
                       <dt>Price</dt>
                       <dd>
                         {`${n0(rev.words)} words → ${n0(rev.pages)} pages → `}
-                        <b>{`${n0(price)} credits`}</b>
-                        {` (₦${n0(creditsToNaira(price))})${price !== computed ? ' · override' : ''} · upfront or pay as you read`}
+                        <b>{free ? 'Free to read' : `${n0(price)} credits`}</b>
+                        {free
+                          ? book.is_classic
+                            ? ' · every classic is'
+                            : ''
+                          : ` (₦${n0(creditsToNaira(price))})${price !== computed ? ' · override' : ''} · upfront or pay as you read`}
                       </dd>
                     </>
                   )}
@@ -167,7 +179,7 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
               </div>
               <div className="panel__body">
                 <div className="ct-cover">
-                  <BookCover bookId={id} cover={cover.shown} size="x120" title={title} author={author} />
+                  <BookCover bookId={id} cover={cover.shown} size="x120" title={title} author={book.original_author ?? author} />
                   <div className="stack s8">
                     <span>{hasCover(cover.shown) ? <b>Uploaded cover</b> : <b>No cover uploaded</b>}</span>
                     {coverDate && <span className="muted">{`Uploaded ${date(coverDate)}`}</span>}
