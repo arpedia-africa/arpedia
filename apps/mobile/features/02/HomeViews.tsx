@@ -20,6 +20,7 @@ import {
   Text,
   Wordmark,
   fontFamily,
+  meanAdvance,
   motion,
   rgba,
   useTheme,
@@ -194,8 +195,9 @@ export function RankTile({ book, onPress }: { book: RankCard; onPress?: () => vo
   const { c, s } = useTheme();
   const fs = s(96);
   const label = String(book.rank);
-  // Bricolage 800 digits are about 0.6em wide; line-height .76 sets the box height.
-  const w = Math.ceil(label.length * fs * 0.6 + s(3));
+  // As wide as its digits (1 is far narrower than 0); line-height .76 sets the box height.
+  const em = meanAdvance(fontFamily('display', 800), label) ?? 0.6;
+  const w = Math.ceil(label.length * fs * em + s(3));
   const h = Math.round(fs * 0.76);
   return (
     <Press
@@ -209,7 +211,7 @@ export function RankTile({ book, onPress }: { book: RankCard; onPress?: () => vo
         <SvgText
           x={s(1.5)}
           y={h * 0.97}
-          fontFamily={fontFamily('display', 800, false, 96)}
+          fontFamily={fontFamily('display', 800)}
           fontSize={fs}
           fill={c.org}
           stroke={c.night}

@@ -143,7 +143,7 @@ All messages are JSON `{v:1, id, type, payload}`. `id` is set on requests; repli
     - **Highlight colour**: six swatches; default Yellow; first swatch in the toolbar.
     - **Background**: Light (#FFFFFF page, #1D1A16 text), Sepia (#F6EBD9, #3B2F22), Dark (#14110D, #E8E0D4). Dark opens `s-reader-dark`: warm dark, never pure black, highlights dimmed (reduced saturation and 70% opacity so they do not glare). Night in the controls toggles Dark and the last light theme.
     - **Font size** 14–28, step 1, default 17, shown as a number. At the limits the button is disabled.
-    - **Font**: Literata (default), Inter, Georgia-equivalent serif, Atkinson Hyperlegible. Fonts are bundled with the app.
+    - **Font**: Literata (default), Google Sans (stored as `inter`), Georgia-equivalent serif, Atkinson Hyperlegible. Fonts are bundled with the app.
     - **Line spacing**: Tight 1.35, Normal 1.6 (default), Loose 1.85.
     - **Layout**: Pages (default) or Scroll.
     - **Auto-unlock next chapter**: on by default; same value as in the pay-as-you-read sheet; the server rejects `source='auto'` calls when it is off.

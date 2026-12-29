@@ -4,7 +4,7 @@ import { AppIcon, IconButton, OnHero, Petals, Press, Text, useTheme } from '@arp
 
 // Flow 01 pieces that mirror prototype elements one to one (`node tools/screen.mjs s-login --css`).
 
-/** `.hero__title` (Bricolage 800, 1.02, text-wrap balance) and `.hero__sub` (14.5/1.45, max 32ch). */
+/** `.hero__title` (display 800, 1.02, text-wrap balance) and `.hero__sub` (14.5/1.45, max 32ch). */
 export function HeroTitle({ children, size = 30 }: { children: string; size?: number }) {
   const { s } = useTheme();
   return (
