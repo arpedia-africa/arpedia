@@ -5,7 +5,14 @@
 -- in 72 hours, the account that accepts must have the invited email, two-step is still required, and
 -- the invite is written to the audit log.
 --
--- The two functions are their current definitions with only the address check altered.
+-- `invite_first_super_admin` (the set-up command) keeps the @arpedia.africa rule.
+--
+-- A personal address is more likely to have an Arpedia account already, perhaps one opened by somebody
+-- else before the owner of the address. So joining the team now also clears that account's two-step
+-- factors and signs it out everywhere, in the same transaction that gives the role. The Worker sets the
+-- invited person's own password first.
+--
+-- The functions are their current definitions with only the lines about these changes altered.
 
 create function public._valid_staff_email(p_email text) returns boolean
 language sql immutable set search_path = '' as $$
@@ -51,30 +58,30 @@ begin
   return v_id;
 end $$;
 
-create or replace function public.invite_first_super_admin(p_email text, p_name text, p_token_hash text) returns uuid
+create or replace function public.accept_staff_invite(p_token_hash text, p_user uuid) returns public.staff_role
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_email text := lower(trim(p_email));
-  v_id uuid;
+  i public.staff_invites;
 begin
-  perform public._require_service('invite_first_super_admin');
-  if exists (select 1 from public.staff_roles where role = 'super_admin' and active) then
-    raise exception 'A Super admin already exists' using errcode = 'unique_violation';
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'Not allowed' using errcode = 'insufficient_privilege';
   end if;
-  if not public._valid_staff_email(v_email) then
-    raise exception 'Enter a valid email address' using errcode = 'check_violation';
+  select * into i from public.staff_invites where token_hash = p_token_hash for update;
+  if not found or i.accepted_at is not null or i.revoked_at is not null or i.expires_at <= now() then
+    raise exception 'This invite link has expired or was already used' using errcode = 'no_data_found';
   end if;
-  if coalesce(trim(p_name), '') = '' or p_token_hash !~ '^[0-9a-f]{64}$' then
-    raise exception 'name and token' using errcode = 'invalid_parameter_value';
+  if (select lower(email) from auth.users where id = p_user) <> i.email then
+    raise exception 'Invite email does not match' using errcode = 'check_violation';
   end if;
-  -- Running set-up again replaces the open invite (a fresh link), never adds a second one.
-  update public.staff_invites set revoked_at = now()
-  where role = 'super_admin' and accepted_at is null and revoked_at is null;
-  insert into public.staff_invites (email, full_name, role, invited_by, token_hash)
-  values (v_email, trim(p_name), 'super_admin', null, p_token_hash)
-  returning id into v_id;
-  perform public.write_audit('team', 'staff.invite_first_super_admin', 'staff_invite', v_id::text,
-    trim(p_name), 'Invited the first Super admin ' || v_email, null,
-    jsonb_build_object('email', v_email, 'role', 'super_admin'), null);
-  return v_id;
+  -- Nothing set up on this account before the invite may open the console.
+  delete from auth.mfa_factors where user_id = p_user;
+  delete from auth.sessions where user_id = p_user;
+  update public.staff_invites set accepted_at = now(), accepted_user_id = p_user where id = i.id;
+  update public.profiles set full_name = i.full_name where id = p_user and full_name = '';
+  insert into public.staff_roles (user_id, role, created_by) values (p_user, i.role, i.invited_by)
+    on conflict (user_id) do update set role = excluded.role, active = true, disabled_at = null,
+      disabled_by = null, created_by = excluded.created_by;
+  perform public._audit_as(p_user, 'team', 'staff.accept_invite', 'staff', p_user::text, i.full_name,
+    i.full_name || ' accepted the invite', null, jsonb_build_object('role', i.role), null);
+  return i.role;
 end $$;

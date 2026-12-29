@@ -2,7 +2,7 @@
 -- at-least-2-Super-admins, disable, backup codes, lockouts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(43);
 
 -- Seeded Super admins become Operations admins inside this test so the counts below are ours.
 update public.staff_roles set role = 'operations_admin' where role = 'super_admin';
@@ -95,12 +95,23 @@ select throws_ok($$select public.accept_staff_invite('h2', '30000000-0000-4000-a
 reset role;
 set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+reset role;
+-- Someone else opened this account first, with their own two-step and a live session.
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+  values (gen_random_uuid(), '30000000-0000-4000-a000-000000000006', 'planted', 'totp', 'verified', now(), now(), 'x');
+insert into auth.sessions (id, user_id, created_at, updated_at)
+  values (gen_random_uuid(), '30000000-0000-4000-a000-000000000006', now(), now());
+set local role service_role;
 select is(public.accept_staff_invite('h2', '30000000-0000-4000-a000-000000000006')::text, 'support', 'Worker accepts the invite');
 select throws_ok($$select public.accept_staff_invite('h2', '30000000-0000-4000-a000-000000000006')$$, 'P0002', null,
   'an invite works once');
 select throws_ok($$select public.accept_staff_invite('h1', '30000000-0000-4000-a000-000000000006')$$, 'P0002', null,
   'a replaced invite no longer works');
 reset role;
+select is((select count(*)::int from auth.mfa_factors where user_id = '30000000-0000-4000-a000-000000000006'), 0,
+  'joining the team clears two-step factors set up before the invite');
+select is((select count(*)::int from auth.sessions where user_id = '30000000-0000-4000-a000-000000000006'), 0,
+  'joining the team ends sessions opened before the invite');
 select is((select full_name from public.profiles where id = '30000000-0000-4000-a000-000000000006'), 'Nkem New',
   'accepted invite fills the name');
 

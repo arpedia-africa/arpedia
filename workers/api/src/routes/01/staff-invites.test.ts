@@ -90,18 +90,21 @@ describe('POST /:token/accept', () => {
     expect(deleteUser).not.toHaveBeenCalled();
   });
 
-  it('an existing account is never touched when the invite is no longer valid', async () => {
-    createUser.mockResolvedValue({ data: { user: null }, error: { message: 'already registered' } });
-    rpc.mockImplementation(async (name: string) =>
-      name === 'get_staff_invite'
-        ? { data: { email: 'ada@arpedia.africa', full_name: 'Ada', state: 'open' }, error: null }
-        : name === 'worker_user_by_email'
-          ? { data: READER, error: null }
-          : { data: null, error: { message: 'expired' } },
-    );
+  it('an existing account is never touched when the invite is no longer open', async () => {
+    rpc.mockResolvedValue({
+      data: { email: 'ada@arpedia.africa', full_name: 'Ada', state: 'revoked' },
+      error: null,
+    });
     expect((await accept()).status).toBe(410);
+    expect(createUser).not.toHaveBeenCalled();
     expect(updateUserById).not.toHaveBeenCalled();
-    expect(deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('an existing account does not join the team when its new password did not save', async () => {
+    createUser.mockResolvedValue({ data: { user: null }, error: { message: 'already registered' } });
+    updateUserById.mockResolvedValue({ data: null, error: { message: 'outage' } });
+    expect((await accept()).status).toBe(500);
+    expect(rpc).not.toHaveBeenCalledWith('accept_staff_invite', expect.anything());
   });
 
   it('any other sign-up failure (rate limit, outage) never takes over an existing account', async () => {

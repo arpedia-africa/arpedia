@@ -505,7 +505,7 @@ function InviteModal({ onClose, onSent }: { onClose: () => void; onSent: (email:
         </div>
         <div className="note warn">
           <span className="grow">
-            <b>{`${who} will see ${ROLE_SEES[role]}`}</b>{outside ? `${email.trim()} is outside ${STAFF_DOMAIN}, so check the spelling. ` : ''}
+            <b>{`${who} will see ${ROLE_SEES[role]}`}</b>{outside ? <span style={{ overflowWrap: 'anywhere' }}>{`${email.trim()} is outside ${STAFF_DOMAIN}, so check the spelling. `}</span> : null}
             Make sure this is the right role. You can change it later in Team and roles.
           </span>
         </div>
