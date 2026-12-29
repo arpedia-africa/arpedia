@@ -91,11 +91,21 @@ const FRONT_TITLES: [RegExp, FrontMatter][] = [
 // Contents entries that are not chapters we count: front matter and the cover.
 const NOT_A_CHAPTER = [/^cover$/i, ...FRONT_TITLES.map(([re]) => re)];
 const CHAPTER_LINE = /^(chapter\s+[\w-]+|prologue|epilogue|\d{1,3}\.)$/i;
+/** The same in a small heading, where a bare number is more often a section inside a chapter. */
+const NUMBER_WORD =
+  '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|' +
+  '(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?)';
+const CHAPTER_SUBHEAD = new RegExp(
+  `^(?:chapter\\s+(?:\\d{1,3}|[ivxlc]+|${NUMBER_WORD})|prologue|epilogue)(?:\\s*[.:\u2013\u2014-].{0,120})?$`,
+  'i',
+);
 export const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 export const IMAGE_MAX_PX = 1600;
 const MIN_WORDS = 1000;
 const TITLE_PAGE_MAX_LINES = 6;
 const TITLE_PAGE_LINE_WORDS = 12;
+/** Front matter is never paid for, so past this many words in all, a section is the book's text whatever its title. */
+const FRONT_MAX_WORDS = 3000;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const escText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -155,8 +165,13 @@ export function verifyPackage(
       if (!el && !text) continue;
       // A bare text node's data is entity-decoded, so it is escaped again before it becomes markup.
       const html = el ? clean.slice(el.startIndex ?? 0, (el.endIndex ?? 0) + 1) : `<p>${escText(text)}</p>`;
-      const heading = el && /^h[12]$/.test(el.name);
-      if ((heading && text) || (el?.name === 'p' && CHAPTER_LINE.test(text))) {
+      const starts =
+        !!el &&
+        !!text &&
+        (/^h[12]$/.test(el.name) ||
+          (el.name === 'p' && CHAPTER_LINE.test(text)) ||
+          (/^h[3-6]$/.test(el.name) && CHAPTER_SUBHEAD.test(text)));
+      if (starts) {
         if (!current || (current as RawChapter).blocks.some((b) => b.words > 0)) start(text);
         else (current as RawChapter).title ??= text;
         continue;
@@ -183,7 +198,15 @@ export function verifyPackage(
     return { ok: false, reason: 'file_check_error', message: 'This file has no text we can read.' };
 
   // Front matter, then parts for long chapters (rule 13).
-  const front = body.map((c) => FRONT_TITLES.find(([re]) => re.test(c.title?.trim() ?? ''))?.[1] ?? null);
+  let frontWords = 0;
+  const front = body.map((c) => {
+    const kind = FRONT_TITLES.find(([re]) => re.test(c.title?.trim() ?? ''))?.[1] ?? null;
+    if (!kind) return null;
+    const words = c.blocks.reduce((a, b) => a + b.words, 0);
+    if (frontWords + words > FRONT_MAX_WORDS) return null;
+    frontWords += words;
+    return kind;
+  });
   // A few short untitled lines before the first chapter (the book's title, author) are the title
   // page, not an untitled "Chapter 1" (rule 7: front matter detected). A prose paragraph is not.
   const first = body[0]!;

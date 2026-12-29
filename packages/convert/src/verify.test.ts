@@ -132,6 +132,44 @@ describe('verifyPackage', () => {
     expect(r.ok && r.flags.map((f) => f.check_key)).not.toContain('toc_mismatch');
   });
 
+  it('finds chapters in small headings under a contents list, and never gives a whole book away as contents', () => {
+    const toc = '<h2>CONTENTS</h2><table><tr><td>1</td><td>The Garret</td></tr></table>';
+    const small = verifyPackage(
+      epub({
+        'c.xhtml': `<h1>House of Dreams</h1><p>by L. M.</p>${toc}<h3>CHAPTER 1</h3><h3>The Garret</h3>${para(900)}<h4>1.</h4>${para(100)}<h3>Chapter Two</h3>${para(800)}`,
+      }),
+    );
+    expect(small.ok && small.chapters.map((c) => [c.title, c.front, c.words])).toEqual([
+      ['House of Dreams', null, 3],
+      ['CONTENTS', 'contents', 0],
+      ['CHAPTER 1', null, 1003],
+      ['Chapter Two', null, 800],
+    ]);
+    const named = (title: string) => {
+      const r = verifyPackage(epub({ 'c.xhtml': `${toc}<h3>${title}</h3>${para(1200)}` }));
+      return r.ok && r.chapters.some((c) => c.title === title && c.words === 1200);
+    };
+    for (const t of [
+      'CHAPTER I.',
+      'Chapter 1: The Garret',
+      'Chapter Twenty One',
+      'Chapter XL \u2014 Farewell',
+      'Epilogue',
+    ])
+      expect([t, named(t)]).toEqual([t, true]);
+    for (const t of ['Chapter two was hard', 'Chapter and verse', '1.'])
+      expect([t, named(t)]).toEqual([t, false]);
+    // Many short "front matter" sections cannot hide a book either.
+    const many = verifyPackage(epub({ 'c.xhtml': `<h2>Contents</h2>${para(2000)}`.repeat(4) }));
+    expect(many.ok && many.words).toBe(6000);
+    // Chapters we cannot tell apart still count as text, so they are priced and split into parts.
+    const hidden = verifyPackage(
+      epub({ 'c.xhtml': `${toc}<h3>The Garret</h3>${para(2000)}<h3>Home</h3>${para(2000)}` }),
+    );
+    expect(hidden.ok && hidden.words).toBeGreaterThan(4000);
+    expect(hidden.ok && hidden.chapters.every((c) => c.front === null)).toBe(true);
+  });
+
   it('sends unreadable packages back', () => {
     expect(verifyPackage({ 'x.txt': strToU8('hello') })).toMatchObject({ ok: false, reason: 'unreadable' });
   });
