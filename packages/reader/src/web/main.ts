@@ -29,6 +29,7 @@ import {
 } from '../protocol';
 import type { Rect } from '../placement';
 import { bookCss } from './styles';
+import { HANDLE_ROOM, holdAndDraw, type Drawer } from './draw';
 
 declare const __BUNDLE_VERSION__: string;
 declare global {
@@ -52,7 +53,6 @@ interface FoliateView extends HTMLElement {
   deleteAnnotation(a: { value: string }): Promise<unknown>;
   getCFI(index: number, range: Range): string;
   resolveNavigation(t: unknown): { index: number; anchor?: (doc: Document) => Range | Element } | undefined;
-  deselect(): void;
   search(o: { query: string; index?: number }): AsyncGenerator<unknown>;
   clearSearch(): void;
 }
@@ -77,6 +77,8 @@ interface Renderer extends HTMLElement {
   scrolled: boolean;
   getContents(): { index: number; doc: Document; overlayer?: Overlayer }[];
   setStyles(css: string | [string, string]): void;
+  next(distance?: number): Promise<void>;
+  prev(distance?: number): Promise<void>;
   nextSection(): Promise<void>;
   prevSection(): Promise<void>;
 }
@@ -173,6 +175,26 @@ function applyGates() {
   });
 }
 
+// ─── The ends of a chapter ───────────────────────────────────────────────────
+// foliate's own `atEnd` counts pages, so while scrolling it is already true two screens before the
+// end; a gate must only ever be reached at the real end (rule 54).
+const atChapterEnd = () => {
+  const r = view?.renderer;
+  if (!r) return false;
+  return r.scrolled ? r.viewSize - r.end <= 2 : r.page >= r.pages - 2;
+};
+const atChapterStart = () => {
+  const r = view?.renderer;
+  if (!r) return false;
+  return r.scrolled ? r.start <= 0 : r.page <= 1;
+};
+/** The next chapter foliate may open from here (gates close the ones after them). */
+const nextChapter = () => {
+  for (let i = currentIndex + 1; book && i < book.sections.length; i++)
+    if (book.sections[i]!.linear !== 'no') return chapterAt(i);
+  return null;
+};
+
 // ─── Geometry ────────────────────────────────────────────────────────────────
 function frameOffset(doc: Document) {
   const fe = doc.defaultView?.frameElement as HTMLElement | null;
@@ -262,13 +284,15 @@ function fitPeek(doc: Document): void {
   if (!first || first === g) return;
   const size = r.size;
   if (!(size > 0)) return;
+  // While scrolling, the line that states the price sits under the gate and must show with it.
+  const end = doc.querySelector('[data-arp-next]') ?? g;
   const fits = () => {
     const a = first.getBoundingClientRect();
-    const b = g.getBoundingClientRect();
+    const b = end.getBoundingClientRect();
     return r.scrolled ? b.bottom - a.top <= size : b.left - a.left < size / 2;
   };
   const blocks = Array.from(doc.body.children).filter(
-    (el) => el !== g && el !== first && !/^H[1-6]$/.test(el.tagName),
+    (el) => el !== g && el !== end && el !== first && !/^H[1-6]$/.test(el.tagName),
   );
   while (!fits() && blocks.length > 0) {
     const el = blocks.pop() as HTMLElement;
@@ -316,7 +340,7 @@ function onRelocate(loc: { cfi: string; range: Range }) {
   };
   const r = view.renderer;
   const atFirst = r.scrolled ? r.start < 2 : r.page <= 1;
-  const atEnd = r.atEnd;
+  const atEnd = atChapterEnd();
   const gate = atEnd ? gateFor(index) : null;
   const last = manifest.chapters[manifest.chapters.length - 1];
   const detail: RelocateDetail = {
@@ -341,7 +365,17 @@ function onRelocate(loc: { cfi: string; range: Range }) {
 // ─── Forward moves at a gate (rules 51–55) ───────────────────────────────────
 function atGateNow(): Gate | null {
   if (!view) return null;
-  return view.renderer.atEnd ? gateFor(currentIndex) : null;
+  return atChapterEnd() ? gateFor(currentIndex) : null;
+}
+
+/** Every scrolled pixel, in both layouts (foliate reports a new place only once things are still). */
+function onScroll() {
+  if (!view || settling) return;
+  const r = view.renderer;
+  if (drawer?.active && !drawer.drawing && Math.abs(r.start - drawnAt) > 8) drawer.clear();
+  // The card at a gate appears at the end of the chapter and goes at once when the text moves.
+  if (r.scrolled && view.lastLocation && !!atGateNow() !== !!lastRelocate?.at_gate)
+    onRelocate(view.lastLocation);
 }
 
 async function forward() {
@@ -404,105 +438,154 @@ function decorate(doc: Document, index: number) {
     g.style.breakInside = 'avoid';
     doc.body.append(g);
   }
-  watchSelection(doc);
-  watchTaps(doc);
+  divide(doc, index, gate, room);
+  // The same section is decorated again when access or the card heights change: listen once.
+  if (!drawers.has(doc)) {
+    watchSelection(doc);
+    watchTaps(doc);
+    watchPull(doc);
+  }
   reanchor(doc, index);
 }
 
-// ─── Selection (rules 28–31): report only after the finger lifts and 250 ms of calm ──
-const MAX_SELECTION = 1000;
-function watchSelection(doc: Document) {
-  let fingerDown = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let lastKey = '';
-  let reported = false;
-  const settle = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (fingerDown) return;
-      const sel = doc.getSelection();
-      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
-        if (reported) post({ type: 'selection.cleared' });
-        reported = false;
-        lastKey = '';
-        return;
-      }
-      let range = sel.getRangeAt(0);
-      let text = range.toString();
-      let clipped = false;
-      if (text.length > MAX_SELECTION) {
-        range = clipRange(doc, range, MAX_SELECTION);
-        sel.removeAllRanges();
-        sel.addRange(range);
-        text = range.toString();
-        clipped = true;
-      }
-      if (!text.trim()) return;
-      const key = `${text.length}:${text.slice(0, 40)}`;
-      if (key === lastKey && reported) return;
-      lastKey = key;
-      reported = true;
-      const index = view?.renderer.getContents()[0]?.index ?? currentIndex;
-      const fe = doc.defaultView?.frameElement as HTMLElement | null;
-      const page = fe?.parentElement?.getBoundingClientRect();
-      const startPara = paraOf(range.startContainer);
-      const endPara = paraOf(range.endContainer);
-      post({
-        type: 'selection',
-        payload: {
-          cfi_range: view!.getCFI(index, range),
-          text: text.slice(0, 500),
-          para_id_start: startPara?.id ?? null,
-          para_id_end: endPara?.id ?? null,
-          start_char: charsInto(startPara, range.startContainer, range.startOffset),
-          end_char: charsInto(endPara, range.endContainer, range.endOffset),
-          chapter_uid: chapterAt(index)?.chapter_uid ?? null,
-          rects: lineRects(doc, range),
-          page_rect: { x: 0, y: page?.top ?? 0, w: window.innerWidth, h: window.innerHeight },
-          clipped,
-        },
-      });
-    }, 250);
-  };
-  const down = () => {
-    fingerDown = true;
-    clearTimeout(timer);
-  };
-  const up = () => {
-    fingerDown = false;
-    settle();
-  };
-  doc.addEventListener('touchstart', down, { passive: true });
-  doc.addEventListener('pointerdown', down);
-  doc.addEventListener('touchend', up);
-  doc.addEventListener('touchcancel', up);
-  doc.addEventListener('pointerup', up);
-  doc.addEventListener('selectionchange', settle);
-  // No native copy menu or long-press callout (rule 28).
-  doc.addEventListener('contextmenu', (e) => e.preventDefault());
+// ─── Scroll: on to the next chapter (rule 22) ────────────────────────────────
+/** How far past the end a finger must pull, in px. Longer where it spends credits (rule 54). */
+const PULL = 56;
+const PULL_BACK = 80;
+const PULL_PAID = 120;
+const SCROLL_STEP = 160;
+
+/**
+ * The divider after a chapter while scrolling: what comes next and how to get there. Appended last,
+ * like the gate room, and its words are attributes, so no CFI or selection ever includes it.
+ */
+function divide(doc: Document, index: number, gate: Gate | null, room: number) {
+  doc.querySelector('[data-arp-next]')?.remove();
+  if (settings?.layout !== 'scroll' || !manifest) return;
+  // At a gate with a card, the card says it all.
+  if (gate && room > 0) return;
+  const to = gate ? chapterAt(index) : nextChapter();
+  if (!to) return;
+  const n = manifest.chapters.filter((x) => x.kind === 'chapter' && x.ord <= to.ord).length;
+  const d = doc.createElement('div');
+  d.setAttribute('data-arp-next', to.kind === 'chapter' ? `Chapter ${n}` : 'Next');
+  d.setAttribute(
+    'data-note',
+    gate
+      ? `Keep scrolling to unlock · ${to.price_credits} ${to.price_credits === 1 ? 'credit' : 'credits'}`
+      : 'Keep scrolling',
+  );
+  const title = doc.createElement('i');
+  title.setAttribute('data-title', to.title);
+  d.append(title);
+  doc.body.append(d);
 }
 
-function clipRange(doc: Document, range: Range, max: number): Range {
-  const out = doc.createRange();
-  out.setStart(range.startContainer, range.startOffset);
-  const walker = doc.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
-  let left = max;
-  let started = false;
-  for (let n = walker.currentNode as Node | null; n; n = walker.nextNode()) {
-    if (n.nodeType !== 3) continue;
-    if (!started) {
-      if (n !== range.startContainer && !range.intersectsNode(n)) continue;
-      started = true;
-    }
-    const from = n === range.startContainer ? range.startOffset : 0;
-    const len = (n.textContent ?? '').length - from;
-    if (len >= left) {
-      out.setEnd(n, from + left);
-      return out;
-    }
-    left -= len;
+/** Pulling past either end of a chapter while scrolling opens the next one, or the end of the last. */
+function watchPull(doc: Document) {
+  let from: { y: number; end: boolean; start: boolean } | null = null;
+  let pulled = 0;
+  const divider = () => doc.querySelector<HTMLElement>('[data-arp-next]');
+  const need = () => (pulled > 0 ? PULL_BACK : atGateNow() ? PULL_PAID : PULL);
+  const reset = () => {
+    from = null;
+    pulled = 0;
+    divider()?.removeAttribute('data-arp-ready');
+  };
+  doc.addEventListener(
+    'touchstart',
+    (e) => {
+      reset();
+      const y = e.touches[0]?.screenY;
+      if (!view?.renderer.scrolled || y == null || e.touches.length > 1) return;
+      from = { y, end: atChapterEnd(), start: atChapterStart() };
+    },
+    { passive: true },
+  );
+  doc.addEventListener(
+    'touchmove',
+    (e) => {
+      const y = e.touches[0]?.screenY;
+      if (!from || y == null) return;
+      // A scroll that only now reached the end starts counting here. Not at a gate: spending needs
+      // its own pull, begun at the end (rule 54).
+      if (!from.end && !from.start) {
+        if (atChapterEnd() && !gateFor(currentIndex)) from = { y, end: true, start: false };
+        return;
+      }
+      const d = y - from.y;
+      pulled = (d < 0 && from.end) || (d > 0 && from.start) ? d : 0;
+      divider()?.toggleAttribute('data-arp-ready', pulled < 0 && -pulled >= need());
+    },
+    { passive: true },
+  );
+  doc.addEventListener('touchend', () => {
+    const go = pulled !== 0 && Math.abs(pulled) >= need() ? Math.sign(pulled) : 0;
+    reset();
+    if (go < 0 && atChapterEnd()) void forward();
+    else if (go > 0 && atChapterStart()) void view?.prev();
+  });
+  doc.addEventListener('touchcancel', reset);
+}
+
+// ─── Selection (rules 28–31): hold and draw (draw.ts) ────────────────────────
+let drawer: Drawer | null = null;
+/** Where the page stood when the selection was made: any move from there puts it away (rule 30). */
+let drawnAt = 0;
+const drawers = new WeakMap<Document, Drawer>();
+
+function watchSelection(doc: Document) {
+  drawer = holdAndDraw(doc, {
+    overlayer: () => view?.renderer.getContents()[0]?.overlayer,
+    color: () => HIGHLIGHT_COLORS[settings?.highlight_color ?? 'yellow'],
+    onStart: () => post({ type: 'selection.start' }),
+    onSelect: (range, clipped) => reportSelection(doc, range, clipped),
+    onClear: () => post({ type: 'selection.cleared' }),
+    move: async (dir) => {
+      if (!view) return false;
+      const r = view.renderer;
+      if (dir > 0 ? atChapterEnd() : atChapterStart()) return false;
+      await (dir > 0
+        ? r.next(r.scrolled ? SCROLL_STEP : undefined)
+        : r.prev(r.scrolled ? SCROLL_STEP : undefined));
+      return true;
+    },
+  });
+  drawers.set(doc, drawer);
+}
+
+function reportSelection(doc: Document, range: Range, clipped: boolean) {
+  if (!view) return;
+  drawnAt = view.renderer.start;
+  const index = view.renderer.getContents()[0]?.index ?? currentIndex;
+  const fe = doc.defaultView?.frameElement as HTMLElement | null;
+  const page = fe?.parentElement?.getBoundingClientRect();
+  const startPara = paraOf(range.startContainer);
+  const endPara = paraOf(range.endContainer);
+  // The toolbar stays clear of the two handles.
+  const rects = lineRects(doc, range);
+  const first = rects[0];
+  const last = rects[rects.length - 1];
+  if (first && last) {
+    first.y -= HANDLE_ROOM;
+    first.h += HANDLE_ROOM;
+    last.h += HANDLE_ROOM;
   }
-  return range;
+  post({
+    type: 'selection',
+    payload: {
+      cfi_range: view.getCFI(index, range),
+      text: range.toString().slice(0, 500),
+      para_id_start: startPara?.id ?? null,
+      para_id_end: endPara?.id ?? null,
+      start_char: charsInto(startPara, range.startContainer, range.startOffset),
+      end_char: charsInto(endPara, range.endContainer, range.endOffset),
+      chapter_uid: chapterAt(index)?.chapter_uid ?? null,
+      rects,
+      page_rect: { x: 0, y: page?.top ?? 0, w: window.innerWidth, h: window.innerHeight },
+      clipped,
+    },
+  });
 }
 
 // ─── Taps and swipes (rule 20) ───────────────────────────────────────────────
@@ -526,17 +609,13 @@ function watchTaps(doc: Document) {
     if (!t || !view) return;
     const dx = t.screenX - sx;
     const dy = t.screenY - sy;
-    const sel = doc.getSelection();
-    if (sel && !sel.isCollapsed) return;
+    if (view.renderer.scrolled) return; // watchPull
     // A committed forward swipe at a gate asks native (a half swipe sends nothing, rule 54).
-    const horizontal = Math.abs(dx) > Math.abs(dy);
-    const committed = view.renderer.scrolled ? dy < -60 : horizontal && dx < -60;
+    const committed = Math.abs(dx) > Math.abs(dy) && dx < -60;
     if (committed && e.timeStamp - st < 800 && atGateNow()) void forward();
   });
   doc.addEventListener('click', (e) => {
     if (!view) return;
-    const sel = doc.getSelection();
-    if (sel && !sel.isCollapsed) return;
     if ((e.target as Element | null)?.closest?.('a[href]')) return;
     const o = frameOffset(doc);
     const x = e.clientX + o.x;
@@ -853,7 +932,7 @@ function applySettings(s: ReaderSettings) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduce) r.removeAttribute('animated');
   else r.setAttribute('animated', '');
-  r.setStyles(bookCss(s));
+  r.setStyles(bookCss(s, window.innerHeight));
   const dark = s.theme === 'dark';
   view.style.setProperty('--overlayer-highlight-opacity', dark ? '.32' : '1');
   view.style.setProperty('--overlayer-highlight-blend-mode', dark ? 'normal' : 'multiply');
@@ -871,6 +950,7 @@ function mount(): FoliateView {
   });
   v.addEventListener('load', (e) => {
     const { doc, index } = (e as CustomEvent).detail as { doc: Document; index: number };
+    drawer?.clear();
     currentIndex = index;
     applyGates();
     decorate(doc, index);
@@ -949,6 +1029,7 @@ async function open(p: Extract<NativeToWeb, { type: 'open' }>['payload']) {
   try {
     settling = true;
     await view.open(book);
+    view.renderer.addEventListener('scroll', onScroll);
     applySettings(p.settings);
     post({
       type: 'opened',
@@ -985,11 +1066,13 @@ function reopen(): Promise<void> {
   const at = view?.lastLocation?.cfi ?? null;
   reopened = (async () => {
     if (!book || !settings) return;
+    drawer?.clear();
     settling = true;
     for (const s of book.sections) s.unload?.();
     view?.close();
     view = mount();
     await view.open(book);
+    view.renderer.addEventListener('scroll', onScroll);
     applySettings(settings);
     await settled(() => startAt(at));
   })().catch((e) => {
@@ -1089,7 +1172,10 @@ async function onMessage(raw: unknown) {
       return m.payload.unit === 'chapter' ? view.renderer.prevSection() : view.prev();
     case 'settings.apply': {
       const at = view?.lastLocation?.cfi;
+      drawer?.clear();
       applySettings(m.payload);
+      const c = view?.renderer.getContents()[0];
+      if (c) decorate(c.doc, c.index);
       if (at && view) await view.goTo(at);
       drawMarkers();
       return;
@@ -1105,20 +1191,20 @@ async function onMessage(raw: unknown) {
         if (view?.lastLocation) onRelocate(view.lastLocation);
       }
       return;
+    // May arrive while the book is still opening (notes load behind it): kept, and drawn with the page.
     case 'annotations.set': {
-      if (!view) return;
       if (m.payload.replace) {
-        for (const a of annotations.values()) void view.deleteAnnotation({ value: a.cfi_range });
+        for (const a of annotations.values()) void view?.deleteAnnotation({ value: a.cfi_range });
         annotations.clear();
         pending.clear();
       }
       for (const id of [...(m.payload.remove ?? []), ...m.payload.list.map((a) => a.id)]) unkeep(id);
       for (const a of m.payload.list) {
         keep(a);
-        if (!a.anchor && a.kind !== 'bookmark') void view.addAnnotation({ value: a.cfi_range });
+        if (!a.anchor && a.kind !== 'bookmark') void view?.addAnnotation({ value: a.cfi_range });
       }
       // One from another revision may sit in the section on screen already.
-      const c = view.renderer.getContents()[0];
+      const c = view?.renderer?.getContents()[0];
       if (c && m.payload.list.some((a) => a.anchor)) reanchor(c.doc, c.index);
       return;
     }
@@ -1127,7 +1213,7 @@ async function onMessage(raw: unknown) {
       drawMarkers();
       return;
     case 'selection.clear':
-      view?.deselect();
+      drawer?.clear(true);
       return;
     case 'advance.decision': {
       const r = pendingAdvance.get(m.reply_to);

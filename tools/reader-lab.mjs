@@ -1,0 +1,506 @@
+// Drives the built reader page (packages/reader/dist) in desktop Chrome with real touch events and a
+// sealed test book, playing the app's half of the bridge. Checks the gestures (flow 04 rules 20, 22,
+// 28–31, 54) without a phone:
+//   node tools/reader-lab.mjs                 all checks, screenshots in .shots/reader-lab/
+//   node tools/reader-lab.mjs --time [html]   time from page start to the first page of text
+import { build } from 'esbuild';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const root = resolve(import.meta.dirname, '..');
+const out = join(root, '.shots/reader-lab');
+mkdirSync(out, { recursive: true });
+const tmp = mkdtempSync(join(tmpdir(), 'reader-lab-'));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const args = process.argv.slice(2);
+
+// ─── The book: sealed and opened again with the pipeline's own code ─────────
+await build({
+  stdin: {
+    contents: `export { sealBook } from '@arpedia/convert'; export * from '@arpedia/core/seal';`,
+    resolveDir: join(root, 'workers/api'),
+  },
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  outfile: join(tmp, 'book.mjs'),
+  logLevel: 'error',
+  alias: { '@arpedia/core/seal': join(root, 'packages/core/src/seal.ts') },
+});
+const lib = await import(pathToFileURL(join(tmp, 'book.mjs')).href);
+const WORDS =
+  'the river kept its own time and nobody in Ọ̀yọ́ hurried it when Adaeze came down to the bank with her basket of cloth she could hear drums from the far side and children counting “one, two, three” before they jumped'.split(
+    ' ',
+  );
+const REV = '12000000-0000-4000-8000-0000000000a1';
+const BOOK = '12000000-0000-4000-9000-0000000000a1';
+let seed = 7;
+const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
+let before = 0;
+const chapters = ['The river', 'Market day', 'What the drums said', 'Home'].map((title, i) => {
+  const blocks = Array.from({ length: 14 }, (_, p) => {
+    const n = 30 + pick(60);
+    const text = Array.from({ length: n }, () => WORDS[pick(WORDS.length)]).join(' ') + '.';
+    const html =
+      p === 2 ? `<p>${text.replace(/(\S+) (\S+)/, '<em>$1</em> <strong>$2</strong>')}</p>` : `<p>${text}</p>`;
+    return { html, text, words: n };
+  });
+  const words = blocks.reduce((a, b) => a + b.words, 0);
+  const c = {
+    title,
+    titled: true,
+    kind: 'chapter',
+    parentOrd: null,
+    front: null,
+    blocks,
+    words,
+    wordsBefore: before,
+    imagePages: 0,
+    pages: words / 250,
+    priceCredits: i === 3 ? 4 : 0,
+  };
+  before += words;
+  return c;
+});
+const master = lib.newKey();
+const sealed = await lib.sealBook({
+  bookId: BOOK,
+  revisionId: REV,
+  title: 'The river',
+  chapters,
+  images: {},
+  preview: { chapter: 0, paragraph: 2, words: 150, percent: 10, freeThrough: -1 },
+  price: 4,
+  pages: 12,
+  masterKey: master,
+});
+const keys = new Map();
+const unb64 = (s) => Uint8Array.from(Buffer.from(s, 'base64'));
+for (const k of sealed.keys)
+  keys.set(
+    k.chapter_uid,
+    await lib.unwrapKey(master, unb64(k.wrapped_key), lib.keyLabel(REV, k.chapter_uid)),
+  );
+const files = {};
+for (const [path, bytes] of Object.entries(sealed.files)) {
+  if (path === 'manifest.json') continue;
+  for (const k of keys.values()) {
+    const plain = await lib.openFile(k, bytes, lib.chapterAad(REV, path)).catch(() => null);
+    if (plain) files[path] = Buffer.from(plain).toString('base64');
+  }
+}
+const uid = sealed.manifest.chapters.map((c) => c.chapter_uid);
+
+// ─── The app's half of the bridge, inside the page ──────────────────────────
+const native = (o) => `(() => {
+  const files = ${JSON.stringify(files)};
+  const manifest = ${JSON.stringify(sealed.manifest)};
+  const o = ${JSON.stringify(o)};
+  const lab = (window.__lab = { log: [], t0: performance.now(), ready: null, charge: 0, access: o.access });
+  lab.send = (m) => window.postMessage(JSON.stringify({ v: 1, ...m }), '*');
+  lab.last = (t) => [...lab.log].reverse().find((m) => m.type === t);
+  lab.count = (t) => lab.log.filter((m) => m.type === t).length;
+  window.ReactNativeWebView = { postMessage(raw) {
+    const m = JSON.parse(raw);
+    lab.log.push(m);
+    if (m.type === 'ready') lab.send({ type: 'open', payload: { manifest, access: lab.access, start: o.start ?? {},
+      settings: o.settings, annotations: [], gate_room: o.room ?? { preview: 0, chapter: 0 } } });
+    if (m.type === 'resource.request') {
+      let p = m.payload.path;
+      const c = /^c(\\d+)\\.full/.exec(p);
+      if (c && lab.access[manifest.chapters[c[1]].chapter_uid] === 'locked') p = manifest.chapters[c[1]].free_file ?? p;
+      lab.send({ type: 'resource.response', reply_to: m.id, payload: files[p] ? { bytes_b64: files[p] } : { error: 'missing' } });
+    }
+    if (m.type === 'relocate') lab.ready ??= performance.now() - lab.t0;
+    if (m.type === 'advance.request') {
+      lab.charge++;
+      lab.send({ type: 'advance.decision', reply_to: m.id, payload: { allow: false, reason: 'lab' } });
+    }
+  } };
+})()`;
+const settings = {
+  font_size: 17,
+  font: 'literata',
+  line_spacing: 1.6,
+  layout: 'pages',
+  theme: 'light',
+  highlight_color: 'yellow',
+  auto_unlock: true,
+};
+const open3 = Object.fromEntries(uid.map((u, i) => [u, i === 3 ? 'locked' : 'open']));
+
+// ─── Chrome ─────────────────────────────────────────────────────────────────
+const CHROME = [
+  process.env.CHROME,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  '/usr/bin/google-chrome',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].find((p) => p && existsSync(p));
+const htmlOf = (file) => {
+  const src = readFileSync(file, 'utf8');
+  if (!file.endsWith('.ts')) return src;
+  return JSON.parse(/export const readerHtml: string = (".*");/.exec(src)[1]);
+};
+let html = '';
+const server = createServer((_q, r) => {
+  r.setHeader('content-type', 'text/html; charset=utf-8');
+  r.end(html);
+}).listen(0, '127.0.0.1');
+await new Promise((r) => server.once('listening', r));
+const url = `http://127.0.0.1:${server.address().port}/`;
+
+const port = 9300 + Math.floor(Math.random() * 500);
+const chrome = spawn(
+  CHROME,
+  [
+    '--headless=new',
+    '--hide-scrollbars',
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${join(tmp, 'p')}`,
+    'about:blank',
+  ],
+  { stdio: 'ignore' },
+);
+let page;
+for (let i = 0; i < 100 && !page; i++) {
+  await sleep(150);
+  page = await fetch(`http://127.0.0.1:${port}/json/list`)
+    .then((r) => r.json())
+    .then((l) => l.find((t) => t.type === 'page'))
+    .catch(() => null);
+}
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener('open', r, { once: true }));
+let id = 0;
+const waiting = new Map();
+const thrown = [];
+ws.addEventListener('message', (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id) waiting.get(m.id)?.(m);
+  else if (m.method === 'Runtime.exceptionThrown')
+    thrown.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+});
+const cdp = (method, params = {}) =>
+  new Promise((r) => {
+    waiting.set(++id, r);
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+const js = async (expression) => {
+  const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description);
+  return r.result?.result?.value;
+};
+const until = async (x, ms = 8000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(40)) if (await js(x)) return true;
+  return false;
+};
+const W = 375;
+const H = 640;
+await cdp('Page.enable');
+await cdp('Runtime.enable');
+await cdp('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 2, mobile: true });
+await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+const shot = async (name) => {
+  const r = await cdp('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(join(out, `${name}.png`), Buffer.from(r.result.data, 'base64'));
+};
+let script;
+async function openBook(o = {}) {
+  if (script) await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: script });
+  const source = native({ access: open3, ...o, settings: { ...settings, ...o.settings } });
+  script = (await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `if (window === top) ${source}` }))
+    .result.identifier;
+  await cdp('Page.navigate', { url });
+  await until(`!!window.__lab?.ready`, 20000);
+  await sleep(350);
+}
+const touch = (type, x, y) =>
+  cdp('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+/** Finger down, an optional hold, along the points, up. */
+async function draw(points, { hold = 0, step = 12, gap = 12, rest = 0 } = {}) {
+  let [x, y] = points[0];
+  await touch('touchStart', x, y);
+  if (hold) await sleep(hold);
+  for (const [tx, ty] of points.slice(1)) {
+    const n = Math.max(1, Math.ceil(Math.hypot(tx - x, ty - y) / step));
+    for (let i = 1; i <= n; i++) {
+      await touch('touchMove', x + ((tx - x) * i) / n, y + ((ty - y) * i) / n);
+      await sleep(gap);
+    }
+    [x, y] = [tx, ty];
+  }
+  if (rest) await sleep(rest);
+  await touch('touchEnd');
+  await sleep(450);
+}
+const last = (t) => js(`window.__lab.last(${JSON.stringify(t)})?.payload ?? null`);
+const count = (t) => js(`window.__lab.count(${JSON.stringify(t)})`);
+const at = () => js('window.__arp.page');
+
+// ─── Timing ─────────────────────────────────────────────────────────────────
+async function close(code) {
+  ws.close();
+  chrome.kill();
+  server.close();
+  await sleep(300);
+  try {
+    rmSync(tmp, { recursive: true, force: true });
+  } catch {
+    // Chrome still holds its profile: the system temp folder is cleaned later.
+  }
+  process.exit(code);
+}
+if (args[0] === '--time') {
+  html = htmlOf(args[1] ?? join(root, 'packages/reader/dist/reader-html.ts'));
+  await cdp('Emulation.setCPUThrottlingRate', { rate: 6 }); // about a mid-range phone
+  const ms = [];
+  for (let i = 0; i < 9; i++) {
+    await openBook();
+    ms.push(Math.round(await js('window.__lab.ready')));
+  }
+  ms.sort((a, b) => a - b);
+  console.log(
+    `page ${(html.length / 1024).toFixed(0)} KB · first text, median of 9: ${ms[4]} ms (${ms[0]}–${ms[8]})`,
+  );
+  await close(0);
+}
+
+// ─── Checks ─────────────────────────────────────────────────────────────────
+html = htmlOf(join(root, 'packages/reader/dist/reader-html.ts'));
+let failed = 0;
+const ok = (name, pass, detail = '') => {
+  if (!pass) failed++;
+  console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${pass || !detail ? '' : `\n     ${detail}`}`);
+};
+const whole = (t) => /^\S[\s\S]*\S$/.test(t);
+
+for (const layout of ['pages', 'scroll']) {
+  await openBook({ settings: { layout } });
+  await shot(`${layout}-1-open`);
+  const start = await at();
+  await draw([[120, 300]], { hold: 480 });
+  let s = await last('selection');
+  ok(
+    `${layout}: holding selects one whole word`,
+    s && !/\s/.test(s.text) && s.rects.length === 1,
+    JSON.stringify(s),
+  );
+  await draw([[330, 600]]);
+  ok(
+    `${layout}: a tap elsewhere clears it and does nothing else`,
+    (await count('selection.cleared')) === 1 && !(await count('tap')),
+  );
+
+  await draw(
+    [
+      [120, 220],
+      [300, 224],
+      [200, 340],
+    ],
+    { hold: 480 },
+  );
+  s = await last('selection');
+  ok(
+    `${layout}: drawing down takes several lines`,
+    s && s.rects.length >= 4 && whole(s.text),
+    JSON.stringify(s),
+  );
+  ok(
+    `${layout}: the page stayed put`,
+    JSON.stringify(await at()) === JSON.stringify(start),
+    JSON.stringify(await at()),
+  );
+  await sleep(1200);
+  ok(`${layout}: the selection stays after the finger lifts`, (await count('selection.cleared')) === 1);
+  await shot(`${layout}-2-drawn`);
+
+  // The end handle: under the last line, at its right edge.
+  const box = s.rects[s.rects.length - 1];
+  const from = s.text.length;
+  await draw([
+    [box.x + box.w, box.y + box.h - 8],
+    [300, box.y + box.h + 50],
+  ]);
+  const longer = await last('selection');
+  ok(
+    `${layout}: the end handle makes it longer`,
+    longer.text.length > from && longer.text.startsWith(s.text.slice(0, 20)),
+    `${from} → ${longer.text.length}`,
+  );
+  const top = longer.rects[0];
+  await draw([
+    [top.x, top.y + 6],
+    [top.x + 40, top.y + 75],
+  ]);
+  const shorter = await last('selection');
+  ok(
+    `${layout}: the start handle makes it shorter`,
+    shorter.text.length < longer.text.length && longer.text.endsWith(shorter.text.slice(-15)),
+    `${longer.text.length} → ${shorter.text.length}`,
+  );
+  await draw([[330, 600]]);
+
+  await draw(
+    [
+      [250, 400],
+      [120, 230],
+    ],
+    { hold: 480 },
+  );
+  s = await last('selection');
+  ok(`${layout}: drawing up works too`, s.rects.length >= 5 && whole(s.text), JSON.stringify(s.rects.length));
+  await js(`window.__lab.send({ type: 'selection.clear' })`);
+  await sleep(100);
+
+  const drags = await count('selection');
+  if (layout === 'pages') {
+    await draw(
+      [
+        [300, 300],
+        [60, 305],
+      ],
+      { gap: 6 },
+    );
+    await sleep(400);
+    ok(
+      'pages: a quick swipe still turns the page',
+      (await at()).page === start.page + 1 && (await count('selection')) === drags,
+    );
+    await draw([[190, 300]]);
+    ok('pages: a tap in the middle still opens the controls', (await last('tap'))?.zone === 'center');
+    // Down to the bottom edge and held there: the drawing goes on over the page.
+    const p = (await at()).page;
+    await draw(
+      [
+        [120, 500],
+        [200, 630],
+      ],
+      { hold: 480, rest: 1500 },
+    );
+    s = await last('selection');
+    ok(
+      'pages: holding at the bottom edge goes on to the next page',
+      (await at()).page > p && whole(s.text),
+      JSON.stringify([p, await at()]),
+    );
+    await js(`window.__lab.send({ type: 'selection.clear' })`);
+  } else {
+    await draw(
+      [
+        [200, 500],
+        [200, 200],
+      ],
+      { gap: 8 },
+    );
+    await sleep(500);
+    ok(
+      'scroll: a drag still scrolls',
+      (await last('relocate')).percent > 0 && (await count('selection')) === drags,
+    );
+  }
+}
+
+// ─── The 1,000-character limit ──────────────────────────────────────────────
+await openBook({
+  settings: { layout: 'pages', font_size: 14, line_spacing: 1.35 },
+  start: { chapter_uid: uid[1] },
+});
+await draw(
+  [
+    [40, 90],
+    [330, 620],
+  ],
+  { hold: 480 },
+);
+const long = await js(
+  `(() => { const p = window.__lab.last('selection').payload; return { clipped: p.clipped, rects: p.rects.length, last: p.rects.at(-1).y }; })()`,
+);
+ok(
+  'a passage stops at 1,000 characters and says so',
+  long.clipped === true && long.rects > 8,
+  JSON.stringify(long),
+);
+
+// ─── Scrolling from chapter to chapter ──────────────────────────────────────
+const toEnd = async () => {
+  for (let i = 0; i < 40; i++) {
+    await draw(
+      [
+        [200, 560],
+        [200, 90],
+      ],
+      { step: 60, gap: 8 },
+    );
+    if (
+      await js(
+        `(() => { const r = document.querySelector('foliate-view').renderer; return r.viewSize - r.end <= 2; })()`,
+      )
+    )
+      return true;
+  }
+  return false;
+};
+await openBook({ settings: { layout: 'scroll' } });
+ok('scroll: reaches the end of a chapter', await toEnd());
+const first = await at();
+ok('scroll: arriving at the end does not jump on by itself', first.index === 0, JSON.stringify(first));
+await shot('scroll-3-divider');
+await draw([
+  [200, 400],
+  [200, 370],
+]);
+ok('scroll: a small pull stays', (await at()).index === 0);
+await draw([
+  [200, 500],
+  [200, 380],
+]);
+await sleep(500);
+ok('scroll: pulling on opens the next chapter', (await at()).index === 1, JSON.stringify(await at()));
+await shot('scroll-4-next');
+await draw([
+  [200, 200],
+  [200, 330],
+]);
+await sleep(500);
+const backAt = await js(
+  `(() => { const r = document.querySelector('foliate-view').renderer; return [window.__arp.page.index, r.viewSize - r.end]; })()`,
+);
+ok(
+  'scroll: pulling down at the top goes back to the end of the chapter before',
+  backAt[0] === 0 && backAt[1] <= 60,
+  JSON.stringify(backAt),
+);
+
+// ─── A paid chapter ─────────────────────────────────────────────────────────
+await openBook({ settings: { layout: 'scroll' }, start: { chapter_uid: uid[2] } });
+await toEnd();
+await draw([
+  [200, 500],
+  [200, 380],
+]);
+await sleep(600);
+ok('scroll: the paid chapter shows its gate', (await at()).index === 3, JSON.stringify(await at()));
+await shot('scroll-5-paid');
+for (const d of [20, 60, 100])
+  await draw([
+    [200, 500],
+    [200, 500 - d],
+  ]);
+ok('scroll: small pulls at the gate ask for nothing', (await js('window.__lab.charge')) === 0);
+await draw([
+  [200, 560],
+  [200, 400],
+]);
+ok(
+  'scroll: a long pull at the gate asks once',
+  (await js('window.__lab.charge')) === 1,
+  String(await js('window.__lab.charge')),
+);
+
+ok('no errors on the page', thrown.length === 0 && (await count('error')) === 0, thrown.join('\n'));
+console.log(failed ? `${failed} failed` : 'all passed');
+await close(failed ? 1 : 0);

@@ -165,6 +165,8 @@ export type WebToNative =
   | { type: 'relocate'; payload: RelocateDetail }
   | { type: 'advance.request'; id: string; payload: { from_chapter_uid: string; gate_kind: Gate['kind'] } }
   | { type: 'tap'; payload: { zone: 'left' | 'center' | 'right'; x: number; y: number } }
+  /** A hold became a drawing finger (rule 28): hide the toolbar, vibrate lightly. */
+  | { type: 'selection.start'; payload?: undefined }
   | { type: 'selection'; payload: SelectionDetail }
   | { type: 'selection.cleared'; payload?: undefined }
   | { type: 'annotation.tap'; payload: { id: string; rect: Rect } }
@@ -217,6 +219,7 @@ const WEB_TYPES = new Set<string>([
   'relocate',
   'advance.request',
   'tap',
+  'selection.start',
   'selection',
   'selection.cleared',
   'annotation.tap',
