@@ -498,54 +498,54 @@ export default function ReaderScreen() {
         style={{ flex: 1, backgroundColor: ink.page }}
         onLayout={(e) => setPageH(e.nativeEvent.layout.height)}
       >
-        {r.phase === 'ready' ? (
-          <WebView
-            ref={(w) => {
-              r.web.current = w;
-            }}
-            // A real (never fetched) origin: foliate's blob: section frames must be same-origin with
-            // the page, which an opaque about:blank origin isn't. CSP blocks every network request.
-            source={{ html: readerHtml, baseUrl: READER_ORIGIN }}
-            originWhitelist={[READER_ORIGIN + '*', 'about:*', 'blob:*', 'data:*']}
-            onShouldStartLoadWithRequest={(req) =>
-              req.url.startsWith(READER_ORIGIN) || /^(about|blob|data):/.test(req.url)
-            }
-            onMessage={(e) =>
-              void r.onMessage(e.nativeEvent.data, {
-                onTap: (zone) => {
-                  if (zone !== 'center') return;
-                  if (menuFor) return setMenuFor(null);
-                  if (r.selection) return r.clearSelection();
-                  setChrome((v) => !v);
-                },
-                onMarker: (para) => discussions && startDiscuss(para, null),
-                onAnnotation: (aid, rect) => {
-                  // Tap on a highlight: colour, note, discuss, delete (rule 36).
-                  const a = r.annotations.find((x) => x.id === aid);
-                  if (!a || a.kind === 'bookmark') return;
-                  r.clearSelection();
-                  setChrome(false);
-                  setMenuFor({ clientId: a.client_id, rect });
-                },
-              })
-            }
-            javaScriptEnabled
-            domStorageEnabled={false}
-            cacheEnabled={false}
-            cacheMode="LOAD_NO_CACHE"
-            allowFileAccess={false}
-            allowFileAccessFromFileURLs={false}
-            allowUniversalAccessFromFileURLs={false}
-            incognito
-            setSupportMultipleWindows={false}
-            menuItems={[]}
-            overScrollMode="never"
-            showsVerticalScrollIndicator={false}
-            textZoom={100}
-            style={{ flex: 1, backgroundColor: ink.page }}
-            containerStyle={{ backgroundColor: ink.page }}
-          />
-        ) : null}
+        {/* Started at once, beside the files and keys, so the page is waiting when they arrive. */}
+        <WebView
+          key={r.pageKey}
+          ref={(w) => {
+            r.web.current = w;
+          }}
+          // A real (never fetched) origin: foliate's blob: section frames must be same-origin with
+          // the page, which an opaque about:blank origin isn't. CSP blocks every network request.
+          source={{ html: readerHtml, baseUrl: READER_ORIGIN }}
+          originWhitelist={[READER_ORIGIN + '*', 'about:*', 'blob:*', 'data:*']}
+          onShouldStartLoadWithRequest={(req) =>
+            req.url.startsWith(READER_ORIGIN) || /^(about|blob|data):/.test(req.url)
+          }
+          onMessage={(e) =>
+            void r.onMessage(e.nativeEvent.data, {
+              onTap: (zone) => {
+                if (zone !== 'center') return;
+                if (menuFor) return setMenuFor(null);
+                if (r.selection) return r.clearSelection();
+                setChrome((v) => !v);
+              },
+              onMarker: (para) => discussions && startDiscuss(para, null),
+              onAnnotation: (aid, rect) => {
+                // Tap on a highlight: colour, note, discuss, delete (rule 36).
+                const a = r.annotations.find((x) => x.id === aid);
+                if (!a || a.kind === 'bookmark') return;
+                r.clearSelection();
+                setChrome(false);
+                setMenuFor({ clientId: a.client_id, rect });
+              },
+            })
+          }
+          javaScriptEnabled
+          domStorageEnabled={false}
+          cacheEnabled={false}
+          cacheMode="LOAD_NO_CACHE"
+          allowFileAccess={false}
+          allowFileAccessFromFileURLs={false}
+          allowUniversalAccessFromFileURLs={false}
+          incognito
+          setSupportMultipleWindows={false}
+          menuItems={[]}
+          overScrollMode="never"
+          showsVerticalScrollIndicator={false}
+          textZoom={100}
+          style={{ flex: 1, backgroundColor: ink.page }}
+          containerStyle={{ backgroundColor: ink.page }}
+        />
         {r.phase !== 'ready' || !r.loc ? (
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
             <ReaderSkeleton theme={theme} />

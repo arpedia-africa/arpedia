@@ -18,6 +18,7 @@ import { coverTone } from '../../features/03/BookViews';
 import { useOnline } from '../../features/03/book';
 import { MenuBody } from '../../features/03/MoreSheet';
 import type { UnlockMode } from '../../features/03/UnlockViews';
+import { useWarmBooks } from '../../features/04/prefetch';
 import { useTrack as useReaderTrack } from '../../features/04/analytics';
 import { useTrack } from '../../features/05/analytics';
 import {
@@ -184,6 +185,14 @@ export default function Library() {
     return fresh ?? payRest;
   }, [payRest, shelves.reading.data]);
 
+  // The two books most likely to be opened next.
+  useWarmBooks(
+    shelf === 'reading'
+      ? shelfItems(shelves.reading.data)
+          .slice(0, 2)
+          .map((i) => i.book_id)
+      : [],
+  );
   const openReader = (id: string) => router.push({ pathname: '/read/[id]', params: { id } });
   const openBook = (id: string) => router.push({ pathname: '/book/[id]', params: { id, source: 'library' } });
   const browse = (from: ShelfName | 'search', cta: string) => {

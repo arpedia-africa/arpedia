@@ -75,14 +75,16 @@ export interface ReaderState {
 
 export const readerKey = (id: string) => ['reader-state', id] as const;
 
+export async function fetchReaderState(id: string): Promise<ReaderState> {
+  const { data, error } = await supabase.rpc('get_reader_state', { p_book: id });
+  if (error) throw error;
+  return data as unknown as ReaderState;
+}
+
 export function useReaderState(id: string) {
   return useQuery({
     queryKey: readerKey(id),
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_reader_state', { p_book: id });
-      if (error) throw error;
-      return data as unknown as ReaderState;
-    },
+    queryFn: () => fetchReaderState(id),
     // Money on cards is read from the server after every spend (rule 62), so never serve it stale.
     staleTime: 0,
   });

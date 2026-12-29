@@ -6,7 +6,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { chapterAad, licenseValid, openFile, type ChapterAccess } from '@arpedia/core';
 import { forgetReaderKeys, openLocal, sealLocal, unsealKey } from './crypto';
 import { clearPendingCharges } from './state';
-import { deviceId, fetchDownload, fetchKeys, WorkerError, type KeysResponse } from './worker';
+import { deviceId, fetchDownload, fetchKeys, fetchLinks, WorkerError, type KeysResponse } from './worker';
 
 export interface ManifestChapter {
   chapter_uid: string;
@@ -33,6 +33,10 @@ export interface BookManifest {
 
 const CLOCK = 'reader.clock.last-seen';
 const FREE = 'free';
+/** What the page reads before the first chapter, in every book. */
+const PACKAGE = ['META-INF/container.xml', 'content.opf', 'nav.xhtml', 'style.css'];
+/** Files being fetched now, by where they are kept: a prefetch and the reader share one request. */
+const fetching = new Map<string, Promise<Uint8Array | null>>();
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
@@ -72,7 +76,14 @@ export class BookFiles {
    * Short-lived read links for the sealed files, plus a fresh key bundle (online only). `online`:
    * reading now, which a device past the download limit may still do (flow 10 rule 31).
    */
-  async refreshLinks(online = true): Promise<void> {
+  refreshLinks(online = true): Promise<void> {
+    if (!online) return this.fetchBundle(false);
+    this.linking ??= this.fetchBundle(true).finally(() => (this.linking = null));
+    return this.linking;
+  }
+  private linking: Promise<void> | null = null;
+
+  private async fetchBundle(online: boolean): Promise<void> {
     const device_id = await deviceId();
     const r = await fetchDownload({
       book_id: this.bookId,
@@ -102,7 +113,7 @@ export class BookFiles {
   private async storeKeys(r: KeysResponse, merge = false) {
     const now = Date.now();
     const next = merge ? new Map(this.keys) : new Map<string, Uint8Array>();
-    for (const k of r.keys) next.set(k.chapter_uid ?? FREE, await unsealKey(k.key));
+    await Promise.all(r.keys.map(async (k) => void next.set(k.chapter_uid ?? FREE, await unsealKey(k.key))));
     this.keys = next;
     // Server time at issue, measured forward with the device clock from when it arrived (rule 71).
     this.licence = {
@@ -177,9 +188,17 @@ export class BookFiles {
   }
 
   /** The sealed bytes of a file: from disk, else fetched once and kept (ciphertext only). */
-  private async sealed(path: string): Promise<Uint8Array | null> {
+  private sealed(path: string): Promise<Uint8Array | null> {
     const f = this.file(path);
+    const busy = fetching.get(f.uri);
+    if (busy) return busy;
     if (f.exists) return f.bytes();
+    const p = this.fetchSealed(path, f).finally(() => fetching.delete(f.uri));
+    fetching.set(f.uri, p);
+    return p;
+  }
+
+  private async fetchSealed(path: string, f: File): Promise<Uint8Array | null> {
     if (!this.urls.has(path) || Date.now() > this.urlsUntil) await this.refreshLinks();
     const url = this.urls.get(path);
     if (!url) return null;
@@ -201,10 +220,54 @@ export class BookFiles {
   }
 
   async loadManifest(): Promise<BookManifest> {
-    const bytes = await this.sealed('manifest.json');
-    if (!bytes) throw new Error('manifest_missing');
-    this.manifest = JSON.parse(dec.decode(bytes)) as BookManifest;
+    const read = async () => {
+      const bytes = await this.sealed('manifest.json');
+      if (!bytes) throw new Error('manifest_missing');
+      return JSON.parse(dec.decode(bytes)) as BookManifest;
+    };
+    // A copy cut short on the phone is fetched once more.
+    this.manifest = await read().catch((e) => {
+      if (!(e instanceof SyntaxError)) throw e;
+      this.evict('manifest.json');
+      return read();
+    });
     return this.manifest;
+  }
+
+  /** The manifest is on this phone: the book can open before the network answers. */
+  hasManifest() {
+    return this.file('manifest.json').exists;
+  }
+
+  /** Fetches (never opens) the package files the page asks for one after another. */
+  async warmPackage() {
+    await Promise.all(PACKAGE.map((p) => this.sealed(p).catch(() => null)));
+  }
+
+  /** Fetches a chapter's file ahead of the page that shows it: the one its access allows. */
+  async warmChapter(ord: number, access: Record<string, ChapterAccess>) {
+    const c = this.manifest?.chapters.find((x) => x.ord === ord);
+    if (!c) return;
+    const a = access[c.chapter_uid];
+    const file = a === 'unlocked' || (a === 'open' && !c.free_file) ? c.full_file : c.free_file;
+    if (file) await this.sealed(file).catch(() => null);
+  }
+
+  /**
+   * Before the reader opens the book (its page, Continue reading): the first files it will need, as
+   * ciphertext. No keys, no licence, no device slot, and it counts as nothing: only links are asked for.
+   */
+  async prefetch(device_id: string, ord: number | null, access: Record<string, ChapterAccess>) {
+    const r = await fetchLinks({
+      book_id: this.bookId,
+      revision_id: this.revisionId,
+      device_id,
+      scope: this.owns ? 'whole' : 'owned',
+    });
+    this.urls = new Map(r.files.map((f) => [f.path, f.url]));
+    this.urlsUntil = Date.parse(r.expires_at) - 30_000;
+    const [m] = await Promise.all([this.loadManifest(), this.warmPackage()]);
+    await this.warmChapter(ord ?? m.chapters[0]?.ord ?? 0, access);
   }
 
   /**
@@ -352,9 +415,14 @@ export async function offlineBooks(): Promise<OfflineBook[]> {
       if (t.chapters === 0) continue;
       const bf = new BookFiles(b.name, rev.name, false);
       await bf.loadStoredKeys();
-      // Rule 72: files whose licence ended more than 30 days ago are deleted.
       const until = bf.licenceUntil();
-      if (until !== null && Date.now() > until + EXPIRED_PURGE_MS) {
+      // Files fetched ahead of a book that was never opened have no keys: not a download.
+      if (until === null) {
+        if (Date.now() > t.newest + EXPIRED_PURGE_MS) rev.delete();
+        continue;
+      }
+      // Rule 72: files whose licence ended more than 30 days ago are deleted.
+      if (Date.now() > until + EXPIRED_PURGE_MS) {
         rev.delete();
         continue;
       }
@@ -374,7 +442,8 @@ export async function offlineBooks(): Promise<OfflineBook[]> {
 /** Flow 16 rule 26: a book with files on this phone stays readable in maintenance mode. */
 export function hasBookFiles(bookId: string): boolean {
   try {
-    return new Directory(root(), bookId).exists;
+    const d = new Directory(root(), bookId);
+    return d.exists && d.list().some((r) => r instanceof Directory && new File(r, 'keys.bin').exists);
   } catch {
     return false;
   }

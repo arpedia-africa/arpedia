@@ -87,3 +87,12 @@ export const fetchDownload = (b: {
   /** Reading online: works past the 3-device download limit (flow 10 rule 31). */
   online?: boolean;
 }) => call<DownloadResponse>('/download', b);
+
+/** Links only (a prefetch): no keys, no licence, nothing counted. */
+export const fetchLinks = (b: {
+  book_id: string;
+  revision_id: string;
+  device_id: string;
+  scope: 'whole' | 'owned';
+}) =>
+  call<Pick<DownloadResponse, 'files' | 'expires_at'>>('/download', { ...b, online: true, prefetch: true });

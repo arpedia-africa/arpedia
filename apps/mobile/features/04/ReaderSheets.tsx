@@ -286,6 +286,17 @@ export function SettingsSheet({
   const size = settings.font_size;
   return (
     <Sheet open={open} onClose={onClose} bold title="Settings">
+      <Labelled label="Move through pages">
+        <Segmented<ReaderLayout>
+          options={[
+            { value: 'pages', label: 'Swipe' },
+            { value: 'scroll', label: 'Scroll' },
+          ]}
+          value={settings.layout}
+          onChange={(v) => onChange('layout', v)}
+        />
+      </Labelled>
+
       <Labelled label="Highlight color">
         <View style={{ flexDirection: 'row', gap: s(8) }}>
           {SWATCHES.map((h) => {
@@ -411,17 +422,6 @@ export function SettingsSheet({
           ]}
           value={spacingOf(settings.line_spacing)}
           onChange={(v) => onChange('line_spacing', LINE_SPACINGS[v])}
-        />
-      </Labelled>
-
-      <Labelled label="Layout">
-        <Segmented<ReaderLayout>
-          options={[
-            { value: 'pages', label: 'Pages' },
-            { value: 'scroll', label: 'Scroll' },
-          ]}
-          value={settings.layout}
-          onChange={(v) => onChange('layout', v)}
         />
       </Labelled>
 

@@ -19,6 +19,7 @@
     "android": {
       "package": "com.arpedia.reader",
       "versionCode": 26,
+      "permissions": ["android.permission.VIBRATE"],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",

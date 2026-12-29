@@ -1,7 +1,7 @@
 // The native half of the reader (flow 04 A, B, I, K): opens the book in the bundle, answers its
 // file requests with decrypted bytes, holds and charges forward moves at gates, keeps the place.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform, Vibration } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
@@ -86,6 +86,8 @@ export interface Annotation {
 
 const PROGRESS_EVERY = 10_000;
 const IDLE_MS = 60_000;
+/** Worker answers that close a book opened from the phone. */
+const CLOSED = new Set(['bad_device', 'not_available', 'not_found']);
 const SESSION_EVERY = 60_000;
 
 interface Session {
@@ -182,6 +184,9 @@ export function useReader(
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [attempt, setAttempt] = useState(0);
   const previewOnly = useRef(false);
+  /** Bumped to start the page again for another revision of the book. */
+  const [pageKey, setPageKey] = useState(0);
+  const openedFrom = useRef<'phone' | 'network'>('network');
   const [elsewhere, setElsewhere] = useState<ElsewhereOffer | null>(null);
   const [search, setSearch] = useState<{
     query: string;
@@ -214,12 +219,44 @@ export function useReader(
     web.current?.postMessage(JSON.stringify({ v: BRIDGE_VERSION, ...m }));
   }, []);
 
-  // ─── Prepare: device, files, keys, manifest ────────────────────────────────
   const revisionId = state?.revision.id;
+
+  // ─── Notes, after the page is open (rule 43) ───────────────────────────────
+  const annCursor = useRef<string | null>(null);
+  const pullNotes = async (uid: string | null, live: () => boolean) => {
+    // Offline writes go up first, so the pull already has them.
+    if (uid) await flushAnnotations(uid).catch(() => 0);
+    const { data } = await supabase.rpc('pull_annotations', { p_book: bookId });
+    const d = data as { items?: Annotation[]; cursor?: string | null } | null;
+    if (!d || !live()) return;
+    annCursor.current = d.cursor ?? null;
+    const pulled = (d.items ?? []).filter((a) => !a.deleted);
+    const waiting = uid ? (await queuedAnnotations(uid)).filter((r) => r.book_id === bookId) : [];
+    if (!live()) return;
+    setAnnotations((cur) => {
+      const list = withQueued(pulled, waiting);
+      const have = new Set(list.map((a) => a.client_id));
+      // Made while the pull was on its way.
+      const next = [...list, ...cur.filter((a) => !have.has(a.client_id))];
+      send({
+        type: 'annotations.set',
+        payload: { list: next.map((a) => toDraw(a, revisionId)), replace: true },
+      });
+      return next;
+    });
+  };
+
+  // ─── Prepare: device, files, keys, manifest ────────────────────────────────
   useEffect(() => {
     if (!state || !revisionId) return;
     if (files.current?.revisionId === revisionId) return;
     let live = true;
+    // The page may still hold the book it opened before (an update arrived): start it again.
+    if (opened.current) {
+      opened.current = false;
+      ready.current = false;
+      setPageKey((n) => n + 1);
+    }
     const f = new BookFiles(bookId, revisionId, state.owns_book || state.is_author);
     files.current = f;
     (async () => {
@@ -230,18 +267,46 @@ export function useReader(
       localPos.current = raw ? (JSON.parse(raw) as LocalPosition) : null;
       myDevice.current = await deviceId().catch(() => null);
       userId.current = (await supabase.auth.getSession()).data.session?.user.id ?? null;
+      const uid = userId.current;
+      // This phone's own unsent notes are drawn with the page; the rest follow behind it.
+      const waiting = uid ? (await queuedAnnotations(uid)).filter((r) => r.book_id === bookId) : [];
+      const show = (m: BookManifest, ok: boolean) => {
+        if (!live) return;
+        setManifest(m);
+        setAccess(accessMap(state, f, ok));
+        setAnnotations(withQueued([], waiting));
+        setPhase('ready');
+        void pullNotes(uid, () => live).catch(() => undefined);
+      };
+
+      // Opened here before, licence still running, every open chapter's key here: open from the
+      // phone at once and check with the server behind it. Access rules are the same as offline.
+      const stored = await f.loadStoredKeys();
+      const complete = state.chapters.every((c) => c.access !== 'unlocked' || f.hasKey(c.chapter_uid));
+      if (attempt === 0 && stored && complete && f.hasManifest() && (await f.licenceValid())) {
+        openedFrom.current = 'phone';
+        const m = await f.loadManifest();
+        show(m, true);
+        await f.refreshLinks().catch((e) => {
+          // Taken away (device removed, book withdrawn): closed, as when it is asked first.
+          if (e instanceof WorkerError && CLOSED.has(e.code)) throw e;
+        });
+        return;
+      }
+
       let fromStore = false;
       try {
         await f.refreshLinks();
       } catch (e) {
         // Offline, or maintenance (rule 26): a book on the phone opens from its stored keys.
         if (!(e instanceof WorkerError) || (e.code !== 'offline' && e.code !== 'maintenance')) throw e;
-        if (!(await f.loadStoredKeys())) {
+        if (!stored) {
           if (live) setPhase('offline');
           return;
         }
         fromStore = true;
       }
+      if (!fromStore) void f.warmPackage();
       const m = await f.loadManifest();
       const ok = await f.licenceValid();
       if (!live) return;
@@ -251,17 +316,7 @@ export function useReader(
         setPhase('expired');
         return;
       }
-      setManifest(m);
-      setAccess(accessMap(state, f, ok));
-      // Offline writes go up first, so the pull already has them; any still waiting are drawn on top.
-      const uid = userId.current;
-      if (uid) await flushAnnotations(uid).catch(() => 0);
-      const { data } = await supabase.rpc('pull_annotations', { p_book: bookId });
-      annCursor.current = (data as { cursor?: string | null } | null)?.cursor ?? null;
-      const pulled = ((data as { items?: Annotation[] } | null)?.items ?? []).filter((a) => !a.deleted);
-      const waiting = uid ? (await queuedAnnotations(uid)).filter((r) => r.book_id === bookId) : [];
-      if (live) setAnnotations(withQueued(pulled, waiting));
-      setPhase('ready');
+      show(m, ok);
     })().catch((e) => {
       if (!live) return;
       setError(String((e as Error)?.message ?? e));
@@ -303,7 +358,6 @@ export function useReader(
   }, [state, phase, send]);
 
   // ─── Another device's changes (rule 43): deltas since the cursor when the app comes back ──
-  const annCursor = useRef<string | null>(null);
   useEffect(() => {
     if (phase !== 'ready') return;
     const pull = async () => {
@@ -346,7 +400,7 @@ export function useReader(
   );
 
   const openBook = useCallback(() => {
-    if (!ready.current || !manifest || !state || opened.current) return;
+    if (phase !== 'ready' || !ready.current || !manifest || !state || opened.current) return;
     opened.current = true;
     const p = state.position;
     // Each place carries its fallbacks (rule 11): the CFI on the same revision, then the paragraph,
@@ -373,15 +427,10 @@ export function useReader(
     if (opts.startCfi) start = { cfi: opts.startCfi };
     else if (local && mine && p) {
       const otherDevice = p.device_id != null && p.device_id !== myDevice.current;
-      if (otherDevice && p.percent > mine.percent + 5 && (server.cfi || server.para_id)) {
-        start = local;
-        setElsewhere({
-          percent: Math.floor(p.percent),
-          device: p.device_name,
-          start: server.cfi ? { cfi: server.cfi } : { para_id: server.para_id!, offset: server.offset ?? 0 },
-        });
-      } else if (Date.parse(p.updated_at) <= mine.at) start = local;
+      const ahead = otherDevice && p.percent > mine.percent + 5 && (server.cfi || server.para_id);
+      if (ahead || Date.parse(p.updated_at) <= mine.at) start = local;
     } else if (local) start = local;
+    openedAtPercent.current = local && start === local ? mine!.percent : null;
     send({
       type: 'open',
       payload: {
@@ -417,11 +466,34 @@ export function useReader(
       owned: state.owns_book,
       percent: Math.floor(p?.percent ?? 0),
     });
-  }, [manifest, state, access, settings, drawList, send, opts.startCfi, opts.source, track, bookId]);
+  }, [phase, manifest, state, access, settings, drawList, send, opts.startCfi, opts.source, track, bookId]);
 
   useEffect(() => {
-    if (phase === 'ready') openBook();
-  }, [phase, openBook]);
+    openBook();
+  }, [openBook]);
+
+  // Another device is ahead (rule 67). Asked of the server's answer from this opening, never of the
+  // state kept on the phone, which may be older than what that device read since.
+  const openedAtPercent = useRef<number | null>(null);
+  const asked = q.isFetchedAfterMount || q.fetchStatus === 'paused';
+  const offered = useRef(false);
+  useEffect(() => {
+    if (!asked || phase !== 'ready' || !loc || offered.current) return;
+    offered.current = true;
+    const p = state?.position;
+    const mine = openedAtPercent.current;
+    if (p && mine != null && q.isFetchedAfterMount && p.device_id && p.device_id !== myDevice.current) {
+      const same = p.revision_id === state.revision.id && p.cfi;
+      if (p.percent > mine + 5 && (same || p.para_id))
+        setElsewhere({
+          percent: Math.floor(p.percent),
+          device: p.device_name,
+          start: same ? { cfi: p.cfi! } : { para_id: p.para_id!, offset: p.char_offset ?? 0 },
+        });
+    }
+    // Held until now, so this phone's place didn't overwrite the other one before it was read.
+    void syncNow(loc);
+  }, [asked, phase, loc, state, q.isFetchedAfterMount]);
 
   // Card heights are measured natively; the page keeps room for them (rule 52–53).
   useEffect(() => {
@@ -463,7 +535,6 @@ export function useReader(
   const onRelocate = useCallback(
     (d: RelocateDetail) => {
       setLoc(d);
-      setSelection(null);
       lastActive.current = Date.now();
       if (state) {
         const lp: LocalPosition = {
@@ -487,6 +558,12 @@ export function useReader(
       const chapterChanged = d.chapter_uid !== lastChapter.current;
       lastChapter.current = d.chapter_uid;
       clearTimeout(syncTimer.current);
+      // The next chapter's file, ready before the last page turns.
+      if (chapterChanged && d.chapter_uid) {
+        const ord = files.current?.manifest?.chapters.find((c) => c.chapter_uid === d.chapter_uid)?.ord;
+        if (ord != null) void files.current?.warmChapter(ord + 1, accessRef.current);
+      }
+      if (!offered.current) return;
       if (chapterChanged || Date.now() - lastSync.current > PROGRESS_EVERY) void syncNow(d);
       else syncTimer.current = setTimeout(() => void syncNow(d), 2000);
     },
@@ -752,7 +829,7 @@ export function useReader(
         case 'relocate':
           if (!readyTracked.current) {
             readyTracked.current = true;
-            track('reader_ready_ms', { ms: Date.now() - openedAt.current });
+            track('reader_ready_ms', { ms: Date.now() - openedAt.current, from: openedFrom.current });
           }
           onRelocate(m.payload);
           return;
@@ -789,6 +866,12 @@ export function useReader(
           send({ type: 'advance.decision', reply_to: id, payload: { allow: r.ok, reason: r.reason } });
           return;
         }
+        case 'selection.start':
+          lastActive.current = Date.now();
+          setSelection(null);
+          // A light tap under the finger; iOS has only one long buzz, so none there.
+          if (Platform.OS === 'android') Vibration.vibrate(12);
+          return;
         case 'selection':
           setSelection(m.payload);
           if (m.payload.clipped) setNotice('That’s a long passage. Highlight a shorter piece.');
@@ -837,6 +920,10 @@ export function useReader(
       const next = { ...settings, [key]: value };
       setSettings(next);
       send({ type: 'settings.apply', payload: next });
+      // Kept with every book on this phone, so the next one opens with it before the server answers.
+      qc.setQueriesData<ReaderState>({ queryKey: ['reader-state'] }, (st) =>
+        st ? { ...st, reader_settings: { ...st.reader_settings, [key]: settingValue(key, value) } } : st,
+      );
       track('settings_changed', { key });
       const { error: e } = await supabase.rpc('set_reader_setting', {
         p_key: key,
@@ -844,7 +931,7 @@ export function useReader(
       });
       if (e) setNotice('Couldn’t save that setting. It still applies on this phone.');
     },
-    [settings, send, track],
+    [settings, send, track, qc],
   );
 
   // ─── Annotation sync (rule 43): offline writes wait on the phone ──────────
@@ -1178,6 +1265,7 @@ export function useReader(
     goTo: (payload: { cfi: string } | { chapter_uid: string } | { para_id: string; offset?: number }) =>
       send({ type: 'goTo', payload }),
     phase,
+    pageKey,
     error,
     manifest,
     loc,
@@ -1210,6 +1298,7 @@ export function useReader(
     readPreview: () => {
       previewOnly.current = true;
       files.current = null;
+      ready.current = false;
       setPhase('loading');
       setAttempt((n) => n + 1);
     },
