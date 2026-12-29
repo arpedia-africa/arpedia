@@ -29,6 +29,10 @@ language sql as $$
     'amr', jsonb_build_array(jsonb_build_object('method', case when mfa then 'totp' else 'password' end,
                                                 'timestamp', extract(epoch from now())::bigint)))::text, true)
 $$;
+-- A staff check needs the session to exist.
+insert into auth.sessions (id, user_id, created_at, updated_at)
+  select ('17000000-0000-4000-f000-' || right(user_id::text, 12))::uuid, user_id, now(), now()
+  from public.staff_roles on conflict do nothing;
 grant execute on function pg_temp.as_user(text, boolean) to authenticated;
 create function pg_temp.as_service() returns void
 language sql as $$ select set_config('request.jwt.claims', '{"role":"service_role"}', true) $$;

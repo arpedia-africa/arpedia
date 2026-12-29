@@ -65,6 +65,9 @@ create function pg_temp.as_staff() returns void language sql as $$
     'amr', jsonb_build_array(jsonb_build_object('method', 'totp',
            'timestamp', extract(epoch from now() - interval '1 minute')::bigint)))::text, true)
 $$;
+-- A staff check needs the session to exist.
+insert into auth.sessions (id, user_id, created_at, updated_at)
+  values ('15230000-0000-4000-f000-000000000009', '15230000-0000-4000-a000-000000000009', now(), now());
 grant execute on function pg_temp.as_staff(), pg_temp.wk() to authenticated;
 create table pg_temp.r (j jsonb);
 grant all on pg_temp.r to authenticated;

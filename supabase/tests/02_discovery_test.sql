@@ -12,6 +12,10 @@ language sql as $$
     'sub', uid, 'role', 'authenticated', 'session_id', '20000000-0000-4000-f000-' || right(uid, 12), 'aal', 'aal2',
     'amr', jsonb_build_array(jsonb_build_object('method', 'totp', 'timestamp', extract(epoch from now())::bigint)))::text, true)
 $$;
+-- A staff check needs the session to exist.
+insert into auth.sessions (id, user_id, created_at, updated_at)
+  select ('20000000-0000-4000-f000-' || right(user_id::text, 12))::uuid, user_id, now(), now()
+  from public.staff_roles on conflict do nothing;
 create function pg_temp.as_service() returns void
 language sql as $$
   select set_config('request.jwt.claims', '{"role":"service_role"}', true)

@@ -50,6 +50,10 @@ language sql as $$
     'amr', jsonb_build_array(jsonb_build_object('method', 'totp',
            'timestamp', extract(epoch from now() - interval '1 minute')::bigint)))::text, true)
 $$;
+-- A staff check needs the session to exist.
+insert into auth.sessions (id, user_id, created_at, updated_at)
+  select ('15000000-0000-4000-f000-' || right(user_id::text, 12))::uuid, user_id, now(), now()
+  from public.staff_roles on conflict do nothing;
 grant execute on function pg_temp.as_user(text) to authenticated;
 -- A single-use step-up for `uid` (flow 16 rule 6), as verify_stepup records a backup code.
 create function pg_temp.stepup(uid text, scope text) returns uuid
