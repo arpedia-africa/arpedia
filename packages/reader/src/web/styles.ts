@@ -15,15 +15,20 @@ export const DISPLAY_FONT = "'Bricolage Grotesque', 'Inter', sans-serif";
 /** Orange label colours: --org-ink on light pages, the prototype's #F5B36A on dark. */
 export const labelInk = (s: ReaderSettings) => (s.theme === 'dark' ? '#F5B36A' : '#9A4F00');
 
-export function bookCss(s: ReaderSettings): string {
+const line = (s: ReaderSettings) => (s.theme === 'dark' ? 'rgba(232,224,212,.16)' : 'rgba(29,26,22,.12)');
+const soft = (s: ReaderSettings) => (s.theme === 'dark' ? 'rgba(232,224,212,.72)' : 'rgba(29,26,22,.68)');
+
+/** `height`: the page's own, so a short chapter still takes touches all the way down when scrolling. */
+export function bookCss(s: ReaderSettings, height: number): string {
   const t = READER_THEMES[s.theme];
   // The prototype draws 17 px with line-height 1.72 at "Normal"; scale its spacing with the setting.
   const lh = (s.line_spacing / 1.6) * 1.72;
   return `
 html{color-scheme:${s.theme === 'dark' ? 'dark' : 'light'};-webkit-text-size-adjust:none}
+${s.layout === 'scroll' ? `html{min-height:${Math.max(0, height - 40)}px}` : ''}
 html,body{background:${t.page}!important;color:${t.text}!important}
 body{font-family:${FAMILIES[s.font]};font-size:${s.font_size}px;line-height:${lh.toFixed(3)};
-  -webkit-touch-callout:none;-webkit-user-select:text;user-select:text;overflow-wrap:break-word;hyphens:auto}
+  -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;overflow-wrap:break-word;hyphens:auto}
 p{margin:0 0 ${Math.round((12 / 17) * s.font_size)}px;text-indent:1.4em;text-wrap:pretty;orphans:2;widows:2}
 h1+p,h2+p,h3+p,.scene-break+p,figure+p{text-indent:0}
 h1{font-family:${DISPLAY_FONT};font-weight:800;font-size:${Math.round((26 / 17) * s.font_size)}px;letter-spacing:-0.02em;
@@ -31,8 +36,15 @@ h1{font-family:${DISPLAY_FONT};font-weight:800;font-size:${Math.round((26 / 17) 
 h1[data-arp-label]::before{content:attr(data-arp-label);display:block;font-family:${UI_FONT};font-size:11px;font-weight:700;
   color:${labelInk(s)};letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;line-height:1.4}
 a{color:inherit}
-img,figure{-webkit-user-select:none;user-select:none}
-::selection{background:rgba(245,147,31,.32)}
-[data-arp-gate]{display:block;break-inside:avoid;-webkit-user-select:none;user-select:none}
+[data-arp-gate]{display:block;break-inside:avoid}
+[data-arp-next]{display:block;margin:44px 0 0;padding:20px 0 28px;border-top:1px solid ${line(s)};text-align:center;
+  font-family:${UI_FONT};font-size:13px;font-weight:400;line-height:1.4;color:${soft(s)};text-indent:0}
+[data-arp-next]::before{content:attr(data-arp-next);display:block;font-size:11px;font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;color:${labelInk(s)}}
+[data-arp-next] i{display:block;margin:4px 0 8px}
+[data-arp-next] i::before{content:attr(data-title);font-family:${DISPLAY_FONT};font-style:normal;font-weight:800;
+  font-size:19px;letter-spacing:-0.02em;line-height:1.15;color:${t.text}}
+[data-arp-next]::after{content:attr(data-note)}
+[data-arp-next][data-arp-ready]::after{content:"Let go to open";font-weight:700;color:${labelInk(s)}}
 `;
 }

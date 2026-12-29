@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { useTrack } from '../../../features/03/analytics';
 import { useTrack as useReaderTrack } from '../../../features/04/analytics';
 import { BookPageSkeleton, BookPageView } from '../../../features/03/BookViews';
+import { useWarmBooks } from '../../../features/04/prefetch';
 import { bookKey, toModel, useBookPage, useOnline, type BookPageData } from '../../../features/03/book';
 import { homeKey } from '../../../features/02/home';
 import { GiftSheet, TipSheet } from '../../../features/03/GiftSheet';
@@ -41,6 +42,8 @@ export default function BookPage() {
   const d = page.data;
   const house = useIsHouseAuthor(d?.book.author.id);
   const online = useOnline();
+  // Read opens at once: the first files come while the reader looks at this page.
+  useWarmBooks([d && !d.coming_soon ? id : null]);
 
   const viewed = useRef(false);
   useEffect(() => {

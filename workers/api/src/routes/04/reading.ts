@@ -88,12 +88,18 @@ interface Bundle {
   chapters: { chapter_uid: string; ord: number; free_file: string | null; full_file: string | null }[];
 }
 
-async function keyBundle(c: Context<AppEnv>, body: z.infer<typeof KeysBody>) {
-  // 1. Which chapters, decided by the database as the reader.
-  const ent = await userDb(c).rpc('entitled_chapters', {
-    p_book: body.book_id,
-    p_revision: body.revision_id,
-  });
+/** Who may read what, on which phone: the database decides as the reader, the device must be theirs. */
+async function entitlement(c: Context<AppEnv>, body: z.infer<typeof KeysBody>) {
+  const db = serviceDb(c.env);
+  const [ent, dev] = await Promise.all([
+    userDb(c).rpc('entitled_chapters', { p_book: body.book_id, p_revision: body.revision_id }),
+    db
+      .from('devices')
+      .select('id, public_key, revoked_at')
+      .eq('id', body.device_id)
+      .eq('user_id', c.var.user.sub)
+      .maybeSingle(),
+  ]);
   if (ent.error) return { error: ent.error };
   const allowed = ent.data as {
     revision_id: string;
@@ -107,17 +113,25 @@ async function keyBundle(c: Context<AppEnv>, body: z.infer<typeof KeysBody>) {
     ? allowed.chapter_uids.filter((u) => body.chapter_uids!.includes(u))
     : allowed.chapter_uids;
 
-  // 2. The device must be the reader's, and the licence counts towards the device limit.
-  const db = serviceDb(c.env);
-  const { data: device, error: devErr } = await db
-    .from('devices')
-    .select('id, public_key, revoked_at')
-    .eq('id', body.device_id)
-    .eq('user_id', c.var.user.sub)
-    .maybeSingle();
-  if (devErr) return { error: devErr };
-  if (!device || device.revoked_at) return { error: { code: 'P0001', message: 'bad_device' } };
+  if (dev.error) return { error: dev.error };
+  if (!dev.data || dev.data.revoked_at) return { error: { code: 'P0001', message: 'bad_device' } };
+  return { error: null, db, allowed, wanted, device: dev.data };
+}
 
+/**
+ * `also` runs beside the unwrapping with the bundle in hand (the download's file list).
+ */
+async function keyBundle<T = null>(
+  c: Context<AppEnv>,
+  body: z.infer<typeof KeysBody>,
+  also?: (b: Bundle) => Promise<T>,
+) {
+  // 1. Which chapters, and whose device.
+  const e = await entitlement(c, body);
+  if (e.error) return { error: e.error };
+  const { db, allowed, wanted, device } = e;
+
+  // 2. The licence counts towards the device limit.
   const issued = Date.now();
   let validUntil = issued + LICENSE_DAYS * DAY;
   const lic = await db.rpc('worker_record_license', {
@@ -140,6 +154,8 @@ async function keyBundle(c: Context<AppEnv>, body: z.infer<typeof KeysBody>) {
   if (bundle.error) return { error: bundle.error };
   const b = bundle.data as unknown as Bundle;
   const master = unb64(c.env.BOOK_MASTER_KEY);
+  const more = also?.(b);
+  more?.catch(() => undefined); // awaited below
   const deviceKey = await importDeviceKey(device.public_key);
   const keys = await Promise.all(
     b.keys.map(async (k) => {
@@ -158,7 +174,16 @@ async function keyBundle(c: Context<AppEnv>, body: z.infer<typeof KeysBody>) {
     valid_until: new Date(validUntil).toISOString(),
     chapter_uids: keys.map((k) => k.chapter_uid),
   };
-  return { error: null, bundle: b, allowed, wanted, keys, licence, signature: await sign(c, licence) };
+  return {
+    error: null,
+    bundle: b,
+    allowed,
+    wanted,
+    keys,
+    licence,
+    signature: await sign(c, licence),
+    also: more ? await more : null,
+  };
 }
 
 /** HMAC over the licence (server-verifiable; the app keeps it with the keys). */
@@ -191,35 +216,87 @@ reading.post('/keys', async (c) => {
 });
 
 // ─── POST /download {…, scope} → {files, keys, licence, signature} ─────────
-const DownloadBody = KeysBody.omit({ chapter_uids: true }).extend({ scope: z.enum(['whole', 'owned']) });
+const DownloadBody = KeysBody.omit({ chapter_uids: true }).extend({
+  scope: z.enum(['whole', 'owned']),
+  /** Links to the (encrypted) files only, ahead of opening: no keys, and no licence is recorded. */
+  prefetch: z.boolean().optional(),
+});
 const PACKAGE = ['manifest.json', 'META-INF/container.xml', 'content.opf', 'nav.xhtml', 'style.css'];
 const URL_TTL_MINUTES = 10;
 
 reading.post('/download', async (c) => {
   const body = DownloadBody.safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: 'bad_request' }, 400);
-  if (await overLimit(c.env.KEYS_LIMIT, keysLimitKey(c.get('user').sub, body.data.device_id)))
+  // Counted apart: looking at many book pages never stops one from opening.
+  if (
+    await overLimit(
+      c.env.KEYS_LIMIT,
+      keysLimitKey(c.get('user').sub, body.data.device_id) + (body.data.prefetch ? ':ahead' : ''),
+    )
+  )
     return c.json({ error: 'rate_limited' }, 429);
-  const r = await keyBundle(c, body.data);
+  const links = (b: Bundle, open: string[]) => fileLinks(c, b, body.data.scope === 'whole', open);
+
+  if (body.data.prefetch) {
+    const e = await entitlement(c, body.data);
+    if (e.error) return fail(c, e.error);
+    if (body.data.scope === 'whole' && !e.allowed.all) return c.json({ error: 'not_owned' }, 403);
+    const bundle = await e.db.rpc('worker_key_bundle', {
+      p_revision: body.data.revision_id,
+      p_chapter_uids: [],
+    });
+    if (bundle.error) return fail(c, bundle.error);
+    const l = await links(bundle.data as unknown as Bundle, e.allowed.chapter_uids);
+    return l ? c.json(l) : c.json({ error: 'not_available' }, 409);
+  }
+
+  const images = (b: Bundle) => (b.artifact_prefix ? imagePaths(c, b.artifact_prefix) : Promise.resolve([]));
+  const r = await keyBundle(c, body.data, images);
   if (r.error) return fail(c, r.error);
   if (body.data.scope === 'whole' && !r.allowed.all) return c.json({ error: 'not_owned' }, 403);
-  const prefix = r.bundle.artifact_prefix;
-  if (!prefix) return c.json({ error: 'not_available' }, 409);
+  const l = await fileLinks(c, r.bundle, body.data.scope === 'whole', r.allowed.chapter_uids, r.also ?? []);
+  if (!l) return c.json({ error: 'not_available' }, 409);
+  return c.json({
+    ...l,
+    keys: r.keys,
+    licence: r.licence,
+    signature: r.signature,
+    server_time: new Date().toISOString(),
+  });
+});
 
-  // Files in scope: the package, every free file, and the full files of chapters the reader can open.
-  // Images ride along (ciphertext; locked ones open only with a chapter key the reader doesn't hold).
-  const open = new Set(r.allowed.chapter_uids);
-  const paths = new Set(PACKAGE);
-  for (const ch of r.bundle.chapters) {
-    if (ch.free_file) paths.add(ch.free_file);
-    if (ch.full_file && (body.data.scope === 'whole' || open.has(ch.chapter_uid))) paths.add(ch.full_file);
-  }
+async function imagePaths(c: Context<AppEnv>, prefix: string): Promise<string[]> {
+  const out: string[] = [];
   let cursor: string | undefined;
   do {
     const list = await c.env.BOOKS.list({ prefix: prefix + 'img/', cursor });
-    for (const o of list.objects) paths.add(o.key.slice(prefix.length));
+    for (const o of list.objects) out.push(o.key.slice(prefix.length));
     cursor = list.truncated ? list.cursor : undefined;
   } while (cursor);
+  return out;
+}
+
+/**
+ * Read links for the files in scope: the package, every free file, and the full files of chapters the
+ * reader can open. Images ride along (ciphertext; locked ones open only with a chapter key the reader
+ * doesn't hold). Null when the revision has no files.
+ */
+async function fileLinks(
+  c: Context<AppEnv>,
+  bundle: Bundle,
+  whole: boolean,
+  openUids: string[],
+  images?: string[],
+) {
+  const prefix = bundle.artifact_prefix;
+  if (!prefix) return null;
+  const open = new Set(openUids);
+  const paths = new Set(PACKAGE);
+  for (const ch of bundle.chapters) {
+    if (ch.free_file) paths.add(ch.free_file);
+    if (ch.full_file && (whole || open.has(ch.chapter_uid))) paths.add(ch.full_file);
+  }
+  for (const p of images ?? []) paths.add(p);
 
   // One read link per file (the objects route serves exactly the signed key), 10 minutes.
   const exp = Math.floor(Date.now() / 1000) + URL_TTL_MINUTES * 60;
@@ -230,14 +307,7 @@ reading.post('/download', async (c) => {
       return { path, url: `${origin}/v1/books/objects/${token}/f` };
     }),
   );
-  return c.json({
-    files,
-    expires_at: new Date(exp * 1000).toISOString(),
-    keys: r.keys,
-    licence: r.licence,
-    signature: r.signature,
-    server_time: new Date().toISOString(),
-  });
-});
+  return { files, expires_at: new Date(exp * 1000).toISOString() };
+}
 
 export default reading;

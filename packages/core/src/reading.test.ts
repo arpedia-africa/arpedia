@@ -5,6 +5,7 @@ import {
   licenceTerms,
   licenseValid,
   memoryPendingStore,
+  newerPlace,
   pageAt,
   pagesTurned,
   pendingCharges,
@@ -171,5 +172,31 @@ describe('pages turned (flow 15 rule 27)', () => {
     expect(pagesTurned(10, 10, 50_000)).toBe(0);
     expect(pagesTurned(null, 10, 50_000)).toBe(0);
     expect(pagesTurned(10, 11, 0)).toBe(0);
+  });
+});
+
+describe('newerPlace', () => {
+  const at = Date.parse('2026-12-28T10:00:00Z');
+  const other = (percent: number, updated_at = '2026-12-28T11:00:00Z') => ({
+    percent,
+    updated_at,
+    device_id: 'b',
+  });
+  it('offers a place more than 5% ahead on another device, moved or not', () => {
+    expect(newerPlace({ at, percent: 20 }, other(26), 'a', false)).toBe('offer');
+    expect(newerPlace({ at, percent: 20 }, other(26), 'a', true)).toBe('offer');
+  });
+  it('goes to a newer place near by, or further back, unless the reader has moved', () => {
+    expect(newerPlace({ at, percent: 20 }, other(23), 'a', false)).toBe('go');
+    expect(newerPlace({ at, percent: 20 }, other(5), 'a', false)).toBe('go');
+    expect(newerPlace({ at, percent: 20 }, other(23), 'a', true)).toBe('stay');
+  });
+  it('stays for an older place, this phone, or none', () => {
+    expect(newerPlace({ at, percent: 20 }, other(23, '2026-12-28T09:00:00Z'), 'a', false)).toBe('stay');
+    expect(newerPlace({ at, percent: 20 }, { ...other(60), device_id: 'a' }, 'a', false)).toBe('stay');
+    expect(newerPlace({ at, percent: 20 }, null, 'a', false)).toBe('stay');
+  });
+  it('goes to the saved place when the book opened at its start for want of one', () => {
+    expect(newerPlace({ at: 0, percent: 0 }, other(60), 'a', false)).toBe('go');
   });
 });

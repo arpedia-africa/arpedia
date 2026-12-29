@@ -18,6 +18,7 @@
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo-google-fonts/literata": "^0.4.3",
     "esbuild": "^0.28.2",
+    "subset-font": "2.4.0",
     "vitest": "^5.1.0"
   },
   "dependencies": {
