@@ -85,21 +85,17 @@ const ADVANCE_CHARS =
 
 const out = {};
 const adv = {};
-for (const pkg of ['inter', 'literata'])
-  for (const dir of readdirSync(join(root, 'node_modules/@expo-google-fonts', pkg), { withFileTypes: true }))
-    if (dir.isDirectory())
-      for (const f of readdirSync(join(root, 'node_modules/@expo-google-fonts', pkg, dir.name)))
-        if (f.endsWith('.ttf')) {
-          const file = join(root, 'node_modules/@expo-google-fonts', pkg, dir.name, f);
-          out[f.slice(0, -4)] = metrics(file);
-          adv[f.slice(0, -4)] = advances(file);
-        }
-const display = join(root, 'packages/ui/src/fonts/display');
-for (const f of readdirSync(display).filter((f) => f.endsWith('.ttf'))) {
-  const [, w, o] = f.match(/bricolage-(\d+)-(\d+)\.ttf/);
-  out[`Bricolage_${w}_${o}`] = metrics(join(display, f));
-  adv[`Bricolage_${w}_${o}`] = advances(join(display, f));
-}
+const add = (name, file) => {
+  out[name] = metrics(file);
+  adv[name] = advances(file);
+};
+const literata = join(root, 'node_modules/@expo-google-fonts/literata');
+for (const dir of readdirSync(literata, { withFileTypes: true }))
+  if (dir.isDirectory())
+    for (const f of readdirSync(join(literata, dir.name)))
+      if (f.endsWith('.ttf')) add(f.slice(0, -4), join(literata, dir.name, f));
+const sans = join(root, 'packages/ui/src/fonts/sans');
+for (const f of readdirSync(sans)) add(`Sans_${f.match(/^sans-(\d+)\.ttf$/)[1]}`, join(sans, f));
 
 const lines = Object.keys(out)
   .sort()

@@ -56,7 +56,7 @@ export function Text({
   const f = family ?? t.family;
   const w = weight ?? t.weight;
   const textStyle: TextStyle = {
-    fontFamily: fontFamily(f, w, italic ?? t.italic, size ?? t.size),
+    fontFamily: fontFamily(f, w, italic ?? t.italic),
     fontSize: fs,
     lineHeight: Math.round(fs * t.lineHeight * 100) / 100,
     letterSpacing: t.letterSpacing ? fs * t.letterSpacing : 0,
@@ -185,7 +185,7 @@ function plainText(children: unknown): string | undefined {
  * Mean advance (em) of the characters of `text` in a font, or undefined when it can't be told (no
  * text, or more than a tenth of the characters have no known advance).
  */
-function meanAdvance(family: string, text?: string): number | undefined {
+export function meanAdvance(family: string, text?: string): number | undefined {
   const adv = fontAdvances[family];
   if (!adv || !text) return undefined;
   let sum = 0;

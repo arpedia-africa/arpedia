@@ -136,7 +136,7 @@ export const themeMeta: Record<ThemeName, { label: string; feel: string }> = {
 
 export const rgba = (rgb: string, a: number) => `rgba(${rgb},${a})`;
 
-/** Font families: display (Bricolage Grotesque), ui (Inter), reading (Literata). */
+/** Font families: display and ui (Google Sans Flex), reading (Literata). */
 export type FontFamily = 'display' | 'ui' | 'reading';
 export type FontWeight = 400 | 500 | 600 | 700 | 800;
 

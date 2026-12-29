@@ -4,13 +4,14 @@ import { READER_THEMES, type ReaderSettings } from '../protocol';
 
 const FAMILIES: Record<ReaderSettings['font'], string> = {
   literata: "'Literata', Georgia, serif",
-  inter: "'Inter', system-ui, sans-serif",
+  /** The stored name from when this choice was Inter. */
+  inter: "'Google Sans Flex', system-ui, sans-serif",
   serif: "'Gelasio', 'Literata', Georgia, serif",
-  atkinson: "'Atkinson Hyperlegible', 'Inter', sans-serif",
+  atkinson: "'Atkinson Hyperlegible', 'Google Sans Flex', sans-serif",
 };
 
-export const UI_FONT = "'Inter', system-ui, sans-serif";
-export const DISPLAY_FONT = "'Bricolage Grotesque', 'Inter', sans-serif";
+export const UI_FONT = "'Google Sans Flex', system-ui, sans-serif";
+export const DISPLAY_FONT = UI_FONT;
 
 /** Orange label colours: --org-ink on light pages, the prototype's #F5B36A on dark. */
 export const labelInk = (s: ReaderSettings) => (s.theme === 'dark' ? '#F5B36A' : '#9A4F00');

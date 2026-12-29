@@ -27,8 +27,9 @@ Direction B: Vibrant, proud, African. Colors kept exactly from v25; hierarchy, t
 Rule: orange text is never #F5931F on white. Text on orange is always `--on-org` (#4A2600), never white (2.3:1 fails) and not near-black (too harsh).
 
 ## Typography
-- Display: Bricolage Grotesque 800 (screen titles, hero lines, book titles, big numerals), 600 for section heads. Letter-spacing -0.02em.
-- UI: Inter 400/500/600/700 for everything you tap or read in lists.
+- One family, as on the website: Google Sans Flex. It has no ₦, so ₦ (with arrows, stars and the tick) comes from Inter: merged into the app's files by `tools/gen-ui-fonts.py`, and the second font in the prototype.
+- Display: Google Sans Flex 800 (screen titles, hero lines, book titles, big numerals), 600 for section heads. Letter-spacing -0.02em.
+- UI: Google Sans Flex 400/500/600/700 for everything you tap or read in lists.
 - Reading: Literata (book text, quotes, notes).
 - Scale (px): 11 · 12 · 13 · 14 · 15 · 17 · 20 · 24 · 28 · 34. Rank numerals 84.
 
@@ -61,7 +62,7 @@ Resting: grey surface (`--surface`), no border. On focus (tap or keyboard): whit
 
 ## Motifs
 - Hero band: full-width orange top section on main tabs and book pages, sunflower petal conic pattern bleeding off one corner.
-- Rank numerals: outlined Bricolage digits beside covers.
+- Rank numerals: outlined Google Sans digits beside covers.
 - Night pills: dark `--night` pills for live states, credits, current filters.
 
 ## Elevation and layers

@@ -6,18 +6,11 @@ import { useFonts } from 'expo-font';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-  Inter_800ExtraBold,
-} from '@expo-google-fonts/inter';
-import {
   Literata_400Regular,
   Literata_400Regular_Italic,
   Literata_600SemiBold,
 } from '@expo-google-fonts/literata';
-import { ThemeProvider, ToastProvider, displayFonts } from '@arpedia/ui';
+import { ThemeProvider, ToastProvider, sansFonts } from '@arpedia/ui';
 import { RootOfflineBanner } from '@/components/OfflineBanner';
 import { ClassicsProvider } from '@/lib/classics';
 import { QueryProvider } from '@/lib/query';
@@ -31,12 +24,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootLayout() {
   const [loaded, error] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-    Inter_800ExtraBold,
-    ...displayFonts,
+    ...sansFonts,
     Literata_400Regular,
     Literata_400Regular_Italic,
     Literata_600SemiBold,

@@ -250,7 +250,7 @@ const BACKGROUNDS: { key: ReaderTheme; label: string; bg: string; fg: string; ed
 
 const FONTS: { key: ReaderFont; label: string }[] = [
   { key: 'literata', label: 'Literata' },
-  { key: 'inter', label: 'Inter' },
+  { key: 'inter', label: 'Google Sans' },
   { key: 'serif', label: 'Georgia' },
   { key: 'atkinson', label: 'Atkinson' },
 ];

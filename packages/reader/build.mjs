@@ -67,29 +67,24 @@ const KEEP = [
 const letters = KEEP.map(([a, b]) =>
   String.fromCodePoint(...Array.from({ length: b - a + 1 }, (_, i) => a + i)),
 ).join('');
-const font = async (pkg, file) => {
-  const path = require.resolve(`@expo-google-fonts/${pkg}/${file}`);
+const literata = (file) => require.resolve(`@expo-google-fonts/literata/${file}`);
+const sans = (weight) => join(here, `../ui/src/fonts/sans/sans-${weight}.ttf`);
+const font = async (path) => {
   const small = await subsetFont(readFileSync(path), letters, { targetFormat: 'woff2' });
   return `url(data:font/woff2;base64,${small.toString('base64')}) format('woff2')`;
 };
 const faces = (
   await Promise.all(
     [
-      ['Literata', 400, 'normal', 'literata', '400Regular/Literata_400Regular.ttf'],
-      ['Literata', 400, 'italic', 'literata', '400Regular_Italic/Literata_400Regular_Italic.ttf'],
-      ['Literata', 700, 'normal', 'literata', '700Bold/Literata_700Bold.ttf'],
-      ['Inter', 400, 'normal', 'inter', '400Regular/Inter_400Regular.ttf'],
-      ['Inter', 700, 'normal', 'inter', '700Bold/Inter_700Bold.ttf'],
-      [
-        'Bricolage Grotesque',
-        800,
-        'normal',
-        'bricolage-grotesque',
-        '800ExtraBold/BricolageGrotesque_800ExtraBold.ttf',
-      ],
+      ['Literata', 400, 'normal', literata('400Regular/Literata_400Regular.ttf')],
+      ['Literata', 400, 'italic', literata('400Regular_Italic/Literata_400Regular_Italic.ttf')],
+      ['Literata', 700, 'normal', literata('700Bold/Literata_700Bold.ttf')],
+      ['Google Sans Flex', 400, 'normal', sans(400)],
+      ['Google Sans Flex', 700, 'normal', sans(700)],
+      ['Google Sans Flex', 800, 'normal', sans(800)],
     ].map(
-      async ([f, w, s, pkg, file]) =>
-        `@font-face{font-family:'${f}';font-weight:${w};font-style:${s};src:${await font(pkg, file)};font-display:block}`,
+      async ([f, w, s, file]) =>
+        `@font-face{font-family:'${f}';font-weight:${w};font-style:${s};src:${await font(file)};font-display:block}`,
     ),
   )
 ).join('');

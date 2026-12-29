@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&family=Inter:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap">
 <style>
 :root{--on-org-rgb:74,38,0;--petal-rgb:255,214,90;--petal-k:1;--sun-rgb:122,143,62}
 /* Layout: desktop = flow index (left) + phone (center) + screen notes (right); phone width = full-screen device with a top bar to open the flow index. */
@@ -15,8 +15,8 @@
   --sun:#F9C623; --brown:#6B3F1D; --olive:#5F6B3A; --mauve:#8B5E83; --slate:#263238;
   --ok:#15803D; --ok-t:#DCFCE7; --warn:#B45309; --warn-t:#FEF3C7; --err:#B91C1C; --err-t:#FEE2E2; --info:#1D4ED8; --info-t:#DBEAFE; --live:#4ADE80;
   --hl-y:#FDE68A; --hl-g:#BBF7D0; --hl-b:#BFDBFE; --hl-p:#FBCFE8;
-  --f-ui:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --f-d:"Bricolage Grotesque","Inter",system-ui,sans-serif;
+  --f-ui:"Google Sans Flex","Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-d:var(--f-ui);
   --f-r:"Literata",Georgia,"Times New Roman",serif;
   --ease:cubic-bezier(.22,1,.36,1);
   --petals:radial-gradient(circle,var(--brown) 0 16%,transparent 16.5%),repeating-conic-gradient(rgba(var(--petal-rgb),calc(.78 * var(--petal-k))) 0 14deg,transparent 14deg 30deg);
@@ -1795,7 +1795,7 @@ a.bk-stat{cursor:pointer}
       <div class="v8"><span class="t-label">Highlight color</span><div class="bk-hlrow" data-single><button class="bk-hl bk-hl--g" aria-label="Green"></button><button class="bk-hl bk-hl--y is-selected" aria-label="Yellow"></button><button class="bk-hl bk-hl--b" aria-label="Blue"></button><button class="bk-hl bk-hl--p" aria-label="Pink"></button><button class="bk-hl bk-hl--v" aria-label="Purple"></button><button class="bk-hl bk-hl--o" aria-label="Peach"></button></div></div>
       <div class="v8"><span class="t-label">Background color</span><div class="swatches" data-single><button class="swatch swatch--light is-selected">Light</button><button class="swatch swatch--sepia">Sepia</button><button class="swatch swatch--dark" data-go="reader-dark">Dark</button></div></div>
       <div class="v8"><span class="t-label">Font size</span><div class="bk-size"><button class="btn btn-s sm" aria-label="Smaller text">− A</button><span class="fill t-h3 t-num">17</span><button class="btn btn-p sm" aria-label="Larger text">+ A</button></div></div>
-      <div class="v8"><span class="t-label">Font</span><div class="h8 h-wrap" data-single><button class="chip on">Literata</button><button class="chip">Inter</button><button class="chip">Georgia</button><button class="chip">Atkinson</button></div></div>
+      <div class="v8"><span class="t-label">Font</span><div class="h8 h-wrap" data-single><button class="chip on">Literata</button><button class="chip">Google Sans</button><button class="chip">Georgia</button><button class="chip">Atkinson</button></div></div>
       <div class="v8"><span class="t-label">Line spacing</span><div class="seg" data-single><button>Tight</button><button class="on">Normal</button><button>Loose</button></div></div>
       <div class="h12"><div class="fill v4"><b class="t-title">Auto-unlock next chapter</b><span class="t-xs t-muted">For pay-as-you-read books. Off: we ask at each chapter.</span></div><button class="toggle on" aria-label="Auto-unlock next chapter" aria-pressed="true"></button></div>
       <a class="btn btn-p block" data-go="reader"><svg class="ico s" aria-hidden="true"><use href="#i-check"/></svg>Done</a>
@@ -3206,7 +3206,7 @@ a.bk-stat{cursor:pointer}
     </div><!-- /device -->
 
     <section class="ds" id="ds" aria-labelledby="ds-h">
-      <div class="gap8"><h2 id="ds-h">Arpedia design system</h2><p style="color:var(--pg-muted);max-width:64ch">Direction B: vibrant, proud, African. Colors are unchanged from v25. Hierarchy comes from Bricolage Grotesque headings, orange hero bands with a sunflower-petal motif, and dark "night" accents for live and current states.</p></div>
+      <div class="gap8"><h2 id="ds-h">Arpedia design system</h2><p style="color:var(--pg-muted);max-width:64ch">Direction B: vibrant, proud, African. Colors are unchanged from v25. Hierarchy comes from heavy Google Sans headings, orange hero bands with a sunflower-petal motif, and dark "night" accents for live and current states.</p></div>
 
       <div><h3>Color</h3>
         <div class="sw">
@@ -3235,8 +3235,8 @@ a.bk-stat{cursor:pointer}
           <div class="typerow"><code>Display 34 / 800</code><span class="disp" style="font-size:34px">Stories from home</span></div>
           <div class="typerow"><code>Title 24 / 800</code><span class="disp" style="font-size:24px">Harmattan Letters</span></div>
           <div class="typerow"><code>Section 18 / 800</code><span class="disp" style="font-size:18px">Top 10 this week</span></div>
-          <div class="typerow"><code>Body 14–15 / Inter</code><span style="font-size:15px">Every plan refills your credits.</span></div>
-          <div class="typerow"><code>Caption 12 / Inter</code><span style="font-size:12px;color:var(--ink-3)">Chapter 7 of 14 · 2 h 10 min left</span></div>
+          <div class="typerow"><code>Body 14–15 / Google Sans</code><span style="font-size:15px">Every plan refills your credits.</span></div>
+          <div class="typerow"><code>Caption 12 / Google Sans</code><span style="font-size:12px;color:var(--ink-3)">Chapter 7 of 14 · 2 h 10 min left</span></div>
           <div class="typerow" style="border:0"><code>Reading 17 / Literata</code><span style="font-family:var(--f-r);font-size:17px">Grace did not ask her to be ready.</span></div>
         </div>
       </div>

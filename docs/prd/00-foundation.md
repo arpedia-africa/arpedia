@@ -33,7 +33,7 @@ Build the base every flow stands on, so later flows only add their own tables an
 7. **Scaling:** `s(n)` helper and `useScale()` hook: scale = min(1, max(0.85, windowWidth ÷ 375)). Every token size (font, spacing, radius, icon) goes through it. A `Text` wrapper whose `oneLine` prop sets `numberOfLines={1}` + `adjustsFontSizeToFit` (minimumFontScale 0.85) is used by Button, Chip, Tab, titles and stats. Vitest covers the scale function; the kit gallery has a width switcher (320 / 360 / 375).
 7a. **Tokens from DESIGN.md:**
    - colours, with the four themes Sunflower, Palm, Plum and Night via a ThemeProvider, including `on-org`, `petal`, `sun` and `acc`
-   - type scale: Bricolage Grotesque, Inter, Literata
+   - type scale: Google Sans Flex (display and UI, since 29 Dec), Literata
    - spacing, radii, shadows
    - motion: the `m-*` durations and easings
    - reduced motion respected

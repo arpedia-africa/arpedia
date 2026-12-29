@@ -28,7 +28,7 @@ import {
   type WebToNative,
 } from '../protocol';
 import type { Rect } from '../placement';
-import { bookCss } from './styles';
+import { bookCss, UI_FONT } from './styles';
 import { HANDLE_ROOM, holdAndDraw, type Drawer } from './draw';
 
 declare const __BUNDLE_VERSION__: string;
@@ -885,7 +885,7 @@ function dotted(rects: DOMRect[], o: { count: number; color: string; ink: string
     t.setAttribute('fill', o.ink);
     t.setAttribute('font-size', '11');
     t.setAttribute('font-weight', '700');
-    t.setAttribute('font-family', 'Inter, sans-serif');
+    t.setAttribute('font-family', UI_FONT);
     t.textContent = label;
     g.append(t);
   }
