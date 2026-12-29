@@ -149,7 +149,7 @@ export function Flow09({ page }: { page: Page09 }) {
             </SubPad>
           </OnbSheet>
           <Foot>
-            <Btn label="Switch to Standard · ₦32,400" block />
+            <Btn label="Switch to Standard · ₦32,400/year" block />
             <FootLink label="Pause or cancel plan" />
           </Foot>
         </>

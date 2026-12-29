@@ -7,16 +7,21 @@ import { OnbSheet } from '../features/01/parts';
 import {
   errCode,
   manageUrl,
+  periodWord,
   planPrice,
   playManageUrl,
   useOnline,
   usePlanScreen,
   useResume,
+  type PlanJson,
 } from '../features/09/data';
 import { useTrack } from '../features/09/analytics';
 import { Foot, OfflineNote, SubPad } from '../features/09/parts';
 import { PlanBody, PlanHero } from '../features/09/PlanViews';
 import { storeText } from '../features/09/storeCopy';
+
+/** "₦32,400/year": what one payment is and how often it comes. */
+const priceEvery = (p: PlanJson) => `${planPrice(p)}/${periodWord(p.months)}`;
 
 // s-plans (Your plan): current plan, status, renewal and price; switching, pausing and cancelling
 // happen in Google Play for in-app subscribers (rules 16 to 19).
@@ -64,7 +69,7 @@ export default function Plan() {
     const store = sub?.store === 'web' ? 'on the web' : storeText('in Google Play');
     if (!live || !sub) {
       return {
-        label: `Subscribe to ${target.name} · ${planPrice(target)}`,
+        label: `Subscribe to ${target.name} · ${priceEvery(target)}`,
         needsNet: true,
         run: () => router.push({ pathname: '/checkout', params: { plan: target.code } }),
       };
@@ -88,7 +93,7 @@ export default function Plan() {
     }
     return {
       label:
-        target.code === sub.plan.code ? `Manage ${store}` : `Switch to ${target.name} · ${planPrice(target)}`,
+        target.code === sub.plan.code ? `Manage ${store}` : `Switch to ${target.name} · ${priceEvery(target)}`,
       needsNet: false,
       // A switch is made in the store and starts at the next renewal.
       run: () => open(sub.store === 'web' ? manageUrl(sub) : playManageUrl(target.play_product_id)),
