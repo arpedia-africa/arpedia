@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { router } from 'expo-router';
+import { DEFAULT_PLAN, splitPlanCode } from '@arpedia/core';
 import { Btn, EmptyState, Link, Screen, Skeleton, useTheme, useToast } from '@arpedia/ui';
 import { OnbSheet } from '../features/01/parts';
 import {
@@ -30,9 +31,17 @@ export default function Plan() {
 
   const d = q.data;
   const sub = d?.subscription ?? null;
-  const plans = d?.plans ?? null;
+  // Retired plans (monthly, quarterly, yearly) are never offered.
+  const plans = d?.plans.filter((p) => splitPlanCode(p.code).tier) ?? null;
   const live = !!sub && sub.status !== 'expired' && sub.status !== 'refunded';
-  const selected = picked ?? plans?.find((p) => p.code === 'yearly')?.code ?? plans?.[0]?.code ?? '';
+  const has = (code?: string | null) => !!code && !!plans?.some((p) => p.code === code);
+  const selected =
+    picked ??
+    (live && has(sub?.plan.code)
+      ? sub!.plan.code
+      : has(DEFAULT_PLAN)
+        ? DEFAULT_PLAN
+        : (plans?.[0]?.code ?? DEFAULT_PLAN));
   const target = plans?.find((p) => p.code === selected) ?? null;
   // Analytics: one paywall_viewed per visit once the plans are known; plan_selected on each pick.
   const viewed = useRef(false);

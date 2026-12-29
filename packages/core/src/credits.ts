@@ -80,6 +80,37 @@ export const TIER_READS: Record<PlanTier, { short: string; long: string }> = {
   },
 };
 
+/** What a month of the plan is enough for, on one line (checkout). */
+export const TIER_ENOUGH: Record<PlanTier, string> = {
+  mini: '1 or 2 short stories',
+  starter: '1 novella or 2 short stories',
+  standard: '2 novels or 6 short stories',
+  avid: '4 novels or 12 short stories',
+};
+
+/** Who each plan suits (Dr. Adaeze's guide). */
+export const TIER_FOR: Record<PlanTier, string> = {
+  mini: 'Perfect for flash fiction and bite-sized stories',
+  starter: 'Perfect for novellas, romance and inspirational fiction',
+  standard: 'For at least two books every month',
+  avid: 'For passionate readers who read all month',
+};
+
+/**
+ * What paying ahead saves against the same plan bought monthly. Null when it saves nothing. The
+ * percent is rounded, so Mini quarterly (₦1,500 against ₦1,575) reads 5%.
+ */
+export function planSaving(
+  plan: { months: number; price_play_kobo: number },
+  monthly: { price_play_kobo: number } | null | undefined,
+): { kobo: number; pct: number } | null {
+  if (!monthly || plan.months <= 1) return null;
+  const full = monthly.price_play_kobo * plan.months;
+  const kobo = full - plan.price_play_kobo;
+  const pct = Math.round((kobo / full) * 100);
+  return kobo > 0 && pct > 0 ? { kobo, pct } : null;
+}
+
 /** Tier and period from a plan code; the retired codes (monthly, quarterly, yearly) have no tier. */
 export function splitPlanCode(code: string): { tier: PlanTier | null; period: PlanPeriod } {
   const [a, b] = code.split('_') as [string, string | undefined];

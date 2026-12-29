@@ -15,6 +15,7 @@ import {
   periodCredits,
   planCheck,
   planCredits,
+  planSaving,
   refundRecommendation,
   reminderAt,
   rollOver,
@@ -201,5 +202,22 @@ describe('money and refunds', () => {
     expect(isPromoCode(' Harmattan26 ')).toBe(true);
     expect(isPromoCode('abc')).toBe(false);
     expect(isPromoCode('has-dash')).toBe(false);
+  });
+});
+
+describe('planSaving', () => {
+  const at = (code: string) => ({
+    months: PLANS.find((p) => p.code === code)!.months,
+    price_play_kobo: PLANS.find((p) => p.code === code)!.pricePlayKobo,
+  });
+  it('compares paying ahead with the same plan bought monthly', () => {
+    expect(planSaving(at('standard_yearly'), at('standard_monthly'))).toEqual({ kobo: 360000, pct: 10 });
+    expect(planSaving(at('standard_quarterly'), at('standard_monthly'))).toEqual({ kobo: 45000, pct: 5 });
+    expect(planSaving(at('mini_quarterly'), at('mini_monthly'))).toEqual({ kobo: 7500, pct: 5 });
+  });
+  it('claims nothing for a monthly plan, an unknown monthly price or a dearer plan', () => {
+    expect(planSaving(at('mini_monthly'), at('mini_monthly'))).toBeNull();
+    expect(planSaving(at('mini_yearly'), undefined)).toBeNull();
+    expect(planSaving({ months: 3, price_play_kobo: 200000 }, at('mini_monthly'))).toBeNull();
   });
 });

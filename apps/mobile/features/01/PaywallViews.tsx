@@ -53,10 +53,19 @@ export const billedLine = (plan: Pick<Plan, 'period'>) =>
   storeText(`Billed by Google Play ${PERIOD[plan.period].bill} until you cancel.`);
 
 /** `.pw-period .seg`: Monthly | Quarterly −5% | Yearly −10%. */
-export function PeriodSwitch({ value, onChange }: { value: PlanPeriod; onChange: (p: PlanPeriod) => void }) {
+export function PeriodSwitch({
+  value,
+  onChange,
+  flush,
+}: {
+  value: PlanPeriod;
+  onChange: (p: PlanPeriod) => void;
+  /** Inside a padded page (s-plans): no padding of its own. */
+  flush?: boolean;
+}) {
   const { s } = useTheme();
   return (
-    <View style={{ paddingTop: s(20), paddingHorizontal: s(16) }}>
+    <View style={flush ? undefined : { paddingTop: s(20), paddingHorizontal: s(16) }}>
       <Segmented<PlanPeriod>
         options={(['monthly', 'quarterly', 'yearly'] as const).map((p) => ({
           value: p,
@@ -70,7 +79,7 @@ export function PeriodSwitch({ value, onChange }: { value: PlanPeriod; onChange:
 }
 
 /** Inset ring that takes no layout space (CSS `box-shadow: inset 0 0 0 Npx`). */
-function Ring({ width, color, radius }: { width: number; color: string; radius: number }) {
+export function Ring({ width, color, radius }: { width: number; color: string; radius: number }) {
   return (
     <View
       pointerEvents="none"
@@ -80,7 +89,7 @@ function Ring({ width, color, radius }: { width: number; color: string; radius: 
 }
 
 /** `.dot`: 20px radio; off = 1.5 grey ring, on = 6px main-colour ring. */
-function Dot({ on, style }: { on: boolean; style?: object }) {
+export function Dot({ on, style }: { on: boolean; style?: object }) {
   const { c, s } = useTheme();
   return (
     <View
@@ -262,7 +271,7 @@ export function PaywallHero({
  * Quiet text is orgInk, not the prototype's --on-org: that is white or cream in Palm, Plum and
  * Night, which leaves "Best value" unreadable on the near-white tint. Sunflower turns a lighter brown.
  */
-function Badge({ label, quiet }: { label: string; quiet?: boolean }) {
+export function Badge({ label, quiet }: { label: string; quiet?: boolean }) {
   const { c, s } = useTheme();
   return (
     <View

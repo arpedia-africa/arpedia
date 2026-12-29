@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createStore, failureMessage, purchaseOutcome, type StoreSdk } from './store';
+import { createStore, failureMessage, purchaseOutcome, tidyNaira, type StoreSdk } from './store';
 
 const USER = '11111111-2222-4333-8444-555555555555';
 const catalog = async () => ({
@@ -130,7 +130,7 @@ describe('createStore', () => {
     expect(sdk.getProducts).toHaveBeenCalledWith(['arpedia_topup_200'], 'one_time');
     const prices = await s.prices();
     expect(prices['plan:quarterly']).toEqual({ text: '₦1700', monthText: '₦800' });
-    expect(prices['topup:topup_200']).toEqual({ text: '₦600.00', monthText: null });
+    expect(prices['topup:topup_200']).toEqual({ text: '₦600', monthText: null });
     expect(sdk.logIn).toHaveBeenCalledTimes(1);
   });
 
@@ -214,5 +214,17 @@ describe('createStore', () => {
     await s.purchase({ kind: 'plan', code: 'monthly' });
     expect(sdk.logIn).toHaveBeenLastCalledWith(user);
     await createStore({ sdk: mockSdk(), catalog, currentUser: async () => null }).signOut();
+  });
+});
+
+describe('tidyNaira', () => {
+  it('writes every naira price one way', () => {
+    expect(tidyNaira('NGN\u00a03,000.00')).toBe('₦3,000');
+    expect(tidyNaira('NGN3,000.00')).toBe('₦3,000');
+    expect(tidyNaira('₦472.50')).toBe('₦472.50');
+  });
+  it('leaves other currencies as the store wrote them', () => {
+    expect(tidyNaira('$4.99')).toBe('$4.99');
+    expect(tidyNaira('3 000,00 NGN')).toBe('3 000,00 NGN');
   });
 });

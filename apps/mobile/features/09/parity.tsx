@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import { PLANS, TIER_MONTHLY } from '@arpedia/core';
 import { Btn, Link, Segmented, Text, useTheme } from '@arpedia/ui';
 import { OnbSheet } from '../01/parts';
 import { BuySection, CreditsHero, HistorySection, TopUpSection } from './CreditsViews';
@@ -14,32 +15,22 @@ const PAGES09 = ['s-credits', 's-plans', 's-checkout', 's-plan-cancel'] as const
 export type Page09 = (typeof PAGES09)[number];
 export const isFlow09 = (p: string): p is Page09 => (PAGES09 as readonly string[]).includes(p);
 
-const plan = (
-  code: PlanJson['code'],
-  name: string,
-  months: number,
-  credits: number,
-  naira: number,
-  badge: string | null,
-): PlanJson => ({
-  code,
-  name,
-  months,
-  credits,
+// The launch plans, as `get_plan_screen` sends them.
+const PLAN_ROWS: PlanJson[] = PLANS.map((p, i) => ({
+  code: p.code,
+  name: TIER_MONTHLY[p.tier].name,
+  months: p.months,
+  credits: p.credits,
   bonus_credits: 0,
-  total_credits: credits,
-  price_play_kobo: naira * 100,
-  price_web_kobo: naira * 100,
+  total_credits: p.credits,
+  price_play_kobo: p.pricePlayKobo,
+  price_web_kobo: p.priceWebKobo,
   play_product_id: null,
-  badge,
+  badge: p.tier === 'standard' ? 'Most popular' : null,
   active: true,
-  sort: months,
-});
-
-const MONTHLY = plan('monthly', 'Monthly', 1, 300, 900, null);
-const QUARTERLY = plan('quarterly', 'Quarterly', 3, 800, 2400, 'Most popular');
-const YEARLY = plan('yearly', 'Yearly', 12, 3000, 8400, 'Best value');
-const PLANS = [MONTHLY, QUARTERLY, YEARLY];
+  sort: i,
+}));
+const QUARTERLY = PLAN_ROWS.find((p) => p.code === 'standard_quarterly')!;
 
 const RENEWS = '2027-02-12T09:00:00+01:00';
 
@@ -111,7 +102,7 @@ const SUB: SubscriptionJson = {
   period_end: RENEWS,
   pause_until: null,
   pending_plan: null,
-  price_kobo: 240000,
+  price_kobo: 855000,
 };
 
 const noop = () => {};
@@ -154,11 +145,11 @@ export function Flow09({ page }: { page: Page09 }) {
           <PlanHero sub={SUB} loading={false} onBack={noop} />
           <OnbSheet>
             <SubPad>
-              <PlanBody sub={SUB} plans={PLANS} selected="yearly" onSelect={noop} />
+              <PlanBody sub={SUB} plans={PLAN_ROWS} selected="standard_yearly" onSelect={noop} />
             </SubPad>
           </OnbSheet>
           <Foot>
-            <Btn label="Switch to Yearly · ₦8,400" block />
+            <Btn label="Switch to Standard · ₦32,400" block />
             <FootLink label="Pause or cancel plan" />
           </Foot>
         </>
