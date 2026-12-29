@@ -145,6 +145,23 @@ describe('verifyPackage', () => {
       ['CHAPTER 1', null, 1003],
       ['Chapter Two', null, 800],
     ]);
+    const named = (title: string) => {
+      const r = verifyPackage(epub({ 'c.xhtml': `${toc}<h3>${title}</h3>${para(1200)}` }));
+      return r.ok && r.chapters.some((c) => c.title === title && c.words === 1200);
+    };
+    for (const t of [
+      'CHAPTER I.',
+      'Chapter 1: The Garret',
+      'Chapter Twenty One',
+      'Chapter XL \u2014 Farewell',
+      'Epilogue',
+    ])
+      expect([t, named(t)]).toEqual([t, true]);
+    for (const t of ['Chapter two was hard', 'Chapter and verse', '1.'])
+      expect([t, named(t)]).toEqual([t, false]);
+    // Many short "front matter" sections cannot hide a book either.
+    const many = verifyPackage(epub({ 'c.xhtml': `<h2>Contents</h2>${para(2000)}`.repeat(4) }));
+    expect(many.ok && many.words).toBe(6000);
     // Chapters we cannot tell apart still count as text, so they are priced and split into parts.
     const hidden = verifyPackage(
       epub({ 'c.xhtml': `${toc}<h3>The Garret</h3>${para(2000)}<h3>Home</h3>${para(2000)}` }),
