@@ -143,7 +143,7 @@ export interface StoreDeps {
 
 /** Stores write naira as "NGN 3,000.00" on some phones and "₦3,000.00" on others: always ₦3,000. */
 export const tidyNaira = (text: string) => {
-  const m = /^(?:NGN|₦)\s*([\d,]+)(\.\d+)?$/.exec(text.trim());
+  const m = /^(?:NGN|₦)\s*([\d,]+)(\.\d{2})?$/.exec(text.trim());
   if (!m) return text;
   return `₦${m[1]}${m[2] && Number(m[2]) > 0 ? m[2] : ''}`;
 };

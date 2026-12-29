@@ -120,6 +120,9 @@ const cardLines = (p: Plan) => [
   ...(p.tier ? [TIER_READS[p.tier].long, TIER_FOR[p.tier]] : []),
 ];
 
+/** The store's price is the one in our plans table (or there is no store price). */
+const asListed = (p: PlanJson) => !p.price_text || p.price_text === naira(p.price_play_kobo);
+
 /** `.plan-card`: radius 18, padding 18 16 16; selected = 2.5 main-colour ring on tint 2. */
 function PlanCard({
   json,
@@ -137,14 +140,9 @@ function PlanCard({
 }) {
   const { c, s } = useTheme();
   const plan = planFromServer(json);
-  const saving = planSaving(json, monthly);
-  // The amount is worked out in naira, so it shows only beside a naira price.
-  const inNaira = planPrice(json).startsWith('₦');
-  const save = saving
-    ? inNaira
-      ? `Save ${naira(saving.kobo)} · ${saving.pct}% off`
-      : `${saving.pct}% off`
-    : null;
+  // The saving is worked out from our own prices, so it shows only when the store charges the same.
+  const saving = asListed(json) && monthly && asListed(monthly) ? planSaving(json, monthly) : null;
+  const save = saving ? `Save ${naira(saving.kobo)} · ${saving.pct}% off` : null;
   const badge = current ? 'Your plan' : plan.badge;
   const lines = cardLines(plan);
   return (
@@ -183,7 +181,7 @@ function PlanCard({
         weight={800}
         size={32}
         oneLine
-        style={{ letterSpacing: s(32) * -0.02, lineHeight: s(32) * 1.1 }}
+        style={{ letterSpacing: s(32) * -0.02, lineHeight: s(32) * 1.05 }}
       >
         {planPrice(json)}
         <Text family="ui" size={14} weight={600} color="ink2" style={{ letterSpacing: 0 }}>
@@ -254,7 +252,7 @@ export const PLAN_BENEFITS = [
   'Unlock whole books or pay as you read',
   'First 10% of every book free',
   'Offline reading, book rooms and clubs',
-  'Message authors for 1 credit; cancel anytime',
+  'Message authors with credits; cancel anytime',
 ];
 
 export function PlanBody({
@@ -285,7 +283,7 @@ export function PlanBody({
       ) : null}
       <PlanOptions
         plans={plans}
-        currentCode={sub?.plan.code ?? null}
+        currentCode={sub && sub.status !== 'expired' && sub.status !== 'refunded' ? sub.plan.code : null}
         selected={selected}
         onSelect={onSelect}
       />

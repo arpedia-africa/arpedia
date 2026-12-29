@@ -223,8 +223,9 @@ describe('tidyNaira', () => {
     expect(tidyNaira('NGN3,000.00')).toBe('₦3,000');
     expect(tidyNaira('₦472.50')).toBe('₦472.50');
   });
-  it('leaves other currencies as the store wrote them', () => {
+  it('leaves other currencies and other ways of writing numbers as the store wrote them', () => {
     expect(tidyNaira('$4.99')).toBe('$4.99');
+    expect(tidyNaira('NGN 3.000')).toBe('NGN 3.000');
     expect(tidyNaira('3 000,00 NGN')).toBe('3 000,00 NGN');
   });
 });

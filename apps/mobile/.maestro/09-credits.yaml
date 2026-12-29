@@ -51,7 +51,7 @@ appId: com.arpedia.reader
 # s-plans: Your plan (Quarterly, Google Play)
 - openLink: arpedia://plan
 - extendedWaitUntil:
-    visible: 'Quarterly.*'
+    visible: '.*150 credits every month.*'
     timeout: 30000
 - takeScreenshot: credits-${WIDTH}-plan
 
