@@ -1,7 +1,7 @@
 -- Spec check 16-21 (flow 16 rule 4): no staff session lasts longer than 12 hours on the server.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(14);
 
 insert into auth.users (id, email) values
   ('16210000-0000-4000-a000-000000000001', 'cap-admin@arpedia.africa'),
@@ -47,6 +47,14 @@ select ok(public.get_staff_context() is null, 'still none on the next request (t
 reset role;
 select is((select count(*)::int from auth.sessions where user_id = '16210000-0000-4000-a000-000000000001'), 2,
   'no session row is deleted, so the old one can never look unknown and fresh');
+
+-- Signed out: the access token is still valid for a while, but its session is gone.
+delete from auth.sessions where id = '16210000-0000-4000-b000-000000000001';
+set local role authenticated;
+select pg_temp.as_user('16210000-0000-4000-a000-000000000001', '16210000-0000-4000-b000-000000000001');
+select ok(not public.has_permission('manage_team'), 'a token whose session has ended holds no permission');
+select ok(public.get_staff_context() is null, 'and gets no staff context');
+reset role;
 
 -- Readers are never capped: the check only runs for active staff.
 set local role authenticated;
