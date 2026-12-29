@@ -37,7 +37,7 @@ export default async function ChaptersPage({
     supabase
       .from('book_revisions')
       .select(
-        'id, revision_no, status, draft_step, source_type, uploaded_by, base_revision_id, cover_key, cover_sha256',
+        'id, revision_no, status, draft_step, source_type, uploaded_by, base_revision_id, arrangement, cover_key, cover_sha256',
       )
       .eq('book_id', bookId)
       .order('revision_no', { ascending: false }),
@@ -126,6 +126,7 @@ export default async function ChaptersPage({
       cover={cover}
       revisionId={rev.id}
       live={!draft}
+      discardable={draft && rev.arrangement}
       liveNo={live?.revision_no ?? null}
       revisionNo={draft ? rev.revision_no : revs[0]!.revision_no + 1}
       chapters={chapterOutline(copy.work)}

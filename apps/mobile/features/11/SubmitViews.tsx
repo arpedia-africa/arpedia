@@ -110,15 +110,23 @@ export function StepFoot({
   onPress,
   disabled,
   loading,
+  second,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   loading?: boolean;
+  /** A quiet link under the button. */
+  second?: { label: string; onPress: () => void } | null;
 }) {
   return (
     <FlatFoot>
       <Btn label={label} block onPress={onPress} disabled={disabled} loading={loading} />
+      {second ? (
+        <View style={{ alignItems: 'center' }}>
+          <Link label={second.label} onPress={second.onPress} />
+        </View>
+      ) : null}
     </FlatFoot>
   );
 }

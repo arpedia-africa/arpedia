@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { EmptyState, Screen, Skeleton, useTheme } from '@arpedia/ui';
+import { EmptyState, Screen, Skeleton, useTheme, useToast } from '@arpedia/ui';
 import { creditsToNaira, formatKobo, perReadEarningKobo } from '@arpedia/core';
 import { isNetworkError, useSession } from '../../../../features/01/session';
 import { useTrack } from '../../../../features/11/analytics';
+import { STUDIO_BOOKS } from '../../../../features/11/studio';
 import {
+  discardArrangement,
   SubmitError,
   submitRevision,
   submitStep,
@@ -26,6 +28,7 @@ const num = (n: number) => n.toLocaleString('en-NG');
  */
 export default function SubmitPreview() {
   const { s } = useTheme();
+  const toast = useToast();
   const track = useTrack();
   const qc = useQueryClient();
   const uid = useSession()?.user.id;
@@ -63,6 +66,30 @@ export default function SubmitPreview() {
       setBusy(false);
     }
   };
+
+  // Chapter changes to a live book are a draft of their own: changing your mind drops it.
+  const discard = () =>
+    Alert.alert('Discard your chapter changes?', 'The book stays as readers have it now.', [
+      { text: 'Keep them', style: 'cancel' },
+      {
+        text: 'Discard',
+        style: 'destructive',
+        onPress: () => {
+          setBusy(true);
+          setError(null);
+          discardArrangement(rev)
+            .then(() => {
+              void qc.invalidateQueries({ queryKey: ['studio-books', uid] });
+              toast({ message: 'Changes discarded' });
+              router.replace(STUDIO_BOOKS);
+            })
+            .catch((e: unknown) =>
+              setError(e instanceof SubmitError ? e.message : 'Couldn’t discard the changes. Try again.'),
+            )
+            .finally(() => setBusy(false));
+        },
+      },
+    ]);
 
   let body;
   if (status.isError && !d) {
@@ -118,6 +145,11 @@ export default function SubmitPreview() {
           onPress={() => void submit()}
           loading={busy}
           disabled={blocked || !agreed || busy}
+          second={
+            book.data?.arrangement
+              ? { label: 'Discard the changes', onPress: () => !busy && discard() }
+              : null
+          }
         />
       }
     >

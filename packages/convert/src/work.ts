@@ -125,7 +125,7 @@ export function applyEdits(work: WorkCopy, edits: ChapterEdit[]): WorkCopy {
   }
   // Someone arranged the chapters by hand, so the file's own contents list no longer says how many
   // there should be.
-  const arranged = edits.some((e) => e.op === 'move' || e.op === 'remove' || e.op === 'split');
+  const arranged = edits.some((e) => e.op !== 'rename');
   const out: WorkCopy = {
     ...work,
     ...(arranged ? { tocChapters: null } : {}),

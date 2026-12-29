@@ -1,7 +1,7 @@
 -- Free books, original author names, one-Publisher classics, arranging a live book, findable authors.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(73);
+select plan(81);
 
 create function pg_temp.id(p text, n int) returns uuid language sql immutable as $$
   select ('12f00000-0000-4000-' || p || '000-00000000000' || n)::uuid
@@ -262,6 +262,33 @@ select is((select chapter_uid from public.annotations where book_id = pg_temp.id
 select is((select chapter_uid from public.reading_progress where book_id = pg_temp.id('c', 1) and user_id = pg_temp.id('a', 9)),
   '12f00001-0000-4000-e000-000000000009'::uuid, 'and so is their place');
 
+-- Going back to the revision before the arrangement: whoever paid for the new chapter keeps its text.
+insert into public.entitlements (user_id, book_id, scope, chapter_uid, source)
+values (pg_temp.id('a', 8), pg_temp.id('c', 1), 'chapter', '12f00001-0000-4000-e000-000000000009', 'chapter');
+select public._publish_now(pg_temp.id('d', 1), pg_temp.id('a', 3), false, 'revert');
+select is((select count(*)::int from public.entitlements e join public.chapters c on c.chapter_uid = e.chapter_uid
+           where e.user_id = pg_temp.id('a', 8) and c.revision_id = pg_temp.id('d', 1)), 1,
+  'after a revert they own the chapter that text is in');
+select is((select count(*)::int from public.annotations a where a.book_id = pg_temp.id('c', 1) and not exists (
+           select 1 from public.chapters c where c.revision_id = pg_temp.id('d', 1) and c.chapter_uid = a.chapter_uid)), 0,
+  'and every highlight is in a chapter of that revision');
+-- Chapter changes nobody sent can be dropped.
+insert into public.book_flags (revision_id, check_key, severity, weight, message, location, source, status)
+values (pg_temp.id('d', 1), 'copyright_missing', 'warning', 6, 'No copyright page', '{}', 'worker', 'dismissed');
+select pg_temp.as_service();
+select public.open_arrangement(pg_temp.id('d', 0), pg_temp.id('c', 1), pg_temp.id('d', 1), pg_temp.id('a', 1),
+  pg_temp.arranged(1) || '{"flags": [{"check_key": "copyright_missing", "message": "No copyright page"}]}');
+select pg_temp.as_owner();
+select is((select string_agg(status::text, ',') from public.book_flags where revision_id = pg_temp.id('d', 0) and check_key = 'copyright_missing'),
+  'dismissed', 'a flag staff dismissed stays dismissed');
+select pg_temp.as_user(3);
+select throws_ok($$select public.discard_arrangement(pg_temp.id('d', 0))$$, 'P0001', 'not_found', 'staff leave an author''s draft alone');
+select pg_temp.as_user(1, 'aal1');
+select throws_ok($$select public.discard_arrangement(pg_temp.id('d', 1))$$, '23514', null, 'the live revision can''t be discarded');
+select lives_ok($$select public.discard_arrangement(pg_temp.id('d', 0))$$, 'the author discards the changes');
+select pg_temp.as_owner();
+select is((select count(*)::int from public.book_revisions where id = pg_temp.id('d', 0)), 0, 'and the draft is gone');
+
 select pg_temp.as_service();
 select is(public.open_arrangement(pg_temp.id('d', 8), pg_temp.id('c', 2), pg_temp.id('d', 2), pg_temp.id('a', 3),
   pg_temp.arranged(2), '{"title": " Tip Lewis and His Lamp ", "original_author": "Isabella Macdonald Alden"}') ->> 'status',
@@ -307,6 +334,16 @@ select is((select row(b.title, b.genres, b.original_author, r.meta)::text from p
            where r.id = pg_temp.id('d', 9)),
   row('First Draft'::text, '{Romance,History}'::text[], null::text,
       '{"title": "First Draft", "genres": ["Romance", "History"], "language": "en"}'::jsonb)::text, 'on the draft and the unpublished book');
+create temp table told as select count(*) as n from public.notifications;
+select pg_temp.as_user(1, 'aal1');
+select public.create_revision('{"source_type": "docx", "title": "First Draft", "replace": true}', pg_temp.id('c', 7));
+select pg_temp.as_owner();
+select is((select row(r.status, (select count(*) from public.send_backs s where s.revision_id = r.id),
+                      (select count(*) from public.notifications) - (select n from told))::text
+           from public.book_revisions r where r.id = pg_temp.id('d', 9)), '(sent_back,0,0)',
+  'replacing your own draft tells nobody it was sent back');
+update public.book_revisions set status = 'superseded' where book_id = pg_temp.id('c', 7) and id <> pg_temp.id('d', 9);
+update public.book_revisions set status = 'draft' where id = pg_temp.id('d', 9);
 select pg_temp.as_service();
 select is(public.staff_set_cover(pg_temp.id('d', 9), 'b7000000-0000-4000-8000-000000000001', '{"sha256": "ab", "flags": []}', null,
   pg_temp.id('a', 1)) ->> 'status', 'draft', 'the author swaps the cover of a draft');

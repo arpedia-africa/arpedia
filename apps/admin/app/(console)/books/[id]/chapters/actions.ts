@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import type { ChapterEdit } from '@arpedia/core';
 import { api } from '@/lib/api';
+import { serverSupabase } from '@/lib/supabase/server';
 
 const plain = (status: number, error: string) => {
   if (status === 403) return 'Only Publishers can change chapters.';
@@ -44,4 +45,22 @@ export async function saveChapters(
   // The chapters are saved by now; the page opens them again as a draft to send once more.
   if (!sent.ok) return { ok: false, error: `The chapters are saved, but the book wasn't sent on. ${plain(sent.status, sent.error)}`, revisionId };
   return { ok: true, revisionId };
+}
+
+/** Drop saved chapter changes of a live book that were never sent on; readers' book stays as it is. */
+export async function discardChapters(
+  bookId: string,
+  revisionId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const supabase = await serverSupabase();
+  const { error } = await supabase.rpc('discard_arrangement', { p_rev: revisionId });
+  if (error)
+    return {
+      ok: false,
+      error: error.message.includes('already sent')
+        ? 'This book moved on while you were here. Reload to see where it is.'
+        : 'The changes could not be discarded. Try again.',
+    };
+  revalidatePath('/books', 'layout');
+  return { ok: true };
 }

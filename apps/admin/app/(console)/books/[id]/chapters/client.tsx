@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'rea
 import { arrangeChapters, replayEdits, type ChapterEdit, type OutlineChapter } from '@arpedia/core';
 import { Icon } from '@/components/icon';
 import { useToast } from '@/components/toast';
-import { saveChapters } from './actions';
+import { discardChapters, saveChapters } from './actions';
 import { ChaptersHead } from './head';
 
 const n0 = (n: number) => n.toLocaleString('en-NG');
@@ -32,6 +32,7 @@ export function ArrangeChapters({
   meta,
   cover,
   live,
+  discardable,
   revisionNo,
   liveNo,
   chapters,
@@ -44,6 +45,8 @@ export function ArrangeChapters({
   cover: ReactNode;
   /** The chapters readers have now; saving makes the next revision. */
   live: boolean;
+  /** Changes to a live book that were saved but not sent on: they can be dropped. */
+  discardable: boolean;
   revisionNo: number;
   liveNo: number | null;
   chapters: OutlineChapter[];
@@ -101,9 +104,23 @@ export function ArrangeChapters({
     });
   };
 
+  const discard = () =>
+    start(async () => {
+      const r = await discardChapters(bookId, revisionId);
+      if (!r.ok) return show(r.error);
+      setEdits([]);
+      router.replace(`/books/${bookId}`);
+      router.refresh();
+    });
+
   return (
     <section className="screen enter">
       <ChaptersHead bookId={bookId} title={title} meta={[...meta, count(numbered, 'chapter')]} cover={cover}>
+        {discardable && (
+          <button className="btn btn-q" type="button" disabled={pending} aria-disabled={pending} onClick={discard}>
+            Discard the changes
+          </button>
+        )}
         <button
           className="btn btn-g"
           type="button"

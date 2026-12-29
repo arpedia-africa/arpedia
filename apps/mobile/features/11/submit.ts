@@ -417,6 +417,15 @@ export const confirmChapters = (rev: string, edits: ChapterEdit[]) =>
 export const arrangeLive = (book: string, rev: string, edits: ChapterEdit[]) =>
   call<{ revision_id: string }>('/arrange', { book_id: book, base_revision_id: rev, edits });
 
+/** Drops chapter changes that weren't sent; the live book stays as it is. */
+export async function discardArrangement(rev: string) {
+  const { error } = await supabase.rpc('discard_arrangement', { p_rev: rev });
+  if (error)
+    throw new SubmitError(
+      isNetworkError(error) ? 'You’re offline. Connect to discard the changes.' : plainError(error.message),
+    );
+}
+
 export const submitRevision = (rev: string) => call<{ status: string }>('/submit', { revision_id: rev });
 
 /**

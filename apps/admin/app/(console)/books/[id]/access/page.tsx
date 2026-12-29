@@ -256,7 +256,8 @@ export default async function BookAccessPage({ params }: { params: Promise<{ id:
           previewPercent={Number(r.preview_percent ?? 10)}
           previewOverride={a.preview_override}
           midPaygo={a.mid_paygo}
-          canPrice={a.can_change_price}
+          canPrice={a.can_change_price && !free}
+          free={free}
           canPreview={a.can_change_preview}
           chapters={a.chapters.map(c => ({ chapter_uid: c.chapter_uid, ord: c.ord, pages: Number(c.pages), free: c.free }))}
         />

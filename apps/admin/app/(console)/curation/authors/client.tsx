@@ -85,6 +85,8 @@ export function AuthorsEditor({
         setList(prev);
         return showToast(r.error ?? "Couldn't save that.");
       }
+      // A draft with nothing in it can't be told from no draft, so this one isn't kept.
+      if (!ordered.length) return showToast('No picks left. Publish now, or your last picks come back.');
       showToast(msg, () => {
         setList(prev);
         void store(prev);

@@ -1281,7 +1281,13 @@ begin
     if not coalesce((p_meta ->> 'replace')::boolean, false) then
       raise exception 'create_revision: revision % is still open', v_open.id using errcode = 'unique_violation';
     end if;
-    perform public._send_back(v_open.id, v_uid, 'system', '[]', 'Replaced by a newer upload');
+    if v_open.status = 'draft' and v_uid = v_author then
+      -- The author's own unsent draft: nobody sent it back, so nobody is told.
+      update public.book_revisions set status = 'sent_back', sent_back_note = 'Replaced by a newer upload'
+       where id = v_open.id;
+    else
+      perform public._send_back(v_open.id, v_uid, 'system', '[]', 'Replaced by a newer upload');
+    end if;
   end loop;
 
   insert into public.book_revisions (book_id, revision_no, status, draft_step, source_type, uploaded_by,
@@ -1393,7 +1399,7 @@ begin
     'cover_sha256', case when v_cover then p_cover ->> 'sha256' else v_base.cover_sha256 end,
     'work_version', coalesce(v_base.sealed_work_version, v_base.work_version),
     'sealed_work_version', coalesce(v_base.sealed_work_version, v_base.work_version),
-    'staff_edit', jsonb_build_object('fields', to_jsonb(v_fields), 'cover', v_cover),
+    'staff_edit', jsonb_build_object('fields', to_jsonb(v_fields), 'cover', v_cover), 'arrangement', false,
     'steps', (select jsonb_object_agg(s, now())
               from unnest(array['received', 'converted', 'chapters_found', 'checks', 'author_confirms']) s),
     'readiness', 0, 'fast_lane', false, 'published_at', null, 'published_by', null, 'schedule_at', null,
@@ -1480,7 +1486,10 @@ begin
 
   if v_prev is not null and v_prev <> p_rev then
     v_moved := public.migrate_anchors(v_prev, p_rev);
-    if v_rev.arrangement then perform public._after_arrangement(v_rev.book_id, v_prev, p_rev); end if;
+    -- Also for what comes after an arrangement, such as going back to the revision before it.
+    if exists (select 1 from public.book_revisions where book_id = v_rev.book_id and arrangement) then
+      perform public._after_arrangement(v_rev.book_id, v_prev, p_rev);
+    end if;
     update public.book_revisions set anchors_moved = v_moved where id = p_rev;
   end if;
 
@@ -1706,6 +1715,11 @@ begin
   returning * into v_rev;
   perform public._apply_counts(p_rev, p_result);
   perform public._replace_chapters(p_rev, p_result -> 'chapters');
+  -- What staff already dismissed on the live revision stays dismissed.
+  insert into public.book_flags
+  select (jsonb_populate_record(null::public.book_flags,
+            to_jsonb(f) || jsonb_build_object('id', gen_random_uuid(), 'revision_id', p_rev))).*
+  from public.book_flags f where f.revision_id = v_base.id and f.status = 'dismissed';
   perform public._insert_flags(p_rev, p_result -> 'flags', 'worker');
   if v_staff then
     perform public._audit(p_actor, 'books', 'book.arrange', 'book_revision', p_rev::text, v_book.title,
@@ -1822,6 +1836,74 @@ begin
 end $$;
 revoke all on function public.author_draft_details(uuid, jsonb) from public, anon;
 grant execute on function public.author_draft_details(uuid, jsonb) to authenticated, service_role;
+
+-- Changed your mind about chapter changes that aren't sent yet: the draft goes, and the live book can
+-- be edited again. For whoever made it: the author, or a Publisher for one staff made.
+create function public.discard_arrangement(p_rev uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_user uuid := public._uid();
+  v_rev public.book_revisions;
+  v_book public.books;
+begin
+  v_rev := public._lock_revision(p_rev);
+  select * into v_book from public.books where id = v_rev.book_id;
+  if v_user is null or not (
+    case when v_rev.uploaded_by = v_book.author_id then v_user = v_book.author_id
+         else public._has_staff_role(v_user, array['publisher']::public.staff_role[]) end) then
+    perform public._raise('not_found');
+  end if;
+  if not v_rev.arrangement or v_rev.status <> 'draft' then
+    raise exception 'discard_arrangement: this book was already sent' using errcode = 'check_violation';
+  end if;
+  delete from public.book_revisions where id = p_rev;
+  if v_user <> v_book.author_id then
+    perform public._audit(v_user, 'books', 'book.arrange_discard', 'book', v_book.id::text, v_book.title,
+      format('Discarded the chapter changes in revision %s', v_rev.revision_no),
+      jsonb_build_object('revision_id', p_rev), null);
+  end if;
+end $$;
+revoke all on function public.discard_arrangement(uuid) from public, anon;
+grant execute on function public.discard_arrangement(uuid) to authenticated, service_role;
+
+-- Browsing by price: a free book costs nothing, so it comes first.
+CREATE OR REPLACE FUNCTION public.list_books(p_genre text DEFAULT NULL::text, p_length_bands text[] DEFAULT NULL::text[], p_sort text DEFAULT 'most_read'::text, p_cursor jsonb DEFAULT NULL::jsonb, p_limit integer DEFAULT 20)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_sort text := coalesce(p_sort, 'most_read');
+  v_limit int := least(greatest(coalesce(p_limit, 20), 1), 50);
+  v_items jsonb;
+  v_next jsonb;
+begin
+  perform public._uid();
+  if v_sort not in ('most_read', 'newest', 'price') then
+    raise exception 'unknown sort' using errcode = '22023';
+  end if;
+  with base as (
+    select c.id, public._book_json(c) as j, case v_sort
+        when 'most_read' then -coalesce(r.readers_7d, 0)::numeric * 1000000 + coalesce(r.rank, 999999)
+        when 'newest' then -extract(epoch from c.published_at)::numeric
+        else case when c.is_free then 0 else c.price_credits::numeric end end as sk
+    from public.catalog_books c
+    left join public.book_rankings r on r.book_id = c.id and r.kind = 'hourly'
+      and r.snapshot_at = public._latest_hourly()
+    where (p_genre is null or exists (select 1 from unnest(c.genres) x where lower(x) = lower(public._genre_name(p_genre))))
+      and public._in_bands(c.price_credits, p_length_bands)
+  ), page as (
+    select * from base
+    where p_cursor is null or (sk, id) > ((p_cursor ->> 'k')::numeric, (p_cursor ->> 'id')::uuid)
+    order by sk, id limit v_limit
+  )
+  select coalesce(jsonb_agg(j order by sk, id), '[]'),
+    (select jsonb_build_object('k', sk, 'id', id) from page order by sk desc, id desc limit 1)
+  into v_items, v_next from page;
+  return jsonb_build_object('items', v_items, 'count', public.count_books(p_genre, p_length_bands),
+    'next', case when jsonb_array_length(v_items) = v_limit then v_next end);
+end $function$;
 
 -- staff_set_cover, now also for the author of a draft.
 create or replace function public.staff_set_cover(p_rev uuid, p_upload uuid, p_cover jsonb, p_note text default null,

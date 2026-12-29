@@ -7537,6 +7537,9 @@ isOneToOne: false
 "disable_push_tokens":
 { Args: { "p_tokens": (string)[] }; Returns: number
                            },
+"discard_arrangement":
+{ Args: { "p_rev": string }; Returns: undefined
+                           },
 "discard_shelf_draft":
 { Args: { "p_section": string }; Returns: undefined
                            },
