@@ -1,6 +1,6 @@
 import type { StaffRole } from '@arpedia/core';
 
-/** Google sign-in and invites are limited to this workspace domain. */
+/** The company's own email domain. Invites outside it get an extra warning. */
 export const STAFF_DOMAIN = 'arpedia.africa';
 
 /** Staff passwords need at least 12 characters (flow 16 rule 9). */

@@ -2,7 +2,7 @@
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { getStaff, STAFF_DOMAIN } from '@/lib/staff';
+import { getStaff } from '@/lib/staff';
 import { serverSupabase } from '@/lib/supabase/server';
 
 export interface SignInState {
@@ -61,7 +61,7 @@ export async function signIn(_prev: SignInState, form: FormData): Promise<SignIn
   redirect(staff.mfaEnrolled ? '/sign-in/two-step' : '/sign-in/two-step/setup');
 }
 
-/** Continue with Google, limited to @arpedia.africa accounts (hd hint here, enforced in callback/route.ts). */
+/** Continue with Google. Any Google account can try; callback/route.ts lets in only active staff. */
 export async function signInWithGoogle() {
   const supabase = await serverSupabase();
   const origin = (await headers()).get('origin') ?? process.env.NEXT_PUBLIC_ADMIN_URL ?? 'http://localhost:3000';
@@ -69,7 +69,7 @@ export async function signInWithGoogle() {
     provider: 'google',
     options: {
       redirectTo: `${origin}/sign-in/callback`,
-      queryParams: { hd: STAFF_DOMAIN, prompt: 'select_account' },
+      queryParams: { prompt: 'select_account' },
     },
   });
   if (error || !data.url) redirect('/sign-in?error=google');

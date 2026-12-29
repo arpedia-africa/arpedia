@@ -2,7 +2,7 @@
 -- at-least-2-Super-admins, disable, backup codes, lockouts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(41);
 
 -- Seeded Super admins become Operations admins inside this test so the counts below are ours.
 update public.staff_roles set role = 'operations_admin' where role = 'super_admin';
@@ -76,8 +76,14 @@ select is(public.get_staff_context(), null, 'a reader has no staff context');
 
 -- ─── Invites ────────────────────────────────────────────────────────────────
 select pg_temp.as_user('30000000-0000-4000-a000-000000000001');
-select throws_ok($$select public.invite_staff('x@gmail.com', 'X', 'support', 'h0')$$, '23514', null,
-  'invites only go to @arpedia.africa');
+select throws_ok($$select public.invite_staff('x@gmail', 'X', 'support', 'h0')$$, '23514', null,
+  'an invite needs a valid email');
+select throws_ok($$select public.invite_staff('a@b.com,c@d.com', 'X', 'support', 'h0')$$, '23514', null,
+  'one address per invite');
+select lives_ok($$select public.invite_staff('Outside.Person@gmail.com', 'Outside Person', 'support', 'h9')$$,
+  'an address outside arpedia.africa can be invited');
+select is((select email from public.staff_invites where token_hash = 'h9'), 'outside.person@gmail.com',
+  'the invite keeps the address in lower case');
 select throws_ok($$select public.invite_staff('pub@arpedia.africa', 'Pub', 'support', 'h0')$$, '23505', null,
   'cannot invite someone already on the team');
 select lives_ok($$select public.invite_staff('new@arpedia.africa', 'Nkem New', 'support', 'h1')$$, 'Super admin invites');

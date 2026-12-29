@@ -14,7 +14,19 @@ import {
   reminderDay,
   renewalDate,
   resumeScreen,
+  validStaffEmail,
 } from './onboarding';
+
+describe('staff invite address', () => {
+  it('takes any normal address, whatever its domain', () => {
+    for (const e of ['ada@arpedia.africa', 'Ada.Obi+work@gmail.com', "o'neil@mail.example.co.uk"])
+      expect(validStaffEmail(e)).toBe(true);
+  });
+  it('refuses a half-typed address and more than one address', () => {
+    for (const e of ['ada', 'ada@gmail', 'ada@.com', 'a@b.com,c@d.com', 'Ada <a@b.com>', 'a b@c.com', ''])
+      expect(validStaffEmail(e)).toBe(false);
+  });
+});
 
 describe('phone normalisation', () => {
   it('accepts the common Nigerian ways of typing a number', () => {

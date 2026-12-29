@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import type { StaffRole } from '@arpedia/core';
+import { validStaffEmail, type StaffRole } from '@arpedia/core';
 import { serverSupabase } from '@/lib/supabase/server';
 
 export interface ActionResult {
@@ -16,7 +16,7 @@ const failed = (message?: string): ActionResult => ({
 /** s-team-invite: the Worker makes the one-time link, stores its hash and sends the email. */
 export async function inviteStaff(email: string, fullName: string, role: StaffRole): Promise<ActionResult> {
   const clean = email.trim().toLowerCase();
-  if (!/^[^@\s]+@arpedia\.africa$/.test(clean)) return { error: 'Use an @arpedia.africa work email.' };
+  if (!validStaffEmail(clean)) return { error: 'Enter a valid email address.' };
   if (!fullName.trim()) return { error: 'Enter their full name.' };
   const supabase = await serverSupabase();
   const {
@@ -36,7 +36,7 @@ export async function inviteStaff(email: string, fullName: string, role: StaffRo
   if (!r.ok) {
     const { error } = (await r.json().catch(() => ({}))) as { error?: string };
     if (error === 'already_staff') return { error: 'This person is already on the team.' };
-    if (error === 'not_staff_domain') return { error: 'Use an @arpedia.africa work email.' };
+    if (error === 'bad_email') return { error: 'Enter a valid email address.' };
     if (error === 'forbidden') return { error: 'Only Super admins can invite staff.' };
     return { error: "The invite didn't send. Try again." };
   }

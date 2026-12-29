@@ -1,7 +1,7 @@
 import { mailFrom } from '../../lib/mail-from';
 import { createClient } from '@supabase/supabase-js';
 import { Hono } from 'hono';
-import type { Database, StaffRole } from '@arpedia/core';
+import { validStaffEmail, type Database, type StaffRole } from '@arpedia/core';
 import { requireUser } from '../../auth';
 import { serviceDb } from '../../db';
 import type { AppEnv, Env } from '../../env';
@@ -83,7 +83,7 @@ invites.post('/', requireUser, async (c) => {
   const email = (body.email ?? '').trim().toLowerCase();
   const name = (body.full_name ?? '').trim();
   const role = body.role as StaffRole;
-  if (!/^[^@\s]+@arpedia\.africa$/.test(email)) return c.json({ error: 'not_staff_domain' }, 400);
+  if (!validStaffEmail(email)) return c.json({ error: 'bad_email' }, 400);
   if (!name || name.length > 80) return c.json({ error: 'bad_name' }, 400);
   if (!ROLES.includes(role)) return c.json({ error: 'bad_role' }, 400);
   // Off the local stack a missing ADMIN_URL would email a dead localhost link.
@@ -100,7 +100,7 @@ invites.post('/', requireUser, async (c) => {
   if (error) {
     if (error.code === '42501') return c.json({ error: 'forbidden' }, 403);
     if (error.code === '23505') return c.json({ error: 'already_staff' }, 409);
-    if (error.code === '23514') return c.json({ error: 'not_staff_domain' }, 400);
+    if (error.code === '23514') return c.json({ error: 'bad_email' }, 400);
     throw new Error(`invite_staff failed: ${error.message}`);
   }
   const link = `${c.env.ADMIN_URL ?? 'http://localhost:3000'}/invite/${token}`;

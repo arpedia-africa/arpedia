@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { getStaff, STAFF_DOMAIN } from '@/lib/staff';
+import { getStaff } from '@/lib/staff';
 import { serverSupabase } from '@/lib/supabase/server';
 
 /**
- * Google sign-in lands here. Only @arpedia.africa accounts with an active staff role get in;
+ * Google sign-in lands here. Only accounts with an active staff role get in;
  * anyone else is signed straight out with the same refusal as a wrong password.
  */
 export async function GET(request: NextRequest) {
@@ -12,11 +12,10 @@ export async function GET(request: NextRequest) {
   if (!code) return to('/sign-in?error=google');
 
   const supabase = await serverSupabase();
-  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+  const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) return to('/sign-in?error=google');
 
-  const email = data.user?.email?.toLowerCase() ?? '';
-  const staff = email.endsWith(`@${STAFF_DOMAIN}`) ? await getStaff() : null;
+  const staff = await getStaff();
   if (!staff) {
     // `local` drops the session cookies before the network call, so a refused account never keeps one.
     await supabase.auth.signOut({ scope: 'local' });
