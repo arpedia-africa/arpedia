@@ -50,7 +50,7 @@ export function AcceptForm({ token, email, name, role }: { token: string; email:
             <Icon name="eye" size="s" className="faint" />
           </button>
         </div>
-        <p id="ia-h" className="hint">{`Use at least ${STAFF_PASSWORD_MIN} characters.`}</p>
+        <p id="ia-h" className="hint">{`Use at least ${STAFF_PASSWORD_MIN} characters. If you already read on Arpedia with this email, this becomes your password there too.`}</p>
       </div>
       <button type="submit" className="btn btn-p lg block" disabled={pending} aria-busy={pending}>
         {pending ? 'Creating…' : 'Create password'}

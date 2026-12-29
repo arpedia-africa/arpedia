@@ -46,6 +46,12 @@ export const validName = (name: string) => {
   return n >= 1 && n <= NAME_MAX;
 };
 export const validEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+
+/** An address a staff invite can go to: the same rule as `_valid_staff_email` in the database. */
+export const validStaffEmail = (email: string) => {
+  const e = email.trim().toLowerCase();
+  return e.length <= 254 && /^[a-z0-9._%+'-]+@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(e);
+};
 export const validPassword = (pw: string) => pw.length >= PASSWORD_MIN;
 
 /**

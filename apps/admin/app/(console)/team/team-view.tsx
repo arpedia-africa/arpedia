@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState, useTransition } from 'react';
-import type { StaffRole } from '@arpedia/core';
+import { validStaffEmail, type StaffRole } from '@arpedia/core';
 import { Icon } from '@/components/icon';
 import { OfflineNote, useOnline } from '@/components/online';
 import { useToast } from '@/components/toast';
-import { ROLE_ORDER, roleLabel } from '@/lib/staff-rules';
+import { ROLE_ORDER, roleLabel, STAFF_DOMAIN } from '@/lib/staff-rules';
 import { sortRows } from '@/lib/table';
 import { changeRole, inviteStaff, resetTwoStep, setActive } from './actions';
 
@@ -468,6 +468,7 @@ function InviteModal({ onClose, onSent }: { onClose: () => void; onSent: (email:
   const [pending, start] = useTransition();
   const online = useOnline();
   const who = firstName(name.trim()) || 'They';
+  const outside = validStaffEmail(email) && !email.trim().toLowerCase().endsWith(`@${STAFF_DOMAIN}`);
   return (
     <Overlay label="Invite staff" onClose={onClose}>
       <div className="modal__h">
@@ -504,7 +505,8 @@ function InviteModal({ onClose, onSent }: { onClose: () => void; onSent: (email:
         </div>
         <div className="note warn">
           <span className="grow">
-            <b>{`${who} will see ${ROLE_SEES[role]}`}</b>Make sure this is the right role. You can change it later in Team and roles.
+            <b>{`${who} will see ${ROLE_SEES[role]}`}</b>{outside ? <span style={{ overflowWrap: 'anywhere' }}>{`${email.trim()} is outside ${STAFF_DOMAIN}, so check the spelling. `}</span> : null}
+            Make sure this is the right role. You can change it later in Team and roles.
           </span>
         </div>
         {error ? (

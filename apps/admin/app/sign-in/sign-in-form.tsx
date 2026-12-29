@@ -7,7 +7,7 @@ import { signIn, signInWithGoogle, type SignInState } from './actions';
 
 const OAUTH_ERRORS = {
   google: 'Google sign-in didn’t work. Try again, or use your email and password.',
-  refused: 'That Google account isn’t a staff account. Use your @arpedia.africa account.',
+  refused: 'That Google account isn’t a staff account. Use the email your invite was sent to.',
 } as const;
 
 /** s-signin form: same markup as admin/src/10-access-overview.html. */
@@ -72,7 +72,7 @@ export function SignInForm({ oauthError }: { oauthError?: keyof typeof OAUTH_ERR
         <Icon name="g" />
         Continue with Google
       </button>
-      <p className="hint">Google sign-in works only for @arpedia.africa accounts. Lost access? Ask a super admin to reset your account.</p>
+      <p className="hint">Google sign-in works only with the email your invite was sent to. Lost access? Ask a super admin to reset your account.</p>
     </form>
   );
 }

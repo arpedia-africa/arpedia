@@ -6902,6 +6902,9 @@ isOneToOne: false
 "_unpaid_earnings_kobo":
 { Args: { "p_user": string }; Returns: number
                            },
+"_valid_staff_email":
+{ Args: { "p_email": string }; Returns: boolean
+                           },
 "_validate_rules":
 { Args: { "p": Json }; Returns: Json
                            },

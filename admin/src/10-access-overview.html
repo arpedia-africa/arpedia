@@ -1,6 +1,6 @@
 
 <!-- ===================== 01 Sign-in and access ===================== -->
-<section class="screen" id="s-signin" data-area="1" data-full data-name="Sign in" data-note="Staff only. Email and password, then a 6-digit code from an authenticator app (two-step is required for every staff account).|Rule: there is no sign-up here. Staff are invited from Team and roles.|New: Continue with Google limited to @arpedia.africa accounts.|Fixed: v25 console relied on role checks only; every request is still checked on the server against the staff role." hidden>
+<section class="screen" id="s-signin" data-area="1" data-full data-name="Sign in" data-note="Staff only. Email and password, then a 6-digit code from an authenticator app (two-step is required for every staff account).|Rule: there is no sign-up here. Staff are invited from Team and roles.|New: Continue with Google works for any account with an active staff role.|Fixed: v25 console relied on role checks only; every request is still checked on the server against the staff role." hidden>
   <div class="auth">
     <div class="auth__art">
       <div class="row"><svg width="40" height="40" aria-hidden="true"><use href="#i-sun"/></svg><span class="wmk wmk--night" role="img" aria-label="arpedia" style="height:30px"></span></div>
@@ -15,7 +15,7 @@
         <a class="btn btn-p lg block" data-go="signin-2fa">Continue</a>
         <div class="row" style="gap:12px;color:var(--ink-3);font-size:12.5px"><span class="hr grow"></span>or<span class="hr grow"></span></div>
         <a class="btn btn-g lg block" data-go="signin-2fa"><svg class="ico" aria-hidden="true"><use href="#i-g"/></svg>Continue with Google</a>
-        <p class="hint">Google sign-in works only for @arpedia.africa accounts. Lost access? Ask a super admin to reset your two-step code.</p>
+        <p class="hint">Google sign-in works only with the email your invite was sent to. Lost access? Ask a super admin to reset your two-step code.</p>
       </form>
     </div>
   </div>

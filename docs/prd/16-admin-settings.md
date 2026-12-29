@@ -14,7 +14,7 @@ Staff can sign in safely, see only what their role allows, and run the platform'
 ## Screens
 | Screen | Prototype id | Purpose |
 |---|---|---|
-| Sign in | `s-signin` | Email and password, or Google (@arpedia.africa only) |
+| Sign in | `s-signin` | Email and password, or Google (staff accounts only) |
 | Two-step code | `s-signin-2fa` | 6-digit authenticator code, backup code, trust browser |
 | Reset password | `s-signin-reset` | Email a one-time reset link |
 | No permission | `s-no-access` | Shown for pasted links to pages the role cannot open |
@@ -33,7 +33,7 @@ Staff can sign in safely, see only what their role allows, and run the platform'
 **Sign in (`s-signin`, `s-signin-2fa`, `s-signin-reset`)**
 1. There is no sign-up. A staff account exists only if a Super admin invited it. Sign-in for an email with no active `staff_members` row fails with the same message as a wrong password.
 2. Email and password sign-in always continues to the two-step screen. A session below assurance level 2 (AAL2) can open nothing except the two-step screen and `s-account` setup.
-3. Continue with Google works only for addresses ending `@arpedia.africa` that also match an active staff row. Google sign-in still goes through two-step.
+3. Continue with Google works only for an account with an active staff row, whatever its domain (owner decision, 29 Dec; it used to need `@arpedia.africa`). Google sign-in still goes through two-step.
 4. Two-step is required on every sign-in from a new browser and again after 12 hours. "Trust this browser for 12 hours" keeps the session alive for 12 hours across browser restarts; unticked, the session ends when the browser closes. No session lasts longer than 12 hours.
 5. A backup code works once in place of an app code. Using one shows "N of 10 left" in `s-account`.
 6. **Step-up:** these actions need a fresh code even inside a session: save pricing rules, turn on maintenance mode, force update, OTA rollback, rotate a key, publish a policy version, release a payout, confirm a price change, export personal details. Each fresh code is single-use and valid for 5 minutes. Super admins and Finance must always have two-step on.
@@ -48,7 +48,7 @@ Staff can sign in safely, see only what their role allows, and run the platform'
 
 **Team and roles (`s-team`, `s-team-invite`, `s-roles`)**
 13. Only Super admins invite, change roles, reset two-step or disable staff. Each action writes an audit entry.
-14. Invite: work email must end `@arpedia.africa`. The link works once and expires in 72 hours. The invited person sets a password and enrols an authenticator on first visit and can do nothing until both are done. Row status: Invited (with Resend), Active, Not set up, Disabled.
+14. Invite: any valid email (owner decision, 29 Dec; it used to need `@arpedia.africa`). For an address outside arpedia.africa the form's warning also asks to check the spelling. If the address already has an Arpedia account, that account joins the team with the password chosen from the invite, and any two-step and sign-ins it had before are cleared. The link works once and expires in 72 hours. The invited person sets a password and enrols an authenticator on first visit and can do nothing until both are done. Row status: Invited (with Resend), Active, Not set up, Disabled.
 15. Disable account: signs the person out everywhere and blocks access immediately (see rule 12). History stays under their name. The account can be switched on again. Staff accounts are never deleted. Disable shows a toast with Undo.
 16. There must always be at least 2 active Super admins. Disabling or demoting a Super admin is rejected if it would leave fewer than 2 while 2 or more exist. While only 1 exists, the matrix page shows "Only 1 Super admin, add a second".
 17. Two-person rules cannot be switched off: payout release (Finance calculates, a Super admin releases), plan price change (Finance proposes, a Super admin confirms), credit grants over 500 (a second Super admin or Operations admin approves), personal-data export (Super admin, with a reason). Nobody approves their own request.
@@ -126,7 +126,7 @@ Staff can sign in safely, see only what their role allows, and run the platform'
 | Custom access token hook | auth user | adds `staff_role`, `aal` claims | Reads live `staff_members`; no claim if not active |
 | `is_staff()`, `has_permission(p)` | permission | boolean | Used inside every policy and RPC |
 | `write_audit(area, action, object, before, after, reason)` | as listed | audit id | Called inside staff RPCs; takes IP, device and request id from request context |
-| `invite_staff(email, name, role)` | strings | invite id | Super admin; `@arpedia.africa`; no active duplicate |
+| `invite_staff(email, name, role)` | strings | invite id | Super admin; valid email; no active duplicate |
 | `accept_invite(token, password)` Cloudflare Worker | token | session | Token valid, unused, unexpired; then forces TOTP enrolment |
 | `change_staff_role`, `reset_staff_mfa`, `set_staff_status` | user, value | row | Super admin; at-least-2-Super-admins rule; cannot target self for disable |
 | `verify_stepup(scope, code)` | scope, 6-digit code | step-up id | Valid TOTP or backup code; 5-minute life; single use |
