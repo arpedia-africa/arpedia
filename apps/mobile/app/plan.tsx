@@ -93,7 +93,9 @@ export default function Plan() {
     }
     return {
       label:
-        target.code === sub.plan.code ? `Manage ${store}` : `Switch to ${target.name} · ${priceEvery(target)}`,
+        target.code === sub.plan.code
+          ? `Manage ${store}`
+          : `Switch to ${target.name} · ${priceEvery(target)}`,
       needsNet: false,
       // A switch is made in the store and starts at the next renewal.
       run: () => open(sub.store === 'web' ? manageUrl(sub) : playManageUrl(target.play_product_id)),
