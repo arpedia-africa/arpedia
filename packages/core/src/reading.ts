@@ -240,3 +240,20 @@ export function pagesTurned(from: number | null, to: number, totalWords: number)
   const pages = (((to - from) / 100) * totalWords) / WORDS_PER_PAGE;
   return Math.min(pages, MAX_PAGES_PER_MOVE);
 }
+
+/**
+ * A book opens from this phone before the server answers. When the answer holds a newer place read on
+ * another device (rules 11, 67): `offer` it when it is more than 5% ahead, `go` there when it isn't and
+ * the reader hasn't moved yet, else `stay`.
+ */
+export function newerPlace(
+  opened: { at: number; percent: number },
+  server: { updated_at: string; percent: number; device_id: string | null } | null,
+  device: string | null,
+  moved: boolean,
+): 'stay' | 'go' | 'offer' {
+  if (!server?.device_id || server.device_id === device) return 'stay';
+  if (opened.at === 0) return moved ? 'stay' : 'go';
+  if (server.percent > opened.percent + 5) return 'offer';
+  return Date.parse(server.updated_at) > opened.at && !moved ? 'go' : 'stay';
+}

@@ -9,6 +9,7 @@ import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import {
   chargeKey,
   confirmCharge,
+  newerPlace,
   pagesTurned,
   PAYG_OFF_COPY,
   pendingCharges,
@@ -186,6 +187,13 @@ export function useReader(
   const previewOnly = useRef(false);
   /** Bumped to start the page again for another revision of the book. */
   const [pageKey, setPageKey] = useState(0);
+  /** The place this opening used: when it was read and how far in. Null for a link to a passage. */
+  const openedWith = useRef<{ at: number; percent: number } | null>(null);
+  const firstCfi = useRef<string | null>(null);
+  /** The server's saved place for this opening has been weighed against the one used. */
+  const settledPlace = useRef(false);
+  /** Notes changed here since the book opened: they win over the pull that is still on its way. */
+  const touched = useRef(new Set<string>());
   const openedFrom = useRef<'phone' | 'network'>('network');
   const [elsewhere, setElsewhere] = useState<ElsewhereOffer | null>(null);
   const [search, setSearch] = useState<{
@@ -234,10 +242,10 @@ export function useReader(
     const waiting = uid ? (await queuedAnnotations(uid)).filter((r) => r.book_id === bookId) : [];
     if (!live()) return;
     setAnnotations((cur) => {
-      const list = withQueued(pulled, waiting);
-      const have = new Set(list.map((a) => a.client_id));
-      // Made while the pull was on its way.
-      const next = [...list, ...cur.filter((a) => !have.has(a.client_id))];
+      const mine = touched.current;
+      const list = withQueued(pulled, waiting).filter((a) => !mine.has(a.client_id));
+      // Made, changed or deleted here while the pull was on its way: this phone's version stands.
+      const next = [...list, ...cur.filter((a) => mine.has(a.client_id))];
       send({
         type: 'annotations.set',
         payload: { list: next.map((a) => toDraw(a, revisionId)), replace: true },
@@ -261,6 +269,7 @@ export function useReader(
     files.current = f;
     (async () => {
       setPhase('loading');
+      touched.current.clear();
       setSettings(toSettings(state.reader_settings));
       pending.current ??= await loadPendingStore();
       const raw = await AsyncStorage.getItem(posKey(bookId)).catch(() => null);
@@ -430,7 +439,13 @@ export function useReader(
       const ahead = otherDevice && p.percent > mine.percent + 5 && (server.cfi || server.para_id);
       if (ahead || Date.parse(p.updated_at) <= mine.at) start = local;
     } else if (local) start = local;
-    openedAtPercent.current = local && start === local ? mine!.percent : null;
+    openedWith.current = opts.startCfi
+      ? null
+      : local && start === local
+        ? { at: mine!.at, percent: mine!.percent }
+        : p
+          ? { at: Date.parse(p.updated_at), percent: p.percent }
+          : { at: 0, percent: 0 };
     send({
       type: 'open',
       payload: {
@@ -472,28 +487,39 @@ export function useReader(
     openBook();
   }, [openBook]);
 
-  // Another device is ahead (rule 67). Asked of the server's answer from this opening, never of the
-  // state kept on the phone, which may be older than what that device read since.
-  const openedAtPercent = useRef<number | null>(null);
+  // Another device's place (rules 11, 67), asked of the server's answer from this opening, never of
+  // the state kept on the phone, which may be older than what that device read since. This phone's
+  // place is held back until then (syncNow), so it can't replace a newer one unread.
   const asked = q.isFetchedAfterMount || q.fetchStatus === 'paused';
-  const offered = useRef(false);
   useEffect(() => {
-    if (!asked || phase !== 'ready' || !loc || offered.current) return;
-    offered.current = true;
+    if (!asked || phase !== 'ready' || !loc || settledPlace.current) return;
+    settledPlace.current = true;
     const p = state?.position;
-    const mine = openedAtPercent.current;
-    if (p && mine != null && q.isFetchedAfterMount && p.device_id && p.device_id !== myDevice.current) {
-      const same = p.revision_id === state.revision.id && p.cfi;
-      if (p.percent > mine + 5 && (same || p.para_id))
-        setElsewhere({
-          percent: Math.floor(p.percent),
-          device: p.device_name,
-          start: same ? { cfi: p.cfi! } : { para_id: p.para_id!, offset: p.char_offset ?? 0 },
-        });
-    }
-    // Held until now, so this phone's place didn't overwrite the other one before it was read.
-    void syncNow(loc);
+    const from = openedWith.current;
+    const what =
+      p && from && q.isFetchedAfterMount
+        ? newerPlace(from, p, myDevice.current, loc.cfi !== firstCfi.current)
+        : 'stay';
+    const cfi = p?.revision_id === state?.revision.id ? p?.cfi : null;
+    const to = cfi
+      ? { cfi }
+      : p?.para_id
+        ? { para_id: p.para_id, offset: p.char_offset ?? 0 }
+        : p?.chapter_uid
+          ? { chapter_uid: p.chapter_uid }
+          : null;
+    if (what === 'go' && to) return send({ type: 'goTo', payload: to }); // the move is sent on
+    if (what === 'offer' && to && !('chapter_uid' in to))
+      return setElsewhere({ percent: Math.floor(p!.percent), device: p!.device_name, start: to });
+    if (loc.cfi !== firstCfi.current || what === 'stay') void syncNow(loc);
   }, [asked, phase, loc, state, q.isFetchedAfterMount]);
+
+  // Leaving before the server answered: what was read here still goes up.
+  const leave = useRef<() => void>(() => undefined);
+  leave.current = () => {
+    if (!settledPlace.current && loc) void syncNow(loc);
+  };
+  useEffect(() => () => leave.current(), []);
 
   // Card heights are measured natively; the page keeps room for them (rule 52–53).
   useEffect(() => {
@@ -506,6 +532,8 @@ export function useReader(
   const syncNow = useCallback(
     async (d: RelocateDetail | null = loc) => {
       if (!d || !state || !d.chapter_uid) return;
+      // Only opened, not read, and the server hasn't said yet whether another device read on.
+      if (!settledPlace.current && d.cfi === firstCfi.current) return;
       clearTimeout(syncTimer.current);
       lastSync.current = Date.now();
       // The Library shows the new place when the reader goes back, online or not (flow 05 rule 34).
@@ -535,6 +563,7 @@ export function useReader(
   const onRelocate = useCallback(
     (d: RelocateDetail) => {
       setLoc(d);
+      firstCfi.current ??= d.cfi;
       lastActive.current = Date.now();
       if (state) {
         const lp: LocalPosition = {
@@ -563,7 +592,7 @@ export function useReader(
         const ord = files.current?.manifest?.chapters.find((c) => c.chapter_uid === d.chapter_uid)?.ord;
         if (ord != null) void files.current?.warmChapter(ord + 1, accessRef.current);
       }
-      if (!offered.current) return;
+      if (!settledPlace.current) return;
       if (chapterChanged || Date.now() - lastSync.current > PROGRESS_EVERY) void syncNow(d);
       else syncTimer.current = setTimeout(() => void syncNow(d), 2000);
     },
@@ -979,6 +1008,7 @@ export function useReader(
 
   const saveRows = useCallback(
     async (rows: AnnotationRow[]) => {
+      for (const r of rows) touched.current.add(r.client_id);
       const r = await saveAnnotations(userId.current, rows);
       // The highlight stays drawn either way; a queued one is sent when the network is back.
       if (r === 'queued') setNotice('Saved on this phone. It will sync when you’re back online.');
@@ -1217,7 +1247,7 @@ export function useReader(
   // ─── Pay the rest (rule 61): every key, fresh links, no more chapter stops ─
   const afterBookUnlocked = useCallback(async () => {
     if (!files.current) return;
-    await files.current.refreshLinks().catch(() => files.current?.refreshKeys().catch(() => undefined));
+    await files.current.freshLinks().catch(() => files.current?.refreshKeys().catch(() => undefined));
     const fresh = await refresh();
     const a = accessMap(fresh, files.current, await files.current.licenceValid());
     setAccess(a);

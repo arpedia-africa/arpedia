@@ -318,6 +318,16 @@ for (const layout of ['pages', 'scroll']) {
   ok(`${layout}: the selection stays after the finger lifts`, (await count('selection.cleared')) === 1);
   await shot(`${layout}-2-drawn`);
 
+  // Touching a handle without moving it changes nothing.
+  for (const [x, y] of [
+    [s.rects[0].x, s.rects[0].y + 8],
+    [s.rects.at(-1).x + s.rects.at(-1).w, s.rects.at(-1).y + s.rects.at(-1).h - 8],
+  ]) {
+    await draw([[x, y]]);
+    const same = await last('selection');
+    ok(`${layout}: touching a handle changes nothing`, same.text === s.text, same.text);
+  }
+
   // The end handle: under the last line, at its right edge.
   const box = s.rects[s.rects.length - 1];
   const from = s.text.length;

@@ -67,6 +67,8 @@ export function holdAndDraw(doc: Document, host: DrawHost): Drawer {
   let edge: ReturnType<typeof setTimeout> | undefined;
   /** The finger, in page (not section) coordinates: the section moves under it when a page turns. */
   let finger = { x: 0, y: 0 };
+  /** From a handle's knob to the line it belongs to: the knob sits beside its line, not on it. */
+  let grip = { x: 0, y: 0 };
   let down: { x: number; y: number } | null = null;
   let ignoreClicksUntil = 0;
 
@@ -141,7 +143,7 @@ export function holdAndDraw(doc: Document, host: DrawHost): Drawer {
   function extend() {
     if (!anchor) return;
     const o = frame();
-    const hit = wordAt(words, finger.x - o.x, finger.y - o.y);
+    const hit = wordAt(words, finger.x + grip.x - o.x, finger.y + grip.y - o.y);
     if (!hit) return;
     const from = anchor;
     const at = words.indexOf(hit.word);
@@ -174,12 +176,14 @@ export function holdAndDraw(doc: Document, host: DrawHost): Drawer {
       host.overlayer()?.add(KEY, range, (rects: DOMRect[]) => art(rects, host.color(), !drawing), undefined);
   }
 
-  function begin(from: Span) {
+  function begin(from: Span, by = { x: 0, y: 0 }) {
     anchor = from;
+    grip = by;
     drawing = true;
     clipped = false;
     host.onStart();
-    extend();
+    // A touched handle changes nothing until it is moved.
+    if (!range) extend();
     paint();
     watchEdge();
   }
@@ -226,14 +230,15 @@ export function holdAndDraw(doc: Document, host: DrawHost): Drawer {
   }
 
   /** The end of the selection a finger is on: the word at the other end becomes the anchor. */
-  function handleAt(x: number, y: number): Span | null {
+  function handleAt(x: number, y: number): { from: Span; grip: { x: number; y: number } } | null {
     if (!range) return null;
     const ends = handlePoints(range);
     if (!ends) return null;
     const first = Math.hypot(x - ends.start.x, y - ends.start.y);
     const last = Math.hypot(x - ends.end.x, y - ends.end.y);
     if (Math.min(first, last) > HANDLE_REACH) return null;
-    return first < last ? edgeWord(range, true) : edgeWord(range, false);
+    const at = first < last ? ends.start : ends.end;
+    return { from: edgeWord(range, first < last), grip: { x: at.x - x, y: at.line - y } };
   }
   function edgeWord(r: Range, last: boolean): Span {
     // One character is enough to anchor: the range grows from it in whole words, and the far word is
@@ -286,10 +291,10 @@ export function holdAndDraw(doc: Document, host: DrawHost): Drawer {
       down = { ...finger };
       if (range) {
         measure();
-        const from = handleAt(t.clientX, t.clientY);
-        if (from) {
+        const handle = handleAt(t.clientX, t.clientY);
+        if (handle) {
           own(e);
-          return begin(from);
+          return begin(handle.from, handle.grip);
         }
       }
       hold = setTimeout(() => {
@@ -374,7 +379,11 @@ function handlePoints(range: Range) {
   }
   const a = lineOf(first, false);
   const b = lineOf(last, true);
-  return a && b ? { start: { x: a.left, y: a.top - 6 }, end: { x: b.right, y: b.bottom + 6 } } : null;
+  if (!a || !b) return null;
+  return {
+    start: { x: a.left, y: a.top - 6, line: (a.top + a.bottom) / 2 },
+    end: { x: b.right, y: b.bottom + 6, line: (b.top + b.bottom) / 2 },
+  };
 }
 
 const NS = 'http://www.w3.org/2000/svg';

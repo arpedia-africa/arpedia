@@ -481,7 +481,10 @@ function divide(doc: Document, index: number, gate: Gate | null, room: number) {
   doc.body.append(d);
 }
 
-/** Pulling past either end of a chapter while scrolling opens the next one, or the end of the last. */
+/**
+ * Pulling past either end of a chapter while scrolling opens the next one, or the end of the last. The
+ * pull has to start there: a scroll that only reaches the end stops, so its last lines are seen.
+ */
 function watchPull(doc: Document) {
   let from: { y: number; end: boolean; start: boolean } | null = null;
   let pulled = 0;
@@ -507,12 +510,6 @@ function watchPull(doc: Document) {
     (e) => {
       const y = e.touches[0]?.screenY;
       if (!from || y == null) return;
-      // A scroll that only now reached the end starts counting here. Not at a gate: spending needs
-      // its own pull, begun at the end (rule 54).
-      if (!from.end && !from.start) {
-        if (atChapterEnd() && !gateFor(currentIndex)) from = { y, end: true, start: false };
-        return;
-      }
       const d = y - from.y;
       pulled = (d < 0 && from.end) || (d > 0 && from.start) ? d : 0;
       divider()?.toggleAttribute('data-arp-ready', pulled < 0 && -pulled >= need());

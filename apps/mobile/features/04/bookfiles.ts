@@ -82,8 +82,18 @@ export class BookFiles {
     return this.linking;
   }
   private linking: Promise<void> | null = null;
+  /** After an unlock: never the answer to a question asked before it. */
+  async freshLinks(): Promise<void> {
+    await this.linking?.catch(() => undefined);
+    return this.refreshLinks();
+  }
+  /** Counts key changes, so an answer that was asked for earlier can't undo a later one. */
+  private step = 0;
+  private added = new Map<string, number>();
+  private forgotten = new Map<string, number>();
 
   private async fetchBundle(online: boolean): Promise<void> {
+    const asked = ++this.step;
     const device_id = await deviceId();
     const r = await fetchDownload({
       book_id: this.bookId,
@@ -94,11 +104,12 @@ export class BookFiles {
     });
     this.urls = new Map(r.files.map((f) => [f.path, f.url]));
     this.urlsUntil = Date.parse(r.expires_at) - 30_000;
-    await this.storeKeys(r);
+    await this.storeKeys(r, asked);
   }
 
   /** Keys for chapters the reader just became entitled to (after an unlock). */
   async refreshKeys(chapterUids?: string[], online = true): Promise<void> {
+    const asked = ++this.step;
     const device_id = await deviceId();
     const r = await fetchKeys({
       book_id: this.bookId,
@@ -107,13 +118,20 @@ export class BookFiles {
       chapter_uids: chapterUids,
       online,
     });
-    await this.storeKeys(r, !!chapterUids);
+    await this.storeKeys(r, asked, !!chapterUids);
   }
 
-  private async storeKeys(r: KeysResponse, merge = false) {
+  private async storeKeys(r: KeysResponse, asked: number, merge = false) {
     const now = Date.now();
-    const next = merge ? new Map(this.keys) : new Map<string, Uint8Array>();
-    await Promise.all(r.keys.map(async (k) => void next.set(k.chapter_uid ?? FREE, await unsealKey(k.key))));
+    const got = await Promise.all(
+      r.keys.map(async (k) => [k.chapter_uid ?? FREE, await unsealKey(k.key)] as const),
+    );
+    const next = new Map([...this.keys].filter(([id]) => merge || (this.added.get(id) ?? 0) > asked));
+    for (const [id, key] of got) {
+      if ((this.forgotten.get(id) ?? 0) > asked) continue;
+      next.set(id, key);
+      if (merge) this.added.set(id, ++this.step);
+    }
     this.keys = next;
     // Server time at issue, measured forward with the device clock from when it arrived (rule 71).
     this.licence = {
@@ -183,6 +201,8 @@ export class BookFiles {
   }
   /** Undo (rule 59): the chapter's key leaves memory and the sealed bundle on disk. */
   async forgetKey(chapterUid: string) {
+    this.forgotten.set(chapterUid, ++this.step);
+    this.added.delete(chapterUid);
     if (!this.keys.delete(chapterUid)) return;
     await this.persist().catch(() => undefined);
   }
