@@ -175,7 +175,7 @@ export default function Credits() {
       />
       <BuySection
         bookPrice={plans.data?.avg_book_price_credits ?? 90}
-        messageCost={first?.message_cost ?? 5}
+        messageCost={first?.message_cost ?? 1}
         tipFrom={first?.tip_presets.length ? Math.min(...first.tip_presets) : 10}
       />
       {first ? (

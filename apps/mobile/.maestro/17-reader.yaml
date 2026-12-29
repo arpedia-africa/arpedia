@@ -78,7 +78,7 @@ appId: com.arpedia.reader
 - back
 
 # ─── Subscribe and top up (local test store; the price shows before each tap) ─
-- openLink: arpedia://checkout?plan=monthly
+- openLink: arpedia://checkout?plan=standard_monthly
 - extendedWaitUntil:
     visible: 'Subscribe with Google Play'
     timeout: 30000
@@ -88,7 +88,7 @@ appId: com.arpedia.reader
 - extendedWaitUntil:
     visible: 'This month . refills.*'
     timeout: 60000
-- assertVisible: '300'
+- assertVisible: '150'
 - scrollUntilVisible:
     element: 'Buy .* credits . ₦.*'
     direction: DOWN

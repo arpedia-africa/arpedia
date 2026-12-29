@@ -1,21 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { router } from 'expo-router';
+import { DEFAULT_PLAN, splitPlanCode } from '@arpedia/core';
 import { Btn, EmptyState, Link, Screen, Skeleton, useTheme, useToast } from '@arpedia/ui';
 import { OnbSheet } from '../features/01/parts';
 import {
   errCode,
   manageUrl,
+  periodWord,
   planPrice,
   playManageUrl,
   useOnline,
   usePlanScreen,
   useResume,
+  type PlanJson,
 } from '../features/09/data';
 import { useTrack } from '../features/09/analytics';
 import { Foot, OfflineNote, SubPad } from '../features/09/parts';
 import { PlanBody, PlanHero } from '../features/09/PlanViews';
 import { storeText } from '../features/09/storeCopy';
+
+/** "₦32,400/year": what one payment is and how often it comes. */
+const priceEvery = (p: PlanJson) => `${planPrice(p)}/${periodWord(p.months)}`;
 
 // s-plans (Your plan): current plan, status, renewal and price; switching, pausing and cancelling
 // happen in Google Play for in-app subscribers (rules 16 to 19).
@@ -30,9 +36,17 @@ export default function Plan() {
 
   const d = q.data;
   const sub = d?.subscription ?? null;
-  const plans = d?.plans ?? null;
+  // Retired plans (monthly, quarterly, yearly) are never offered.
+  const plans = d?.plans.filter((p) => splitPlanCode(p.code).tier) ?? null;
   const live = !!sub && sub.status !== 'expired' && sub.status !== 'refunded';
-  const selected = picked ?? plans?.find((p) => p.code === 'yearly')?.code ?? plans?.[0]?.code ?? '';
+  const has = (code?: string | null) => !!code && !!plans?.some((p) => p.code === code);
+  const selected =
+    picked ??
+    (live && has(sub?.plan.code)
+      ? sub!.plan.code
+      : has(DEFAULT_PLAN)
+        ? DEFAULT_PLAN
+        : (plans?.[0]?.code ?? DEFAULT_PLAN));
   const target = plans?.find((p) => p.code === selected) ?? null;
   // Analytics: one paywall_viewed per visit once the plans are known; plan_selected on each pick.
   const viewed = useRef(false);
@@ -55,7 +69,7 @@ export default function Plan() {
     const store = sub?.store === 'web' ? 'on the web' : storeText('in Google Play');
     if (!live || !sub) {
       return {
-        label: `Subscribe to ${target.name} · ${planPrice(target)}`,
+        label: `Subscribe to ${target.name} · ${priceEvery(target)}`,
         needsNet: true,
         run: () => router.push({ pathname: '/checkout', params: { plan: target.code } }),
       };
@@ -79,7 +93,9 @@ export default function Plan() {
     }
     return {
       label:
-        target.code === sub.plan.code ? `Manage ${store}` : `Switch to ${target.name} · ${planPrice(target)}`,
+        target.code === sub.plan.code
+          ? `Manage ${store}`
+          : `Switch to ${target.name} · ${priceEvery(target)}`,
       needsNet: false,
       // A switch is made in the store and starts at the next renewal.
       run: () => open(sub.store === 'web' ? manageUrl(sub) : playManageUrl(target.play_product_id)),

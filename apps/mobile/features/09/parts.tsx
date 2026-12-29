@@ -160,10 +160,10 @@ export function Legal({ children }: { children: string }) {
 }
 
 /** `.sub-benefits`: 14/600 lines with a 20px green tick disc (icon from the sprite). */
-export function Benefits({ items }: { items: string[] }) {
+export function Benefits({ items, gap = 10 }: { items: string[]; gap?: number }) {
   const { c, s } = useTheme();
   return (
-    <View style={{ gap: s(10) }}>
+    <View style={{ gap: s(gap) }}>
       {items.map((t) => (
         <View key={t} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: s(10) }}>
           <View

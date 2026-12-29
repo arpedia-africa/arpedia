@@ -51,14 +51,14 @@ appId: com.arpedia.reader
 # s-plans: Your plan (Quarterly, Google Play)
 - openLink: arpedia://plan
 - extendedWaitUntil:
-    visible: 'Quarterly.*'
+    visible: '.*150 credits every month.*'
     timeout: 30000
 - takeScreenshot: credits-${WIDTH}-plan
 
 # Paywall → checkout: the price is stated before the Subscribe tap.
-- openLink: arpedia://checkout?plan=monthly
+- openLink: arpedia://checkout?plan=standard_monthly
 - extendedWaitUntil:
     visible: 'Subscribe with Google Play'
     timeout: 30000
-- assertVisible: '.*₦900.*'
+- assertVisible: '.*₦3,000.*'
 - takeScreenshot: credits-${WIDTH}-checkout

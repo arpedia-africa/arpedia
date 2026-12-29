@@ -16,7 +16,7 @@ A new reader can create an account (email or Google), pick genres and an app col
 | Pick your colour | `s-theme` | Sunflower, Palm, Plum, Night |
 | Reader or author | `s-role` | Step 2 of 3 |
 | Complete your profile | `s-profile-setup` | Step 3 of 3: photo, name, phone, birthday, country |
-| Subscribe | `s-plans-onboard` | Personal paywall, two plans, how it works |
+| Subscribe | `s-plans-onboard` | Personal paywall, billing switch, four plans, how it works |
 | All plans | `s-plans-all` | Sheet with Monthly, Quarterly, Yearly |
 | You're all set | `s-all-set` | Credits added, renewal date, three first steps |
 

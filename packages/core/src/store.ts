@@ -141,6 +141,13 @@ export interface StoreDeps {
   now?: () => number;
 }
 
+/** Stores write naira as "NGN 3,000.00" on some phones and "₦3,000.00" on others: always ₦3,000. */
+export const tidyNaira = (text: string) => {
+  const m = /^(?:NGN|₦)\s*([\d,]+)(\.\d{2})?$/.exec(text.trim());
+  if (!m) return text;
+  return `₦${m[1]}${m[2] && Number(m[2]) > 0 ? m[2] : ''}`;
+};
+
 export function createStore({
   sdk,
   catalog,
@@ -229,7 +236,10 @@ export function createStore({
       const map = await products(sdk).catch(() => null);
       const out: Record<string, StorePrice> = {};
       for (const [k, p] of map ?? [])
-        out[k] = { text: p.priceString, monthText: p.pricePerMonthString ?? null };
+        out[k] = {
+          text: tidyNaira(p.priceString),
+          monthText: p.pricePerMonthString ? tidyNaira(p.pricePerMonthString) : null,
+        };
       return out;
     },
 

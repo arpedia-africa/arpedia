@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { DEFAULT_PLAN } from '@arpedia/core';
 import { Screen, useToast } from '@arpedia/ui';
 import { OnbSheet } from '../features/01/parts';
 import { useTrack } from '../features/09/analytics';
@@ -34,7 +35,7 @@ export default function Checkout() {
   const online = useOnline();
   const plans = usePlans();
   const store = useQuery({ queryKey: ['store-available'], queryFn: isAvailable, staleTime: 0 });
-  const plan = plans.data?.plans.find((p) => p.code === (planParam ?? 'quarterly')) ?? null;
+  const plan = plans.data?.plans.find((p) => p.code === (planParam ?? DEFAULT_PLAN)) ?? null;
 
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(false);

@@ -1,5 +1,17 @@
 import { ActivityIndicator, View } from 'react-native';
-import { aboutBooks, ledgerDay, naira } from '@arpedia/core';
+import {
+  TIER_ENOUGH,
+  TIER_FOR,
+  TIER_READS,
+  ledgerDay,
+  naira,
+  planFromServer,
+  planSaving,
+  splitPlanCode,
+  type Plan,
+  type PlanPeriod,
+  type PlanTier,
+} from '@arpedia/core';
 import {
   Btn,
   Callout,
@@ -9,14 +21,24 @@ import {
   KeyValue,
   Link,
   Pill,
+  Press,
   Skeleton,
   Text,
   useTheme,
   type PillTone,
 } from '@arpedia/ui';
+import { Badge, Dot, PeriodSwitch, Ring } from '../01/PaywallViews';
 import { HeroSub } from '../01/parts';
-import { everyLabel, n, planPerMonth, planPrice, type PlanJson, type SubscriptionJson } from './data';
-import { Benefits, Legal, OfflineNote, OptionRow, OptionSkeleton } from './parts';
+import {
+  everyLabel,
+  n,
+  periodWord,
+  planPerMonth,
+  planPrice,
+  type PlanJson,
+  type SubscriptionJson,
+} from './data';
+import { Benefits, Legal, OfflineNote } from './parts';
 import { storeText } from './storeCopy';
 
 // s-plans, s-checkout and s-plan-cancel (`node tools/screen.mjs s-plans s-checkout s-plan-cancel --css`).
@@ -73,10 +95,10 @@ export function PlanHero({
       title={sub || loading ? 'Your plan' : 'Choose a plan'}
       sub={
         sub
-          ? `${sub.plan.name} · ${n(sub.plan.total_credits)} credits ${everyLabel(sub.plan.months)}`
+          ? `${sub.plan.name} · ${n(sub.plan.total_credits)} credits every month${sub.plan.months > 1 ? `, billed ${everyLabel(sub.plan.months)}` : ''}`
           : loading
             ? ''
-            : storeText('Credits every period. Cancel anytime in Google Play.')
+            : storeText('Credits every month. Cancel anytime in Google Play.')
       }
       bodyStyle={{ paddingBottom: s(44) }}
     >
@@ -92,9 +114,98 @@ export function PlanHero({
   );
 }
 
-const perMonth = planPerMonth;
+/** The plan's words on its card: credits, what they read in a month, who it suits. */
+const cardLines = (p: Plan) => [
+  `${n(p.credits)} credits every month`,
+  ...(p.tier ? [TIER_READS[p.tier].long, TIER_FOR[p.tier]] : []),
+];
 
-/** The plan ladder (`.option-list` with radios): prices as Google Play charges them. */
+/** The store's price is the one in our plans table (or there is no store price). */
+const asListed = (p: PlanJson) => !p.price_text || p.price_text === naira(p.price_play_kobo);
+
+/** `.plan-card`: radius 18, padding 18 16 16; selected = 2.5 main-colour ring on tint 2. */
+function PlanCard({
+  json,
+  monthly,
+  current,
+  on,
+  onPress,
+}: {
+  json: PlanJson;
+  /** The same plan bought monthly, for what paying ahead saves. */
+  monthly: PlanJson | undefined;
+  current: boolean;
+  on: boolean;
+  onPress: () => void;
+}) {
+  const { c, s } = useTheme();
+  const plan = planFromServer(json);
+  // The saving is worked out from our own prices, so it shows only when the store charges the same.
+  const saving = asListed(json) && monthly && asListed(monthly) ? planSaving(json, monthly) : null;
+  const save = saving ? `Save ${naira(saving.kobo)} · ${saving.pct}% off` : null;
+  const badge = current ? 'Your plan' : plan.badge;
+  const lines = cardLines(plan);
+  return (
+    <Press
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={[
+        plan.name,
+        badge,
+        `${planPrice(json)} a ${periodWord(json.months)}`,
+        json.months > 1 ? `${planPerMonth(json)} a month` : null,
+        save,
+        ...lines,
+      ]
+        .filter(Boolean)
+        .join(', ')}
+      style={{
+        borderRadius: s(18),
+        paddingTop: s(18),
+        paddingHorizontal: s(16),
+        paddingBottom: s(16),
+        alignItems: 'flex-start',
+        gap: s(4),
+        backgroundColor: on ? c.orgTint2 : c.white,
+      }}
+    >
+      <Ring width={s(on ? 2.5 : 1.5)} color={on ? c.org : c.line} radius={s(18)} />
+      {badge ? <Badge label={badge} /> : null}
+      <Dot on={on} style={{ position: 'absolute', top: s(16), right: s(14) }} />
+      <Text size={15} weight={700} color="ink2" oneLine style={{ paddingRight: s(28) }}>
+        {plan.name}
+      </Text>
+      <Text
+        family="display"
+        weight={800}
+        size={32}
+        oneLine
+        style={{ letterSpacing: s(32) * -0.02, lineHeight: s(32) * 1.05 }}
+      >
+        {planPrice(json)}
+        <Text family="ui" size={14} weight={600} color="ink2" style={{ letterSpacing: 0 }}>
+          {` /${periodWord(json.months)}`}
+        </Text>
+      </Text>
+      {json.months > 1 ? (
+        <Text size={13.5} color="ink2" oneLine>
+          {`${planPerMonth(json)} a month`}
+        </Text>
+      ) : null}
+      {save ? (
+        <View style={{ marginTop: s(4) }}>
+          <Pill tone="ok" label={save} />
+        </View>
+      ) : null}
+      <View style={{ marginTop: s(12), alignSelf: 'stretch' }}>
+        <Benefits items={lines} gap={8} />
+      </View>
+    </Press>
+  );
+}
+
+/** The billing switch and one card per plan (`.plan-cards`): prices as the store charges them. */
 export function PlanOptions({
   plans,
   currentCode,
@@ -107,38 +218,41 @@ export function PlanOptions({
   onSelect: (code: string) => void;
 }) {
   const { s } = useTheme();
+  const { tier, period } = splitPlanCode(selected);
+  const find = (t: PlanTier | null, p: PlanPeriod) => plans?.find((x) => x.code === `${t}_${p}`);
+  const shown = plans?.filter((p) => splitPlanCode(p.code).period === period) ?? null;
+  // The switch keeps the plan and changes how it is billed.
+  const pickPeriod = (p: PlanPeriod) => {
+    const next = find(tier, p) ?? plans?.find((x) => splitPlanCode(x.code).period === p);
+    if (next) onSelect(next.code);
+  };
   return (
-    <View accessibilityRole="radiogroup" style={{ gap: s(10) }}>
-      {plans
-        ? plans.map((p) => (
-            <OptionRow
-              key={p.code}
-              radio
-              title={p.name}
-              pill={
-                p.code === currentCode
-                  ? { label: 'Current', tone: 'night' }
-                  : p.badge
-                    ? { label: p.badge, tone: p.badge === 'Best value' ? 'ok' : 'brand' }
-                    : undefined
-              }
-              sub={`${n(p.total_credits)} credits ≈ ${aboutBooks(p.total_credits)} ${aboutBooks(p.total_credits) === 1 ? 'book' : 'books'} · ${perMonth(p)} a month`}
-              trail={planPrice(p)}
-              selected={p.code === selected}
-              onPress={() => onSelect(p.code)}
-            />
-          ))
-        : [0, 1, 2].map((i) => <OptionSkeleton key={i} />)}
-    </View>
+    <>
+      <PeriodSwitch flush value={period} onChange={pickPeriod} />
+      <View accessibilityRole="radiogroup" style={{ gap: s(20), marginTop: s(6) }}>
+        {shown
+          ? shown.map((p) => (
+              <PlanCard
+                key={p.code}
+                json={p}
+                monthly={find(splitPlanCode(p.code).tier, 'monthly')}
+                current={p.code === currentCode}
+                on={p.code === selected}
+                onPress={() => onSelect(p.code)}
+              />
+            ))
+          : [0, 1, 2, 3].map((i) => <Skeleton key={i} height={220} radius={18} />)}
+      </View>
+    </>
   );
 }
 
 export const PLAN_BENEFITS = [
-  'Credits refill every renewal; unused ones roll over once',
+  'Unused credits roll over for one more month',
   'Unlock whole books or pay as you read',
   'First 10% of every book free',
   'Offline reading, book rooms and clubs',
-  'Message authors for 5 credits; cancel anytime',
+  'Message authors with credits; cancel anytime',
 ];
 
 export function PlanBody({
@@ -152,6 +266,7 @@ export function PlanBody({
   selected: string;
   onSelect: (code: string) => void;
 }) {
+  const { s } = useTheme();
   const grace = sub && (sub.status === 'grace' || sub.status === 'billing_retry');
   const differs = !!sub && sub.plan.code !== selected;
   return (
@@ -168,10 +283,13 @@ export function PlanBody({
       ) : null}
       <PlanOptions
         plans={plans}
-        currentCode={sub?.plan.code ?? null}
+        currentCode={sub && sub.status !== 'expired' && sub.status !== 'refunded' ? sub.plan.code : null}
         selected={selected}
         onSelect={onSelect}
       />
+      <Text family="display" weight={800} size={16} style={{ marginTop: s(6) }}>
+        Every plan includes
+      </Text>
       <Benefits items={PLAN_BENEFITS} />
       <Callout tone="info">Books you unlock stay in your library for good, even if you cancel.</Callout>
       <Legal>
@@ -226,12 +344,12 @@ export function CheckoutHero({ plan, onBack }: { plan: PlanJson | null; onBack: 
 
 export function CheckoutSummary({ plan }: { plan: PlanJson | null }) {
   if (!plan) return <Skeleton height={140} radius={14} />;
-  const books = aboutBooks(plan.total_credits);
+  const { tier } = splitPlanCode(plan.code);
   return (
     <KeyValue
       rows={[
-        { k: `Credits ${everyLabel(plan.months)}`, v: n(plan.total_credits) },
-        { k: 'About', v: `${books} ${books === 1 ? 'book' : 'books'} of 250 pages` },
+        { k: 'Credits every month', v: n(plan.total_credits) },
+        ...(tier ? [{ k: 'Enough for', v: TIER_ENOUGH[tier] }] : []),
         { k: 'Today', v: planPrice(plan), total: true },
       ]}
     />
