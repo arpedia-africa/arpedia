@@ -46,6 +46,8 @@ export interface ReaderState {
   chapters: ReaderChapterState[];
   owns_book: boolean;
   is_author: boolean;
+  /** Free to read. Absent from a server that doesn't have free books yet. */
+  is_free?: boolean;
   price: number;
   paid_credits: number;
   remaining: number;

@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { safeUnzip } from './sanitize';
 import { assignAnchors } from './seal-book';
 import { checkChapters, verifyPackage } from './verify';
-import { FixError, applyFix, carryCopyright, copyrightAnchors, copyrightText, type WorkCopy } from './work';
+import {
+  FixError,
+  applyEdits,
+  applyFix,
+  carryCopyright,
+  copyrightAnchors,
+  copyrightText,
+  type WorkCopy,
+} from './work';
 
 const words = (n: number, w = 'word') => Array.from({ length: n }, () => w).join(' ');
 
@@ -181,5 +189,74 @@ describe('carryCopyright', () => {
     const live = await withPage();
     expect(carryCopyright(live, live)).toBeNull();
     expect(carryCopyright(await work(), await work())).toBeNull();
+  });
+});
+
+describe('applyEdits: arranging chapters', () => {
+  const uids = (w: WorkCopy) => w.anchors.uids;
+  const texts = (w: WorkCopy) => w.chapters.map((c) => c.blocks.map((b) => b.text.slice(0, 4)));
+  /** Every list has one entry per chapter and one per paragraph, and prices add up to the book's. */
+  const whole = (w: WorkCopy) => {
+    expect(w.anchors.uids).toHaveLength(w.chapters.length);
+    w.chapters.forEach((c, i) => {
+      expect(w.anchors.ids[i]).toHaveLength(c.blocks.length);
+      expect(w.anchors.fps[i]).toHaveLength(c.blocks.length);
+    });
+    expect(sum(w)).toBe(w.price);
+    expect(w.words).toBe(w.chapters.reduce((a, c) => a + c.words, 0));
+    expect(w.chapters.map((c) => c.wordsBefore)[0]).toBe(0);
+  };
+
+  it('moves a chapter with its paragraphs and uid', async () => {
+    const w = await work();
+    const [a, b, c] = uids(w);
+    const next = applyEdits(w, [{ op: 'move', ord: 2, to: 0 }]);
+    expect(uids(next)).toEqual([c, a, b]);
+    expect(next.chapters[0]!.title).toBe('Three');
+    expect(next.anchors.ids[0]).toEqual(w.anchors.ids[2]);
+    expect(next.words).toBe(w.words);
+    whole(next);
+    expect(uids(w)).toEqual([a, b, c]); // the input is not changed
+    expect(uids(applyEdits(w, [{ op: 'move', ord: 0, to: 2 }]))).toEqual([b, c, a]);
+  });
+
+  it('splits a chapter: the first half keeps the uid, the paragraphs keep their ids', async () => {
+    const w = await work();
+    const next = applyEdits(w, [{ op: 'split', ord: 0, at: 1, title: 'One and a half' }]);
+    expect(next.chapters.map((c) => c.title).slice(0, 2)).toEqual(['One', 'One and a half']);
+    expect(next.chapters[1]).toMatchObject({ kind: 'chapter', titled: true, front: null });
+    expect(uids(next)[0]).toBe(uids(w)[0]);
+    expect(uids(w)).not.toContain(uids(next)[1]);
+    expect(next.anchors.ids.flat()).toEqual(w.anchors.ids.flat());
+    expect(texts(next).slice(0, 2)).toEqual([['word'], ['cut ']]);
+    whole(next);
+  });
+
+  it('removes a chapter and reprices; later edits use the new places', async () => {
+    const w = await work();
+    const next = applyEdits(w, [
+      { op: 'remove', ord: 0 },
+      { op: 'rename', ord: 0, title: 'Now first' },
+    ]);
+    expect(uids(next)).toEqual(uids(w).slice(1));
+    expect(next.chapters[0]!.title).toBe('Now first');
+    expect(next.words).toBeLessThan(w.words);
+    whole(next);
+  });
+
+  it('refuses what cannot be done', async () => {
+    const w = await work();
+    expect(() => applyEdits(w, [{ op: 'move', ord: 0, to: 3 }])).toThrow(RangeError);
+    expect(() => applyEdits(w, [{ op: 'split', ord: 0, at: 0, title: 'x' }])).toThrow(RangeError);
+    expect(() => applyEdits(w, [{ op: 'split', ord: 0, at: 2, title: 'x' }])).toThrow(RangeError);
+    expect(() => applyEdits(w, [{ op: 'remove', ord: 9 }])).toThrow(RangeError);
+    const front = w.chapters.map((c, i) => (i < 2 ? { ...c, front: 'title_page' as const } : c));
+    expect(() => applyEdits({ ...w, chapters: front }, [{ op: 'remove', ord: 2 }])).toThrow(RangeError);
+  });
+
+  it('a hand-made arrangement is not checked against the file’s contents list', async () => {
+    const w = { ...(await work()), tocChapters: [3] };
+    expect(applyEdits(w, [{ op: 'remove', ord: 0 }]).tocChapters).toBeNull();
+    expect(applyEdits(w, [{ op: 'rename', ord: 0, title: 'x' }]).tocChapters).toEqual([3]);
   });
 });

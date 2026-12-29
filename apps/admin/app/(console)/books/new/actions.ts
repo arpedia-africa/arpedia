@@ -12,6 +12,8 @@ export interface NewBook {
   genres?: string[];
   language?: string;
   age?: string;
+  /** A book uploaded for Arpedia Classics: who wrote it. */
+  originalAuthor?: string;
 }
 
 export interface Started {
@@ -37,6 +39,7 @@ export async function startUpload(b: NewBook): Promise<{ ok: true; data: Started
     ...(b.genres?.length ? { genres: b.genres } : {}),
     ...(b.language ? { language: b.language } : {}),
     ...(b.age ? { age: b.age } : {}),
+    ...(b.originalAuthor?.trim() ? { original_author: b.originalAuthor.trim() } : {}),
   };
   const r = await api<Started>('/v1/books/upload', { meta });
   if (!r.ok) {

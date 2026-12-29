@@ -5,7 +5,8 @@
 // abandoned edit leaves no row behind. Readers keep the live revision until another Publisher
 // publishes it.
 // A book still in the pipeline takes a new cover on its open revision (`staff_set_cover`): review comes
-// after, so nothing reaches readers there either.
+// after, so nothing reaches readers there either. The author does the same to a draft of their own, when
+// they go back a step in Studio.
 //   POST /v1/books/staff-edit/cover {book_id | revision_id}      → {cover_token, upload} (PUT the cover there)
 //   POST /v1/books/staff-edit {book_id, meta, note, cover_token?} → {revision_id, revision_no, status}
 //   POST /v1/books/staff-edit/set-cover {revision_id, cover_token, note} → {revision_id, revision_no, status}
@@ -39,6 +40,8 @@ const Meta = z
     content_notes: z.array(z.string().max(40)).max(10).optional(),
     age: z.string().max(10).optional(),
     language: z.string().max(10).optional(),
+    /** Classics only; the RPC drops it for other books. */
+    original_author: z.string().trim().max(120).optional(),
   })
   .strict();
 
@@ -188,6 +191,17 @@ const makeSizes = (c: Context<AppEnv>, id: string) =>
     ),
   );
 
+/** A Publisher, or the author of a draft (the RPC checks both again). */
+async function maySetCover(db: Db, user: string, revisionId: string) {
+  if (await isPublisher(db, user)) return true;
+  const { data } = await db
+    .from('book_revisions')
+    .select('status, books!book_revisions_book_id_fkey(author_id)')
+    .eq('id', revisionId)
+    .maybeSingle();
+  return data?.status === 'draft' && data.books?.author_id === user;
+}
+
 edit.post('/cover', async (c) => {
   const body = z
     .union([z.object({ book_id: z.guid() }), z.object({ revision_id: z.guid() })])
@@ -197,7 +211,7 @@ edit.post('/cover', async (c) => {
   if ('book_id' in body.data) {
     const r = await liveBase(c, db, body.data.book_id);
     if (r.error) return r.error;
-  } else if (!(await isPublisher(db, c.var.user.sub)))
+  } else if (!(await maySetCover(db, c.var.user.sub, body.data.revision_id)))
     return c.json({ error: 'Only Publishers can do this.' }, 403);
   const upload = await signedUrl(c, `src/${crypto.randomUUID()}/cover`, { max: COVER_MAX });
   return c.json({
@@ -248,7 +262,8 @@ edit.post('/set-cover', async (c) => {
   const body = SetCoverBody.safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: 'invalid_request' }, 400);
   const db = serviceDb(c.env);
-  if (!(await isPublisher(db, c.var.user.sub))) return c.json({ error: 'Only Publishers can do this.' }, 403);
+  if (!(await maySetCover(db, c.var.user.sub, body.data.revision_id)))
+    return c.json({ error: 'Only Publishers can do this.' }, 403);
   const u = await uploadId(c, db, body.data.cover_token);
   if (u.error) return u.error;
   const up = await uploadedCover(c, u.id);

@@ -19,7 +19,7 @@ import {
   type CoverTone,
   type PillTone,
 } from '@arpedia/ui';
-import { movementLabel, type LengthBand, type Movement } from '@arpedia/core';
+import { movementLabel, priceLabel, type LengthBand, type Movement } from '@arpedia/core';
 
 export interface ListBook {
   id: string;
@@ -214,12 +214,12 @@ export function Top10List({ books, onBook }: { books: RankedBook[]; onBook?: (id
       {books.map((b, i) => (
         <BookCell
           key={b.id}
-          book={{ ...b, meta: `${b.meta} · ${n(b.credits)} cr` }}
+          book={{ ...b, meta: `${b.meta} · ${priceLabel(b.credits, true)}` }}
           first={i === 0}
           lead={<RankNumber rank={b.rank} />}
           trail={<Pill tone={MOVE_TONE[b.move.kind]} label={movementLabel(b.move)} />}
           onPress={() => onBook?.(b.id)}
-          label={`Number ${b.rank}, ${b.title} by ${b.author}, ${b.meta}, ${n(b.credits)} credits, ${moveWords(b.move)}`}
+          label={`Number ${b.rank}, ${b.title} by ${b.author}, ${b.meta}, ${priceLabel(b.credits)}, ${moveWords(b.move)}`}
         />
       ))}
     </View>
@@ -238,12 +238,12 @@ export function CatalogueList({ books, onBook }: { books: ListBook[]; onBook?: (
           first={i === 0}
           trail={
             <>
-              <Pill tone="grey" label={`${n(b.credits)} cr`} />
+              <Pill tone="grey" label={priceLabel(b.credits, true)} />
               <Icon name="chev" size="s" color={c.ink3} />
             </>
           }
           onPress={() => onBook?.(b.id)}
-          label={`${b.title} by ${b.author}, ${b.meta}, ${n(b.credits)} credits`}
+          label={`${b.title} by ${b.author}, ${b.meta}, ${priceLabel(b.credits)}`}
         />
       ))}
     </View>

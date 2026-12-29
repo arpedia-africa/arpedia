@@ -272,13 +272,15 @@ staff.post('/preview-url', async (c) => {
   const { error } = await userDb(c).rpc('get_revision_status', { p_rev: body.data.revision_id });
   if (error) return rpcError(c, error);
   const rev = await revision(serviceDb(c.env), body.data.revision_id);
-  const work = await loadWork(c.env, rev.id, rev.work_version);
+  // What readers have now is the copy the live revision was sealed from.
+  const version = rev.status === 'live' ? (rev.sealed_work_version ?? rev.work_version) : rev.work_version;
+  const work = await loadWork(c.env, rev.id, version);
   if (!work) return c.json({ error: 'The preview is not ready yet.' }, 409);
   const link = await signedUrl(c, `work/${rev.id}/`, { get: true });
   return c.json({
-    book_url: `${link.url}v${rev.work_version}/book.json`,
-    images_url: `${link.url}v${work.imagesFrom ?? rev.work_version}/`,
-    work_version: rev.work_version,
+    book_url: `${link.url}v${version}/book.json`,
+    images_url: `${link.url}v${work.imagesFrom ?? version}/`,
+    work_version: version,
     expires_at: link.expires_at,
   });
 });

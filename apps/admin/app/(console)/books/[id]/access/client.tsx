@@ -22,6 +22,7 @@ export function AccessOverrides({
   previewOverride,
   midPaygo,
   canPrice,
+  free,
   canPreview,
   chapters,
 }: {
@@ -33,6 +34,8 @@ export function AccessOverrides({
   previewOverride: { percent: number; reason: string } | null;
   midPaygo: number;
   canPrice: boolean;
+  /** Free to read: there is no price to change. */
+  free: boolean;
   canPreview: boolean;
   chapters: Chapter[];
 }) {
@@ -57,7 +60,8 @@ export function AccessOverrides({
     setError(null);
     // Check both edits first, so a form with a new price and a new preview saves both.
     if (priceChanged) {
-      if (!canPrice) return show('Only Super admins and Finance can change prices.');
+      if (!canPrice)
+        return show(free ? 'This book is free to read. Turn that off to set a price.' : 'Only Super admins and Finance can change prices.');
       if (!priceReason.trim()) return show('Add a reason for the new price. It goes in the price history.');
     }
     if (pctChanged) {
@@ -130,7 +134,7 @@ export function AccessOverrides({
                   <span className="suf">credits</span>
                 </div>
                 <span className="hint">
-                  {canPrice ? `Leave empty to use the computed ${computed}` : 'Super admin and Finance only'}
+                  {canPrice ? `Leave empty to use the computed ${computed}` : free ? 'This book is free to read' : 'Super admin and Finance only'}
                 </span>
               </div>
               <div className="f">

@@ -41,6 +41,7 @@ export function moreItems({
   onGift,
   onTip,
   onReport,
+  free,
   flags = { downloads: true, gifts: true, tips: true },
 }: {
   author: string;
@@ -51,6 +52,8 @@ export function moreItems({
   onGift: () => void;
   onTip: () => void;
   onReport: () => void;
+  /** Free to read: the whole book downloads. */
+  free?: boolean;
   flags?: { downloads: boolean; gifts: boolean; tips: boolean };
 }): MoreItem[] {
   const off = 'Connect to continue';
@@ -64,7 +67,9 @@ export function moreItems({
                 {
                   key: 'download',
                   title: 'Download for offline',
-                  sub: 'Whole book with Unlock all; paid chapters with pay as you read',
+                  sub: free
+                    ? 'The whole book'
+                    : 'Whole book with Unlock all; paid chapters with pay as you read',
                   onPress: onDownload,
                 },
               ]

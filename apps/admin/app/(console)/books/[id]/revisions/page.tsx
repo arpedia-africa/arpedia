@@ -5,6 +5,7 @@ import { serverSupabase } from '@/lib/supabase/server';
 import { BookCover } from '../../cover';
 import { date, dayMonth, queuePosition } from '../../shared';
 import { loadWork } from '../../work';
+import { ChapterChanges } from '../chapter-changes';
 import { ApproveUpdate, AuditCell, Changes, Revert } from './client';
 import { passages, type Passage } from './diff';
 
@@ -133,6 +134,9 @@ const pendingWords: Record<string, string> = {
   sent_back: 'is sent back',
 };
 
+/** "a", "a and b", "a, b and c". */
+const listOf = (l: string[]) => (l.length < 2 ? (l[0] ?? '') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
+
 /** Why an update did or didn't take the fast lane (rule 43), as reasons a person reads. */
 const REASON: Record<string, string> = {
   changed_pct: 'too many words changed',
@@ -143,6 +147,7 @@ const REASON: Record<string, string> = {
   score: 'the readiness score',
   blocking_flag: 'a blocking flag',
   no_diff: 'a missing comparison',
+  arranged: 'the new chapter arrangement',
 };
 
 /**
@@ -159,7 +164,7 @@ export default async function RevisionsPage({ params }: { params: Promise<{ id: 
   const [{ data: book }, { data: revs }, { data: config }, { data: recent }] = await Promise.all([
     supabase
       .from('books')
-      .select('id, title, current_revision_id, author:profiles!books_author_id_fkey(full_name)')
+      .select('id, title, current_revision_id, original_author, author:profiles!books_author_id_fkey(full_name)')
       .eq('id', bookId)
       .maybeSingle(),
     supabase
@@ -272,7 +277,7 @@ export default async function RevisionsPage({ params }: { params: Promise<{ id: 
           <div className="ph__title">
             <h1>{title}</h1>
             <div className="ph__meta">
-              <span>{author}</span>
+              <span>{book.original_author ?? author}</span>
               <span>{`${band(selected.pages ?? 0)} · ${n0(selected.words ?? 0)} words`}</span>
               <span>{metaStatus}</span>
             </div>
@@ -381,8 +386,8 @@ export default async function RevisionsPage({ params }: { params: Promise<{ id: 
                           {fast
                             ? `Every check passed, so ${cur} went live without waiting for a person. Some fast-lane updates are spot-audited each week.`
                             : selected.status === 'ready_for_review' || selected.status === 'needs_fixes'
-                              ? `Because of ${reasons.map(r => REASON[r]).join(' and ') || 'the checks'}, a person checks ${cur}.${liveNo ? ` Readers stay on ${liveNo} until then.` : ''}`
-                              : `Because of ${reasons.map(r => REASON[r]).join(' and ') || 'the checks'}, a person checked ${cur}.`}
+                              ? `Because of ${listOf(reasons.map(r => REASON[r]!)) || 'the checks'}, a person checks ${cur}.${liveNo ? ` Readers stay on ${liveNo} until then.` : ''}`
+                              : `Because of ${listOf(reasons.map(r => REASON[r]!)) || 'the checks'}, a person checked ${cur}.`}
                         </span>
                       </>
                     ) : (
@@ -407,6 +412,7 @@ export default async function RevisionsPage({ params }: { params: Promise<{ id: 
                     </div>
                   </div>
                 )}
+                <ChapterChanges revisionId={selected.id} />
                 {changes === null ? (
                   <div className="panel">
                     <div className="panel__head">
@@ -426,7 +432,7 @@ export default async function RevisionsPage({ params }: { params: Promise<{ id: 
                     </div>
                     <div className="empty">
                       <b>No text changes</b>
-                      <span>Only the cover or the book details changed.</span>
+                      <span>The words are the same. Only the chapters, cover or book details changed.</span>
                     </div>
                   </div>
                 )}

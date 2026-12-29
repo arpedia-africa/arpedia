@@ -9,6 +9,7 @@ import { AboutSkeleton, AboutView, BackHero, type Fact } from '../../../features
 // s-book-about (rules 39–41). A fact with no value is left out; there are no fallbacks.
 
 interface AboutData {
+  is_free?: boolean;
   title: string;
   description: string | null;
   genre: string | null;
@@ -50,7 +51,10 @@ function facts(d: AboutData): Fact[] {
     d.genre ? { k: 'Genre', v: d.genre } : null,
     { k: 'Purchases', v: n(d.purchases), num: true },
     d.words && d.pages ? { k: 'Length', v: `${n(d.words)} words · ${n(d.pages)} pages` } : null,
-    { k: 'Price', v: `${n(d.price)} credits (₦${n(creditsNaira(d.price))}) · first 10% free` },
+    {
+      k: 'Price',
+      v: d.is_free ? 'Free to read' : `${n(d.price)} credits (₦${n(creditsNaira(d.price))}) · first 10% free`,
+    },
     d.chapters > 0
       ? { k: 'Chapters', v: `${d.chapters}${d.read_minutes > 0 ? ` · ${readTimeLong(d.read_minutes)}` : ''}` }
       : null,

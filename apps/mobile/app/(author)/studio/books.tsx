@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router, type Href } from 'expo-router';
-import { Screen, useToast } from '@arpedia/ui';
+import { Btn, Callout, Screen, Sheet, Text, useTheme, useToast } from '@arpedia/ui';
 import {
   APPEAL_SENT,
   CLAIM_ANSWER_SENT,
@@ -22,15 +22,17 @@ import {
   bookCountsLine,
   num,
   toneFor,
+  useSetFree,
   useStudioBooks,
   useStudioHome,
   type StudioBook,
 } from '../../../features/11/studio';
 import { StudioBooksView, type StudioBookModel } from '../../../features/11/StudioViews';
-import { SUBMIT, submitStep } from '../../../features/11/submit';
+import { editChapters, SUBMIT, submitStep } from '../../../features/11/submit';
 
 /** s-studio-books: every book with its status and one next action (rules 14–16). */
 export default function StudioBooks() {
+  const { s } = useTheme();
   const toast = useToast();
   const session = useSession();
   const uid = session?.user.id;
@@ -107,6 +109,36 @@ export default function StudioBooks() {
       },
     );
   };
+  // Rule 26: the switch asks first, because it changes what the author earns.
+  const setFree = useSetFree(uid);
+  const [freeing, setFreeing] = useState<StudioBook | null>(null);
+  const [freeOpen, setFreeOpen] = useState(false);
+  const askFree = (m: StudioBookModel) => {
+    const b = books.data?.find((x) => x.book_id === m.id);
+    if (!b) return;
+    setFree.reset();
+    setFreeing(b);
+    setFreeOpen(true);
+  };
+  const free = !!freeing?.is_free;
+  const saveFree = () => {
+    if (!freeing) return;
+    setFree.mutate(
+      { book: freeing.book_id, on: !free },
+      {
+        onSuccess: () => {
+          setFreeOpen(false);
+          toast({
+            message: free ? `${freeing.title} has its price back` : `${freeing.title} is free to read`,
+          });
+        },
+      },
+    );
+  };
+  const editLive = (m: StudioBookModel) => {
+    const b = books.data?.find((x) => x.book_id === m.id);
+    if (b?.live_revision_id) router.push(editChapters(b.book_id, b.live_revision_id));
+  };
   const answeringTitle = answering
     ? (books.data?.find((b) => b.book_id === answering.book_id)?.title ?? '')
     : '';
@@ -125,7 +157,39 @@ export default function StudioBooks() {
         onRetry={() => void books.refetch()}
         onAction={(b) => (b.status === 'taken_down' || b.status === 'rejected' ? howToAppeal(b) : act(b))}
         onClaim={openClaim}
+        onEdit={editLive}
+        onFree={askFree}
       />
+      <Sheet
+        open={freeOpen}
+        onClose={() => setFreeOpen(false)}
+        title={free ? 'Put the price back?' : 'Make it free to read?'}
+        footer={
+          <Btn
+            label={free ? 'Put the price back' : 'Make it free'}
+            block
+            loading={setFree.isPending}
+            disabled={setFree.isPending || !online}
+            onPress={saveFree}
+          />
+        }
+      >
+        <Text size={14.5} style={{ lineHeight: s(14.5) * 1.5 }}>
+          {free
+            ? `New readers pay ${freeing?.price_credits ? `${num(freeing.price_credits)} credits` : 'the usual price'} for ${freeing?.title ?? 'this book'} again. Anyone who paid before keeps the whole book.`
+            : `Anyone signed in reads the whole of ${freeing?.title ?? 'this book'} without paying. You earn nothing from free reads.`}
+        </Text>
+        <Text size={13.5} color="ink2" style={{ lineHeight: s(13.5) * 1.45 }}>
+          {free
+            ? 'People who were reading it free stop where the 10% preview ends until they pay.'
+            : 'Readers who already paid keep the book, and what you earned from them stays yours. You can put the price back any time.'}
+        </Text>
+        {!online ? (
+          <Callout tone="warn">You’re offline. Connect to change this.</Callout>
+        ) : setFree.error ? (
+          <Callout tone="err">{setFree.error.message}</Callout>
+        ) : null}
+      </Sheet>
       <ClaimAnswerSheet
         claim={answering}
         bookTitle={answeringTitle}
@@ -157,6 +221,9 @@ function continueStep(b: StudioBook): Href {
   return submitStep('processing', b.revision_id);
 }
 
+/** Where the Free to read switch shows: books readers have, or will once they are out. */
+const HAS_PRICE = new Set(['live', 'update_draft', 'update_in_review', 'in_review', 'scheduled']);
+
 function toModel(
   b: StudioBook,
   suspended: boolean,
@@ -168,7 +235,7 @@ function toModel(
   const isLive = b.author_status === 'live' || b.author_status.startsWith('update_');
   const meta = [
     b.chapters ? `${num(b.chapters)} chapter${b.chapters === 1 ? '' : 's'}` : null,
-    b.price_credits ? `${num(b.price_credits)} credits` : null,
+    b.is_free ? 'Free to read' : b.price_credits ? `${num(b.price_credits)} credits` : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -200,5 +267,7 @@ function toModel(
     action: suspended && line.action !== 'How to appeal' ? null : line.action,
     // A suspended author can still answer: rule 31 gives every author the chance to respond.
     claim: claim ? { text: claimCallout(claim), action: claimAction(claim) } : null,
+    editable: !suspended && !claim && b.author_status === 'live' && !!b.live_revision_id,
+    free: suspended || claim || !HAS_PRICE.has(b.author_status) ? null : !!b.is_free,
   };
 }

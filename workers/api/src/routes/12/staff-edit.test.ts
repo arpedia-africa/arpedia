@@ -269,6 +269,20 @@ describe('Cover of a book still in the pipeline', () => {
     });
   });
 
+  it('lets the author change the cover of their own draft, not of a book already sent', async () => {
+    db.roles = [];
+    db.book = { status: 'draft', books: { author_id: STAFF } };
+    expect((await post('/cover', { revision_id: REV })).status).toBe(200);
+    objects.set(`src/${NEW}/cover`, png(1600, 2400));
+    rpc.mockResolvedValue({ data: { revision_id: REV, revision_no: 1, status: 'draft' }, error: null });
+    const save = async () => post('/set-cover', { revision_id: REV, cover_token: await coverToken() });
+    expect((await save()).status).toBe(200);
+    db.book = { status: 'ready_for_review', books: { author_id: STAFF } };
+    expect((await save()).status).toBe(403);
+    db.book = { status: 'draft', books: { author_id: BOOK } };
+    expect((await save()).status).toBe(403);
+  });
+
   it('refuses other staff, forged tokens, missing files and files that are not images', async () => {
     const save = async (cover_token: string) =>
       (await post('/set-cover', { revision_id: REV, cover_token })).status;

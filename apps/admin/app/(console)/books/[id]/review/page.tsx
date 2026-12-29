@@ -104,7 +104,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
          preview_percent, preview_cut_para_id, preview_cut_chapter_uid, base_revision_id, meta, assigned_to, screening,
          cover_key, cover_sha256,
          assignee:profiles!book_revisions_assigned_to_fkey(full_name),
-         book:books!book_revisions_book_id_fkey(id, title, genres, author:profiles!books_author_id_fkey(full_name))`,
+         book:books!book_revisions_book_id_fkey(id, title, genres, is_free, is_classic, original_author,
+           author:profiles!books_author_id_fkey(full_name))`,
       )
       .eq('id', id)
       .maybeSingle(),
@@ -125,7 +126,17 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const work = copy?.work ?? null;
   const open = flags ?? [];
   const title = rev.book?.title ?? '';
-  const author = rev.book?.author?.full_name ?? '';
+  const meta = (rev.meta ?? {}) as {
+    description?: string;
+    content_notes?: string;
+    age?: string;
+    language?: string;
+    original_author?: string;
+  };
+  const classic = !!rev.book?.is_classic;
+  const free = classic || !!rev.book?.is_free;
+  // A classic shows who wrote it; its new name arrives with the revision.
+  const author = (classic && (meta.original_author || rev.book?.original_author)) || (rev.book?.author?.full_name ?? '');
   const chs = (chapters ?? []) as Chapter[];
   const numbered = chs.filter(c => c.kind === 'chapter').length;
   const cutCh = chs.find(c => c.chapter_uid === rev.preview_cut_chapter_uid);
@@ -139,7 +150,6 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
     if (r?.status !== 'skipped') return null;
     return r.reason === 'not_configured' ? 'skipped: no provider set up yet' : 'skipped: the provider did not answer';
   };
-  const meta = (rev.meta ?? {}) as { description?: string; content_notes?: string; age?: string; language?: string };
 
   const results = CHECKS.map(c => {
     const hit = open.filter(f => c.keys.includes(f.check_key));
@@ -148,7 +158,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
     else if (c.name === 'Formatting') detail = 'headings, scene breaks and quotes render correctly';
     else if (c.name === 'Chapters')
       detail = rev.chapters_confirmed_at
-        ? `${numbered} found, confirmed by the author on ${day(rev.chapters_confirmed_at)}`
+        ? `${numbered} found, confirmed ${classic ? 'here' : 'by the author'} on ${day(rev.chapters_confirmed_at)}`
         : `${numbered} found`;
     else if (c.name === 'Cover') detail = 'readable as a thumbnail';
     else if (c.name === 'Preview cut')
@@ -315,7 +325,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                       <div className="phone__s">
                         <div className="ct-rbar">
                           <span>Book page</span>
-                          <span>{`${n0(rev.price_credits ?? 0)} credits · or pay as you read`}</span>
+                          <span>{free ? 'Free to read' : `${n0(rev.price_credits ?? 0)} credits · or pay as you read`}</span>
                         </div>
                         <div className="ct-reader" style={{ alignItems: 'center', justifyContent: 'center' }}>
                           <BookCover bookId={rev.book?.id ?? id} cover={rev} size="x160" title={title} author={author} />
@@ -359,8 +369,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 <dt>Length</dt>
                 <dd>
                   {`${n0(rev.words ?? 0)} words → ${n0(rev.pages ?? 0)} pages → `}
-                  <b>{`${n0(rev.price_credits ?? 0)} credits`}</b>
-                  {` (₦${n0(naira)})`}
+                  <b>{free ? 'Free to read' : `${n0(rev.price_credits ?? 0)} credits`}</b>
+                  {free ? '' : ` (₦${n0(naira)})`}
                 </dd>
                 {meta.description && (
                   <>

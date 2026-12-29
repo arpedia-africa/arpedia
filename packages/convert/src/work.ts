@@ -1,7 +1,7 @@
 // The plain working copy (docs/prd/12-book-pipeline.md rule 18: work/{rev}/v{n}/book.json) and the
 // edits made to it: the author's renames and merges (Studio step 3) and the staff fix operations
 // (rule 30). Pure: the Worker loads a copy, applies an edit and stores the result as a new version.
-import { fingerprint, newParaId, splitParts, type PreviewCut } from '@arpedia/core';
+import { fingerprint, newParaId, splitParts, type ChapterEdit, type PreviewCut } from '@arpedia/core';
 import type { BookAnchors } from './seal-book';
 import { priceChapters, type WorkBlock, type WorkChapter } from './verify';
 
@@ -23,7 +23,7 @@ export interface WorkCopy {
   previewPercent?: number;
 }
 
-export type ChapterEdit = { op: 'rename'; ord: number; title: string } | { op: 'merge_up'; ord: number };
+export type { ChapterEdit };
 
 export type FixOp =
   | { op: 'rename_chapter'; chapter_uid: string; title: string }
@@ -83,27 +83,55 @@ function clone(work: WorkCopy) {
 }
 
 /**
- * Renames and merges, then re-splits anything over 20 pages and recounts. A merged chapter keeps
- * the upper chapter's uid; the first part of a re-split keeps the chapter's uid.
+ * Renames, merges, moves, removals and splits, then re-splits anything over 20 pages and recounts. A
+ * merged chapter keeps the upper chapter's uid, a split one keeps its uid for the first half, and the
+ * first part of a re-split keeps the chapter's uid. Paragraph ids never change, so readers' places and
+ * highlights follow the text.
  */
 export function applyEdits(work: WorkCopy, edits: ChapterEdit[]): WorkCopy {
   const { chapters: ch, anchors: a } = clone(work);
+  const lists = [ch, a.uids, a.ids, a.fps] as unknown[][];
   for (const e of edits) {
-    if (e.ord >= ch.length) throw new RangeError('no such chapter');
-    if (e.op === 'rename') Object.assign(ch[e.ord]!, { title: e.title, titled: true });
-    else {
-      if (e.ord < 1) throw new RangeError('the first chapter has nothing above it');
-      const up = ch[e.ord - 1]!;
-      up.blocks.push(...ch[e.ord]!.blocks);
-      a.ids[e.ord - 1]!.push(...a.ids[e.ord]!);
-      a.fps[e.ord - 1]!.push(...a.fps[e.ord]!);
-      ch.splice(e.ord, 1);
-      a.uids.splice(e.ord, 1);
-      a.ids.splice(e.ord, 1);
-      a.fps.splice(e.ord, 1);
+    const c = ch[e.ord];
+    if (!c) throw new RangeError('no such chapter');
+    switch (e.op) {
+      case 'rename':
+        Object.assign(c, { title: e.title, titled: true });
+        break;
+      case 'merge_up':
+        if (e.ord < 1) throw new RangeError('the first chapter has nothing above it');
+        ch[e.ord - 1]!.blocks.push(...c.blocks);
+        a.ids[e.ord - 1]!.push(...a.ids[e.ord]!);
+        a.fps[e.ord - 1]!.push(...a.fps[e.ord]!);
+        for (const l of lists) l.splice(e.ord, 1);
+        break;
+      case 'move':
+        if (e.to < 0 || e.to >= ch.length) throw new RangeError('no such place');
+        for (const l of lists) l.splice(e.to, 0, ...l.splice(e.ord, 1));
+        break;
+      case 'remove':
+        if (!ch.some((x, i) => i !== e.ord && !x.front)) throw new RangeError('a book needs a chapter');
+        for (const l of lists) l.splice(e.ord, 1);
+        break;
+      case 'split': {
+        if (e.at < 1 || e.at >= c.blocks.length) throw new RangeError('nothing to split there');
+        const next = { ...c, title: e.title, titled: true, kind: 'chapter' as const, parentOrd: null };
+        ch.splice(e.ord + 1, 0, { ...next, front: null, blocks: c.blocks.splice(e.at) });
+        a.uids.splice(e.ord + 1, 0, crypto.randomUUID());
+        a.ids.splice(e.ord + 1, 0, a.ids[e.ord]!.splice(e.at));
+        a.fps.splice(e.ord + 1, 0, a.fps[e.ord]!.splice(e.at));
+      }
     }
   }
-  const out: WorkCopy = { ...work, chapters: [], anchors: { ...a, uids: [], ids: [], fps: [] } };
+  // Someone arranged the chapters by hand, so the file's own contents list no longer says how many
+  // there should be.
+  const arranged = edits.some((e) => e.op !== 'rename');
+  const out: WorkCopy = {
+    ...work,
+    ...(arranged ? { tocChapters: null } : {}),
+    chapters: [],
+    anchors: { ...a, uids: [], ids: [], fps: [] },
+  };
   ch.forEach((c, i) => {
     const parts = c.front ? null : splitParts([{ title: c.title, paragraphs: c.blocks.map((b) => b.words) }]);
     for (const [k, p] of (

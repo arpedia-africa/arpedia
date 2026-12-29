@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Fragment } from 'react';
 import { QueueToast } from '../queue-toast';
 import { BookCover } from '../cover';
@@ -95,7 +96,7 @@ export default async function ProcessingPage({ searchParams }: { searchParams: P
   const staff = await getStaff();
   const canRetry = staff?.role === 'operations_admin' || staff?.role === 'super_admin';
   const book = `book:books!book_revisions_book_id_fkey(id, title, author:profiles!books_author_id_fkey(full_name))`;
-  const [counts, jobs, failed] = await Promise.all([
+  const [counts, jobs, failed, waiting] = await Promise.all([
     bookCounts(supabase),
     supabase
       .from('book_revisions')
@@ -108,9 +109,21 @@ export default async function ProcessingPage({ searchParams }: { searchParams: P
       .eq('source', 'desk_auto')
       .gte('sent_at', new Date(Date.now() - 36 * 3_600_000).toISOString())
       .order('sent_at', { ascending: false }),
+    // Classics have no author in Studio, so a Publisher arranges their chapters here.
+    supabase
+      .from('book_revisions')
+      .select(
+        `id, source_type, created_at, cover_key, cover_sha256,
+         book:books!book_revisions_book_id_fkey!inner(id, title, is_classic, original_author)`,
+      )
+      .eq('status', 'draft')
+      .in('draft_step', ['chapters', 'preview'])
+      .eq('book.is_classic', true)
+      .order('created_at', { ascending: true }),
   ]);
   if (jobs.error) throw jobs.error;
   if (failed.error) throw failed.error;
+  if (waiting.error) throw waiting.error;
 
   const now = Date.now();
   const today = lagosDay(now);
@@ -186,6 +199,31 @@ export default async function ProcessingPage({ searchParams }: { searchParams: P
               })
             )}
           </div>
+          {waiting.data.length > 0 && (
+            <div className="panel panel--flush">
+              <div className="panel__head">
+                <h2>Classics waiting for chapters</h2>
+                <span className="sub">Arrange the chapters, then the book goes to review</span>
+              </div>
+              {waiting.data.map(r => (
+                <div className="ct-job" key={r.id}>
+                  <div className="who">
+                    <BookCover bookId={r.book.id} cover={r} size="x40" />
+                    <span>
+                      <b>{r.book.title}</b>
+                      <small>
+                        {[r.book.original_author, FILE_TYPE[r.source_type ?? '']].filter(Boolean).join(' · ')}
+                      </small>
+                    </span>
+                  </div>
+                  <span className="grow"></span>
+                  <Link className="btn btn-s sm" href={`/books/${r.book.id}/chapters`}>
+                    Arrange chapters
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )}
           {fails.length > 0 && (
             <div className="panel panel--flush">
               <div className="panel__head">

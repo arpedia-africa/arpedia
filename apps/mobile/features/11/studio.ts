@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Href } from 'expo-router';
 import { monthPayoutDate, payoutRules, type PayoutRules, type StudioBookStatus } from '@arpedia/core';
 import type { CoverTone } from '@arpedia/ui';
@@ -73,8 +73,11 @@ export interface StudioBook {
   cover_key: string | null;
   /** book_revisions.draft_step (flow 12's enum); null outside a draft. */
   draft_step: 'upload' | 'converting' | 'checking' | 'chapters' | 'preview' | null;
+  /** The computed price, also while the book is free. */
   price_credits: number | null;
+  is_free?: boolean;
   live_revision_no: number | null;
+  live_revision_id?: string | null;
   chapters: number;
   author_status: StudioBookStatus;
   issues: string[];
@@ -115,6 +118,25 @@ export function useStudioBooks(uid: string | undefined) {
       if (error) throw error;
       return data as unknown as StudioBook[];
     },
+  });
+}
+
+/** Rule 26: make a book free to read, or put its price back. */
+export function useSetFree(uid: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ book, on }: { book: string; on: boolean }) => {
+      const { error } = await supabase.rpc('author_set_free', { p_book: book, p_on: on });
+      if (error)
+        throw new Error(
+          isNetworkError(error)
+            ? 'You’re offline. Connect to change this.'
+            : /book_on_hold/.test(error.message)
+              ? 'This book is on hold, so this can’t change now. See My books for why.'
+              : 'Couldn’t change this. Try again.',
+        );
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['studio-books', uid] }),
   });
 }
 

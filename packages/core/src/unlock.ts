@@ -140,13 +140,20 @@ export function mainButton(state: {
   maxPercent: number | null;
   previewPercent: number;
   owned?: boolean;
+  /** Free to read: nothing to unlock. */
+  free?: boolean;
 }): string {
   if (state.comingSoon) return 'Notify me';
   if (state.maxPercent != null && state.maxPercent >= FINISHED_PERCENT) return 'Read again';
   if (state.percent != null && state.percent > 0) return `Continue reading · ${Math.floor(state.percent)}%`;
+  if (state.free) return 'Read';
   if (state.owned) return 'Start reading';
-  return `Start reading · first ${state.previewPercent}% free`;
+  return `Start reading · first ${Math.max(1, Math.round(state.previewPercent))}% free`;
 }
+
+/** A book's price in a list: "90 credits", "90 cr", or "Free" (only a free book costs 0). */
+export const priceLabel = (credits: number, short = false) =>
+  credits > 0 ? `${credits.toLocaleString('en-NG')} ${short ? 'cr' : 'credits'}` : 'Free';
 
 /** Pages inside the free preview, for "First 10% (about N pages)". */
 export const previewPages = (pages: number, previewPercent: number) =>

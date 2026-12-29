@@ -221,7 +221,8 @@ export default function ReaderScreen() {
 
   // Screenshots and the recents preview are blocked on paid chapters, allowed in the free preview
   // (rule 74, Q54).
-  const paidPage = !!chapter && chapter.price_credits > 0 && r.access[chapter.chapter_uid] === 'unlocked';
+  const paidPage =
+    !!chapter && !st?.is_free && chapter.price_credits > 0 && r.access[chapter.chapter_uid] === 'unlocked';
   useEffect(() => {
     if (!paidPage) return;
     void ScreenCapture.preventScreenCaptureAsync('reader').catch(() => undefined);

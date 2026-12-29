@@ -30,6 +30,8 @@ export interface LibraryItem {
   my_stars: number | null;
   words_left: number;
   unpublished: boolean;
+  /** Free to read. Absent from a server that doesn't have free books yet. */
+  is_free?: boolean;
   shelves: { reading: boolean; saved: boolean; finished: boolean };
 }
 
@@ -120,7 +122,8 @@ export function matchesQuery(item: Pick<LibraryItem, 'title' | 'author_name'>, q
 
 /** List-row status line by payment state (rule 15). */
 export function paymentLine(i: LibraryItem): string {
-  if (i.owns_book) return `Chapter ${Math.max(1, i.chapter_ord)} of ${i.chapters_total} · unlocked`;
+  if (i.owns_book)
+    return `Chapter ${Math.max(1, i.chapter_ord)} of ${i.chapters_total} · ${i.is_free ? 'free' : 'unlocked'}`;
   if (i.paid_credits > 0)
     return `Pay as you read · Paid ${i.paid_credits.toLocaleString('en-NG')} of ${(i.price_credits ?? 0).toLocaleString('en-NG')} credits`;
   if (i.preview_ended) return 'Free preview finished';

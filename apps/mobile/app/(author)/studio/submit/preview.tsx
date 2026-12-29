@@ -1,18 +1,21 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { EmptyState, Screen, Skeleton, useTheme } from '@arpedia/ui';
+import { EmptyState, Screen, Skeleton, useTheme, useToast } from '@arpedia/ui';
 import { creditsToNaira, formatKobo, perReadEarningKobo } from '@arpedia/core';
 import { isNetworkError, useSession } from '../../../../features/01/session';
 import { useTrack } from '../../../../features/11/analytics';
+import { STUDIO_BOOKS } from '../../../../features/11/studio';
 import {
+  discardArrangement,
   SubmitError,
   submitRevision,
   submitStep,
   useRevisionBook,
   useRevisionPreviewPages,
   useRevisionStatus,
+  useStepBack,
   type RevisionStatus,
 } from '../../../../features/11/submit';
 import { StepFoot, SubmitPreviewView } from '../../../../features/11/SubmitViews';
@@ -25,6 +28,7 @@ const num = (n: number) => n.toLocaleString('en-NG');
  */
 export default function SubmitPreview() {
   const { s } = useTheme();
+  const toast = useToast();
   const track = useTrack();
   const qc = useQueryClient();
   const uid = useSession()?.user.id;
@@ -38,7 +42,10 @@ export default function SubmitPreview() {
   const [error, setError] = useState<string | null>(null);
   const d = status.data;
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(submitStep('chapters', rev)));
+  const back = () => {
+    if (!busy) router.replace(submitStep('chapters', rev));
+  };
+  useStepBack(back);
 
   const submit = async () => {
     if (!d) return;
@@ -59,6 +66,30 @@ export default function SubmitPreview() {
       setBusy(false);
     }
   };
+
+  // Chapter changes to a live book are a draft of their own: changing your mind drops it.
+  const discard = () =>
+    Alert.alert('Discard your chapter changes?', 'The book stays as readers have it now.', [
+      { text: 'Keep them', style: 'cancel' },
+      {
+        text: 'Discard',
+        style: 'destructive',
+        onPress: () => {
+          setBusy(true);
+          setError(null);
+          discardArrangement(rev)
+            .then(() => {
+              void qc.invalidateQueries({ queryKey: ['studio-books', uid] });
+              toast({ message: 'Changes discarded' });
+              router.replace(STUDIO_BOOKS);
+            })
+            .catch((e: unknown) =>
+              setError(e instanceof SubmitError ? e.message : 'Couldn’t discard the changes. Try again.'),
+            )
+            .finally(() => setBusy(false));
+        },
+      },
+    ]);
 
   let body;
   if (status.isError && !d) {
@@ -85,7 +116,7 @@ export default function SubmitPreview() {
       </View>
     );
   } else {
-    const m = model(d);
+    const m = model(d, !!book.data?.books?.is_free);
     body = (
       <SubmitPreviewView
         pages={previewPages.data ?? null}
@@ -114,6 +145,11 @@ export default function SubmitPreview() {
           onPress={() => void submit()}
           loading={busy}
           disabled={blocked || !agreed || busy}
+          second={
+            book.data?.arrangement
+              ? { label: 'Discard the changes', onPress: () => !busy && discard() }
+              : null
+          }
         />
       }
     >
@@ -122,7 +158,7 @@ export default function SubmitPreview() {
   );
 }
 
-function model(d: RevisionStatus) {
+function model(d: RevisionStatus, free: boolean) {
   const price = d.price_credits ?? 0;
   const readiness = Math.max(0, Math.min(100, d.readiness ?? 0));
   const coverFlag = d.flags.find((f) => f.check_key.includes('cover'));
@@ -139,9 +175,9 @@ function model(d: RevisionStatus) {
     ],
     price: {
       k: `${num(d.words ?? 0)} words → ${num(d.pages ?? 0)} pages`,
-      v: `${num(price)} credits (₦${num(creditsToNaira(price))})`,
+      v: free ? 'Free to read' : `${num(price)} credits (₦${num(creditsToNaira(price))})`,
     },
-    earn: formatKobo(perReadEarningKobo(price)),
+    earn: free ? '₦0' : formatKobo(perReadEarningKobo(price)),
     blockers: blocking.length
       ? `Before you submit: ${blocking.map((f) => f.suggestion ?? f.message).join(' ')}`
       : null,

@@ -2,13 +2,14 @@
 // path (upload, finalize, confirm chapters, submit, status). Staff fixes, release and previews are in
 // staff.ts and the desk CLI's endpoints in desk.ts.
 import type { Json } from '@arpedia/core';
-import { TEXT_CHECKS, applyEdits, checkChapters } from '@arpedia/convert';
+import { TEXT_CHECKS, applyEdits } from '@arpedia/convert';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { requireUser } from '../../auth';
 import { serviceDb } from '../../db';
 import type { AppEnv } from '../../env';
-import { countsPayload, loadWork, locateFlags, phoneCountsKey, runStage, type WorkCopy } from './pipeline';
+import arrange, { ChapterEdits, textFlags } from './arrange';
+import { countsPayload, loadWork, phoneCountsKey, runStage, type WorkCopy } from './pipeline';
 import desk from './desk';
 import { rpcError, signedUrl, userDb } from './http';
 import multipart, { objectSha256 } from './multipart';
@@ -64,6 +65,7 @@ books.use('*', requireUser);
 books.route('/', staff);
 books.route('/desk', desk);
 books.route('/staff-edit', staffEdit);
+books.route('/arrange', arrange);
 
 const UploadBody = z.object({
   book_id: z.uuid().optional(),
@@ -78,6 +80,8 @@ const UploadBody = z.object({
       age: z.string().max(10).optional(),
       language: z.string().max(10).optional(),
       author_id: z.uuid().optional(),
+      /** Books uploaded for Arpedia only: who wrote the classic. */
+      original_author: z.string().trim().max(120).optional(),
       rights_confirmed: z.boolean().optional(),
       replace: z.boolean().optional(),
     })
@@ -230,21 +234,7 @@ books.post('/finalize', async (c) => {
   return c.json(res);
 });
 
-const ConfirmBody = z.object({
-  revision_id: z.uuid(),
-  edits: z
-    .array(
-      z.discriminatedUnion('op', [
-        z.object({
-          op: z.literal('rename'),
-          ord: z.number().int().min(0),
-          title: z.string().trim().min(1).max(200),
-        }),
-        z.object({ op: z.literal('merge_up'), ord: z.number().int().min(1) }),
-      ]),
-    )
-    .max(500),
-});
+const ConfirmBody = z.object({ revision_id: z.uuid(), edits: ChapterEdits });
 
 books.post('/confirm', async (c) => {
   const body = ConfirmBody.safeParse(await c.req.json().catch(() => null));
@@ -252,7 +242,7 @@ books.post('/confirm', async (c) => {
   const db = serviceDb(c.env);
   const { data: rev } = await db
     .from('book_revisions')
-    .select('id, status, draft_step, work_version')
+    .select('id, status, draft_step, work_version, books!book_revisions_book_id_fkey(is_classic)')
     .eq('id', body.data.revision_id)
     .single();
   if (!rev) return c.json({ error: 'not_found' }, 404);
@@ -265,10 +255,7 @@ books.post('/confirm', async (c) => {
     return c.json({ error: 'invalid_request' }, 400);
   }
   // The text checks run again on the edited chapters, so a renamed chapter loses its title flag.
-  const flags = locateFlags(
-    checkChapters(next.chapters, { untitledBook: next.untitledBook, tocChapters: next.tocChapters }),
-    next.anchors,
-  );
+  const flags = textFlags(next, !!rev.books?.is_classic);
   // The author's confirm RPC checks ownership before anything is stored.
   const { data, error } = await db.rpc('confirm_chapters', {
     p_rev: rev.id,

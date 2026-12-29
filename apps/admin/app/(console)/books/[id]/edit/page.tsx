@@ -24,7 +24,7 @@ export default async function EditBookPage({
   const supabase = await serverSupabase();
   const { data: book } = await supabase
     .from('books')
-    .select('id, title, subtitle, description, genres, status, current_revision_id')
+    .select('id, title, subtitle, description, genres, status, current_revision_id, is_classic, original_author')
     .eq('id', id)
     .maybeSingle();
   if (!book) notFound();
@@ -89,6 +89,7 @@ export default async function EditBookPage({
           genres: book.genres,
           language: rev?.language ?? 'en',
           age: rev?.age_rating ?? 'Everyone',
+          ...(book.is_classic ? { original_author: book.original_author ?? '' } : {}),
         }}
       />
     </>

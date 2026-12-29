@@ -4,11 +4,12 @@ import { serverSupabase } from '@/lib/supabase/server';
 import { date } from '../../shared';
 import { BookHead } from '../book-head';
 import { AccessOverrides } from './client';
+import { FreeSwitch } from './free';
 
 const n0 = (n: number) => n.toLocaleString('en-NG');
 
 interface Access {
-  book: { id: string; title: string; status: string };
+  book: { id: string; title: string; status: string; is_free: boolean; is_classic: boolean };
   revision: {
     id: string;
     revision_no: number;
@@ -26,6 +27,7 @@ interface Access {
   mid_paygo: number;
   can_change_price: boolean;
   can_change_preview: boolean;
+  can_change_free: boolean;
   chapters: { chapter_uid: string; ord: number; kind: string; title: string; pages: number; price: number; free: boolean }[];
   history: { at: string; kind: string; old: number | null; new: number | null; reason: string | null; who: string }[];
 }
@@ -60,7 +62,7 @@ export default async function BookAccessPage({ params }: { params: Promise<{ id:
     supabase.rpc('admin_book_stats', { p_book: id }),
     supabase
       .from('books')
-      .select('genres, author:profiles!books_author_id_fkey(full_name)')
+      .select('genres, original_author, author:profiles!books_author_id_fkey(full_name)')
       .eq('id', id)
       .maybeSingle(),
   ]);
@@ -72,7 +74,9 @@ export default async function BookAccessPage({ params }: { params: Promise<{ id:
   const words = r.words ?? 0;
   const pages = r.pages ?? 0;
   const computed = r.price ?? bookPrice(pages);
-  const price = a.effective_price;
+  const free = a.book.is_free || a.book.is_classic;
+  // The price it has when it isn't free (readers of a free book are shown 0).
+  const price = free ? (a.price_override?.credits ?? computed) : a.effective_price;
   const split = chapterSpan(a.chapters);
   const up = s.unlocks_upfront ?? 0;
   const go = s.unlocks_paygo ?? 0;
@@ -109,7 +113,7 @@ export default async function BookAccessPage({ params }: { params: Promise<{ id:
         tab="access"
         live={a.book.status === 'live'}
         meta={[
-          head?.author?.full_name ?? '',
+          head?.original_author ?? head?.author?.full_name ?? '',
           head?.genres[0] ?? '',
           `${n0(words)} words`,
           `Revision ${r.revision_no}`,
@@ -132,30 +136,45 @@ export default async function BookAccessPage({ params }: { params: Promise<{ id:
                 <div className="mn-rec">
                   <b>{`${n0(words)} words → ${n0(pages)} pages → ${n0(computed)} credits (₦${n0(creditsToNaira(computed))})`}</b>
                   <span>
-                    {a.price_override
+                    {free
+                      ? 'Free to read, so nobody pays this. It applies again if the book stops being free.'
+                      : a.price_override
                       ? `Overridden to ${n0(price)} credits (₦${n0(creditsToNaira(price))}): ${a.price_override.reason}`
                       : '0.4 credits per standard page after the free preview, rounded down.'}
                   </span>
                 </div>
                 <dl className="kv">
-                  <dt>Pay upfront</dt>
-                  <dd>{`${n0(price)} credits once. The whole book downloads for offline reading.`}</dd>
-                  <dt>Pay as you read</dt>
-                  <dd>
-                    {split
-                      ? `${split.span}, ${split.each}, adding up to exactly ${n0(price)}. Unlocked chapters download for offline.`
-                      : 'The whole book is inside the free preview, so only Unlock all is offered.'}
-                  </dd>
-                  <dt>Free preview</dt>
-                  <dd>
-                    {`First ${preview}%`}
-                    {split && split.freeEnd > 0 ? `, ends at the end of chapter ${split.freeEnd}` : ', inside chapter 1'}
-                    {a.preview_override ? ` (override: ${a.preview_override.reason})` : ''}
-                  </dd>
+                  {free ? (
+                    <>
+                      <dt>Readers get</dt>
+                      <dd>The whole book, with no plan or credits. It downloads for offline reading.</dd>
+                    </>
+                  ) : (
+                    <>
+                      <dt>Pay upfront</dt>
+                      <dd>{`${n0(price)} credits once. The whole book downloads for offline reading.`}</dd>
+                      <dt>Pay as you read</dt>
+                      <dd>
+                        {split
+                          ? `${split.span}, ${split.each}, adding up to exactly ${n0(price)}. Unlocked chapters download for offline.`
+                          : 'The whole book is inside the free preview, so only Unlock all is offered.'}
+                      </dd>
+                      <dt>Free preview</dt>
+                      <dd>
+                        {`First ${preview}%`}
+                        {split && split.freeEnd > 0 ? `, ends at the end of chapter ${split.freeEnd}` : ', inside chapter 1'}
+                        {a.preview_override ? ` (override: ${a.preview_override.reason})` : ''}
+                      </dd>
+                    </>
+                  )}
                   <dt>Readers so far</dt>
                   <dd>{total ? `Upfront ${pctOf(up)} · Pay as you read ${pctOf(go)}` : 'Nobody has unlocked it yet'}</dd>
                   <dt>Author earns</dt>
-                  <dd>{`₦${AUTHOR_RATE.toFixed(2)} a credit · ₦${n0(Math.round(price * AUTHOR_RATE))} for a full read`}</dd>
+                  <dd>
+                    {free
+                      ? 'Nothing from free reads'
+                      : `₦${AUTHOR_RATE.toFixed(2)} a credit · ₦${n0(Math.round(price * AUTHOR_RATE))} for a full read`}
+                  </dd>
                 </dl>
               </div>
             </div>
@@ -178,7 +197,7 @@ export default async function BookAccessPage({ params }: { params: Promise<{ id:
                       <tr key={c.chapter_uid}>
                         <td>{c.title}</td>
                         <td className="n">{Number(c.pages).toLocaleString('en-NG', { maximumFractionDigits: 1 })}</td>
-                        <td className="n">{c.price === 0 ? 'Free' : n0(c.price)}</td>
+                        <td className="n">{free || c.price === 0 ? 'Free' : n0(c.price)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -187,6 +206,12 @@ export default async function BookAccessPage({ params }: { params: Promise<{ id:
             </div>
           </div>
           <div className="stack s20">
+            <FreeSwitch
+              bookId={id}
+              free={a.book.is_free}
+              classic={a.book.is_classic}
+              canChange={a.can_change_free}
+            />
             <div className="panel panel--flush">
               <div className="panel__head">
                 <h2>Price history</h2>
@@ -231,7 +256,8 @@ export default async function BookAccessPage({ params }: { params: Promise<{ id:
           previewPercent={Number(r.preview_percent ?? 10)}
           previewOverride={a.preview_override}
           midPaygo={a.mid_paygo}
-          canPrice={a.can_change_price}
+          canPrice={a.can_change_price && !free}
+          free={free}
           canPreview={a.can_change_preview}
           chapters={a.chapters.map(c => ({ chapter_uid: c.chapter_uid, ord: c.ord, pages: Number(c.pages), free: c.free }))}
         />

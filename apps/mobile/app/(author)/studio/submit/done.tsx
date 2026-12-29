@@ -25,11 +25,16 @@ export default function SubmitDone() {
   const done = () => router.replace(STUDIO_BOOKS);
   const isUpdate = (book.data?.revision_no ?? 1) > 1;
   const title = book.data?.books?.title ?? 'Your book';
+  const free = !!book.data?.books?.is_free;
   const submittedOn = shortDate(book.data?.submitted_at ?? new Date().toISOString());
   // `draft` is the status cached from before the submit, until the refetch lands.
+  // Chapter changes made in Studio always get a review, so there is no fast lane to wait for.
+  const arranged = !!book.data?.arrangement;
   const outcome =
     !d || d.status === 'processing' || d.status === 'draft'
-      ? 'checking'
+      ? arranged
+        ? 'review'
+        : 'checking'
       : d.status === 'live'
         ? 'live'
         : 'review';
@@ -92,9 +97,13 @@ export default function SubmitDone() {
         sub={copy.sub}
         price={{
           k: `${num(d?.words ?? 0)} words → ${num(d?.pages ?? 0)} pages`,
-          v: `${num(price)} credits (₦${num(creditsToNaira(price))})`,
+          v: free ? 'Free to read' : `${num(price)} credits (₦${num(creditsToNaira(price))})`,
         }}
-        earn={`₦11.11 a credit · ${formatKobo(perReadEarningKobo(price))} a full read`}
+        earn={
+          free
+            ? 'Nothing from free reads'
+            : `₦11.11 a credit · ${formatKobo(perReadEarningKobo(price))} a full read`
+        }
         submittedOn={submittedOn}
         steps={copy.steps}
         onClose={done}

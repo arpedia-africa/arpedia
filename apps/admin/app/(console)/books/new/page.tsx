@@ -1,4 +1,5 @@
 import { serverSupabase } from '@/lib/supabase/server';
+import type { Supa } from '../shared';
 import { NewBookForm, type Author } from './client';
 
 const AV = ['r', 'g', 'b', 'o', 'm', 't', 'n', 'k'];
@@ -8,16 +9,44 @@ const avClass = (id: string) => {
   return AV[h % AV.length]!;
 };
 
-/** Upload a book (s-book-new, rule 51): staff upload on an author's behalf; `q` searches authors. */
-export default async function NewBookPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { q = '' } = await searchParams;
+/** Every genre a live or scheduled book has. */
+async function allGenres(supabase: Supa) {
+  const { data } = await supabase.from('books').select('genres').in('status', ['live', 'scheduled']).limit(500);
+  return [...new Set((data ?? []).flatMap(b => b.genres ?? []))].sort();
+}
+
+/**
+ * Upload a book (s-book-new, rule 51): staff upload on an author's behalf; `q` searches authors.
+ * `?classic=1` uploads to Arpedia Classics, under the Arpedia account.
+ */
+export default async function NewBookPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; classic?: string }>;
+}) {
+  const { q = '', classic } = await searchParams;
   const supabase = await serverSupabase();
+  if (classic) {
+    const [{ data, error }, genres] = await Promise.all([supabase.rpc('get_classics'), allGenres(supabase)]);
+    if (error) throw error;
+    const id = (data as { author_id?: string | null } | null)?.author_id;
+    if (id)
+      return (
+        <NewBookForm
+          key="classic"
+          q=""
+          authors={[]}
+          genres={genres}
+          classic={{ id, name: 'Arpedia', handle: '', live: 0, av: avClass(id) }}
+        />
+      );
+  }
   let query = supabase.from('profiles').select('id, full_name, username').eq('is_author', true);
   const term = q.trim().replace(/[%_,()]/g, ' ');
   if (term) query = query.or(`full_name.ilike.%${term}%,username.ilike.%${term}%`);
-  const [{ data: people, error }, { data: genreRows }] = await Promise.all([
+  const [{ data: people, error }, genres] = await Promise.all([
     query.order('full_name').limit(6),
-    supabase.from('books').select('genres').in('status', ['live', 'scheduled']).limit(500),
+    allGenres(supabase),
   ]);
   if (error) throw error;
   const ids = (people ?? []).map(p => p.id);
@@ -33,6 +62,5 @@ export default async function NewBookPage({ searchParams }: { searchParams: Prom
     live: counts.get(p.id) ?? 0,
     av: avClass(p.id),
   }));
-  const genres = [...new Set((genreRows ?? []).flatMap(b => b.genres ?? []))].sort();
-  return <NewBookForm q={q} authors={authors} genres={genres} />;
+  return <NewBookForm key="book" q={q} authors={authors} genres={genres} />;
 }

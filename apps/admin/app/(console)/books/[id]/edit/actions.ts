@@ -10,6 +10,7 @@ export interface EditMeta {
   genres?: string[];
   language?: string;
   age?: string;
+  original_author?: string;
 }
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };

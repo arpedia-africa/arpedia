@@ -505,6 +505,7 @@ function Flow11({ page }: { page: Page }) {
           onBack={noop}
           onSubmit={noop}
           onAction={noop}
+          onFree={noop}
           onRetry={noop}
           books={[
             {
@@ -517,6 +518,7 @@ function Flow11({ page }: { page: Page }) {
               update: 'Update v2 in review · readers still see v1',
               issues: [],
               action: null,
+              free: false,
             },
             {
               id: 'b2',
@@ -782,18 +784,18 @@ function Flow11({ page }: { page: Page }) {
               },
             ]}
             chapters={[
-              { ord: 0, title: 'The Road to the Market', words: 2940, canMerge: false },
-              { ord: 1, title: 'Mama Nkechi’s Stall', words: 3120, canMerge: false },
-              { ord: 2, title: 'Bargains and Whispers', words: 2780, canMerge: false },
-              { ord: 3, title: null, words: 2610, canMerge: true },
-              { ord: 4, title: 'The Trader from Aba', words: 3350, canMerge: false },
-              { ord: 5, title: 'Rain Over Main Market', words: 2490, canMerge: false },
-              { ord: 6, title: 'A Debt Remembered', words: 180, canMerge: true },
+              { key: '0', title: 'The Road to the Market', words: 2940 },
+              { key: '1', title: 'Mama Nkechi’s Stall', words: 3120 },
+              { key: '2', title: 'Bargains and Whispers', words: 2780 },
+              { key: '3', title: '', words: 2610 },
+              { key: '4', title: 'The Trader from Aba', words: 3350 },
+              { key: '5', title: 'Rain Over Main Market', words: 2490 },
+              { key: '6', title: 'A Debt Remembered', words: 180 },
             ]}
             note="Showing 7 of 22. Scroll to see all chapters."
             totals={{ words: '62,400 words', pages: '250 pages', price: '125 credits · ₦375' }}
             onRename={noop}
-            onMerge={noop}
+            onMore={noop}
             onBack={noop}
           />
           <StepFoot label="Looks right, continue" onPress={noop} />

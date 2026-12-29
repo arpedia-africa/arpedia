@@ -48,6 +48,8 @@ export interface BookPageData {
   words: number | null;
   read_minutes: number;
   price: number;
+  /** Free to read. Absent from a server that doesn't have free books yet. */
+  is_free?: boolean;
   chapters: number;
   chargeable_chapters: number;
   per_chapter: number | null;
@@ -145,9 +147,10 @@ export function toModel(d: BookPageData): BookPageModel {
       maxPercent: d.progress?.max_percent ?? null,
       previewPercent: Number(d.preview_percent),
       owned: d.owns_book,
+      free: d.is_free,
     }),
     buy:
-      d.owns_book || d.coming_soon || d.is_author
+      d.owns_book || d.is_free || d.coming_soon || d.is_author
         ? null
         : paid
           ? { kind: 'rest', paid: d.paid_credits, price: d.price, left: d.remaining, balance: d.balance }
@@ -160,6 +163,7 @@ export function toModel(d: BookPageData): BookPageModel {
               balance: d.balance,
             },
     owned: d.owns_book,
+    free: !!d.is_free,
     description: d.book.description ?? '',
     tags: d.book.tags ?? [],
     reviewCount: count,

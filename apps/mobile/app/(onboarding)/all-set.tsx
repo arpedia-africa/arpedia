@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BackHandler } from 'react-native';
 import type { Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { LAUNCH_PLANS, renewalDate, shortDate } from '@arpedia/core';
+import { LAUNCH_PLANS, priceLabel, renewalDate, shortDate } from '@arpedia/core';
 import { Screen } from '@arpedia/ui';
 import { coverUri } from '@/lib/cover';
 import { supabase } from '@/lib/supabase';
@@ -79,7 +79,7 @@ export default function AllSet() {
     steps.push({
       key: 'book',
       title: 'Read the #1 book this week',
-      sub: d.book.price ? `${d.book.title} · ${d.book.price} credits` : d.book.title,
+      sub: `${d.book.title} · ${priceLabel(d.book.price ?? 0)}`,
       lead: <BookLead title={d.book.title} uri={coverUri(d.book.cover_key)} />,
       onPress: open({ pathname: '/book/[id]', params: { id: d.book.id, source: 'all_set' } }),
     });

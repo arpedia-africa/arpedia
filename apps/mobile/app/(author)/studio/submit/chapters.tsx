@@ -1,120 +1,149 @@
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Btn, EmptyState, Field, Screen, Sheet, Skeleton, useTheme } from '@arpedia/ui';
-import { creditsToNaira } from '@arpedia/core';
-import { isNetworkError } from '../../../../features/01/session';
+import { EmptyState, Screen, Skeleton, useTheme, useToast } from '@arpedia/ui';
+import {
+  arrangeChapters,
+  bookPrice,
+  creditsToNaira,
+  replayEdits,
+  standardPages,
+  type ChapterEdit,
+} from '@arpedia/core';
+import { isNetworkError, useSession } from '../../../../features/01/session';
 import { useTrack } from '../../../../features/11/analytics';
 import { STUDIO_BOOKS } from '../../../../features/11/studio';
 import {
+  arrangeLive,
   confirmChapters,
+  submitDetails,
   SubmitError,
   submitStep,
   useRevisionBook,
-  useRevisionChapters,
+  useRevisionOutline,
   useRevisionStatus,
-  type ChapterEdit,
+  useStepBack,
 } from '../../../../features/11/submit';
-import { StepFoot, SubmitChaptersView, type ChapterRow } from '../../../../features/11/SubmitViews';
+import { ChapterSheet, type ChapterPanel } from '../../../../features/11/ChapterSheet';
+import { StepFoot, SubmitChaptersView } from '../../../../features/11/SubmitViews';
 
 const num = (n: number) => n.toLocaleString('en-NG');
+const plural = (n: number, one: string) => `${num(n)} ${one}${n === 1 ? '' : 's'}`;
 
 /**
  * s-studio-chapters (rules 19–20): detected chapters with word counts and plain flags; rename, add a
- * missing title, merge up. Edits are kept here and sent once on Continue (`/v1/books/confirm`), which
- * re-splits long chapters and recounts.
+ * missing title, move, join, split and remove. Edits are kept here and sent once on Continue
+ * (`/v1/books/confirm`), which re-splits long chapters and recounts. `?book=` opens the chapters of
+ * that live book instead: Continue makes a draft of the changes (`/v1/books/arrange`), which is
+ * previewed and sent to review like any update.
  */
 export default function SubmitChapters() {
   const { s } = useTheme();
+  const toast = useToast();
   const track = useTrack();
   const qc = useQueryClient();
-  const { rev } = useLocalSearchParams<{ rev: string }>();
+  const uid = useSession()?.user.id;
+  const { rev, book: liveBook } = useLocalSearchParams<{ rev: string; book?: string }>();
   const status = useRevisionStatus(rev);
   const book = useRevisionBook(rev);
-  const chapters = useRevisionChapters(rev, !!status.data);
-  const [{ rows, edits }, setState] = useState<{ rows: ChapterRow[] | null; edits: ChapterEdit[] }>({
-    rows: null,
-    edits: [],
-  });
-  const [renaming, setRenaming] = useState<{ ord: number; title: string } | null>(null);
+  const outline = useRevisionOutline(rev, !!status.data);
+  const [edits, setEdits] = useState<ChapterEdit[]>([]);
+  const [panel, setPanel] = useState<ChapterPanel | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const rows = useMemo(() => (outline.data ? replayEdits(outline.data, edits) : null), [outline.data, edits]);
 
-  useEffect(() => {
-    if (chapters.data && !rows)
-      setState({
-        rows: chapters.data.map((c, k) => ({
-          ord: c.ord,
-          title: c.title.trim() || null,
-          words: c.words,
-          canMerge: k > 0,
-          front: !!c.front,
-        })),
-        edits: [],
-      });
-  }, [chapters.data, rows]);
-
-  const back = () => (router.canGoBack() ? router.back() : router.replace(STUDIO_BOOKS));
-
-  // Rows and edits change together, so a double tap can't record an edit against a stale list.
-  // Edit ords are positions in the list as it stands, as applyEdits replays them in order.
-  const edit = (ord: number, change: (rows: ChapterRow[], i: number) => ChapterEdit | null) =>
-    setState((st) => {
-      if (!st.rows) return st;
-      const rows = [...st.rows];
-      const e = change(
-        rows,
-        rows.findIndex((c) => c.ord === ord),
-      );
-      return e ? { rows: rows.map((c, k) => ({ ...c, canMerge: k > 0 })), edits: [...st.edits, e] } : st;
+  /** Record one edit; the toast takes it back while it is still the last one. */
+  const edit = (e: ChapterEdit, done: string) => {
+    if (!rows || !arrangeChapters(rows, e)) return;
+    const at = edits.length;
+    setEdits([...edits, e]);
+    toast({
+      message: done,
+      onUndo: () => setEdits((es) => (es.length === at + 1 ? es.slice(0, at) : es)),
     });
-  const rename = (ord: number, title: string) =>
-    edit(ord, (rows, i) => {
-      if (i < 0) return null;
-      rows[i] = { ...rows[i]!, title };
-      return { op: 'rename', ord: i, title };
-    });
-  const merge = (ord: number) =>
-    edit(ord, (rows, i) => {
-      if (i < 1) return null;
-      rows[i - 1] = { ...rows[i - 1]!, words: rows[i - 1]!.words + rows[i]!.words };
-      rows.splice(i, 1);
-      return { op: 'merge_up', ord: i };
-    });
+  };
 
-  const next = async () => {
+  /** Saves the edits and returns the draft to carry on with, or null when it didn't work. */
+  const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      await confirmChapters(rev, edits);
+      let next = rev;
+      if (liveBook) next = (await arrangeLive(liveBook, rev, edits)).revision_id;
+      else await confirmChapters(rev, edits);
+      const n = (op: ChapterEdit['op']) => edits.filter((e) => e.op === op).length;
       track('chapters_confirmed', {
-        merged: edits.filter((e) => e.op === 'merge_up').length,
-        renamed: edits.filter((e) => e.op === 'rename').length,
+        merged: n('merge_up'),
+        renamed: n('rename'),
+        moved: n('move'),
+        split: n('split'),
+        removed: n('remove'),
+        live: !!liveBook,
       });
-      void qc.invalidateQueries({ queryKey: ['revision-status', rev] });
-      router.replace(submitStep('preview', rev));
+      void qc.invalidateQueries({ queryKey: ['revision-status', next] });
+      void qc.invalidateQueries({ queryKey: ['revision-preview-pages', next] });
+      void qc.invalidateQueries({ queryKey: ['studio-books', uid] });
+      return next;
     } catch (e) {
       setError(e instanceof SubmitError ? e.message : 'Couldn’t save your chapters. Try again.');
+      return null;
     } finally {
       setBusy(false);
     }
   };
 
+  const next = async () => {
+    const saved = await save();
+    if (!saved) return;
+    router.replace(submitStep('preview', saved));
+    qc.removeQueries({ queryKey: ['revision-outline', rev] });
+  };
+
+  // An update made only of chapter changes has no file step before it.
+  const first = !!liveBook || !!book.data?.arrangement;
+  const leave = () => {
+    if (first) return router.canGoBack() ? router.back() : router.replace(STUDIO_BOOKS);
+    router.replace(submitDetails(rev));
+  };
+  const back = () => {
+    if (busy) return;
+    if (!edits.length) return leave();
+    Alert.alert('Keep your chapter changes?', `You made ${plural(edits.length, 'change')}.`, [
+      { text: 'Stay here', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: leave },
+      // A live book's changes are only kept by going on to the preview.
+      ...(liveBook
+        ? []
+        : [
+            {
+              text: 'Save and go back',
+              onPress: () =>
+                void save().then((ok) => {
+                  if (!ok) return;
+                  leave();
+                  qc.removeQueries({ queryKey: ['revision-outline', rev] });
+                }),
+            },
+          ]),
+    ]);
+  };
+  useStepBack(back);
+
   const d = status.data;
-  const failed = status.isError || chapters.isError;
+  const failed = status.isError || outline.isError;
   const title = book.data?.books?.title ?? 'your book';
-  const price = d?.price_credits ?? 0;
   let body;
   if (failed && !rows) {
-    const offline = isNetworkError(status.error ?? chapters.error);
+    const offline = isNetworkError(status.error ?? outline.error);
     body = (
       <EmptyState
         title={offline ? 'You’re offline' : 'Couldn’t open your chapters'}
         body={offline ? 'Connect to check your chapters.' : 'Something went wrong on our side. Try again.'}
         action={{
           label: 'Try again',
-          onPress: () => void Promise.all([status.refetch(), chapters.refetch()]),
+          onPress: () => void Promise.all([status.refetch(), outline.refetch()]),
         }}
       />
     );
@@ -127,25 +156,38 @@ export default function SubmitChapters() {
       </View>
     );
   } else {
-    const found = rows.filter((c) => !c.front).length;
+    const counted = rows.filter((c) => !c.front);
+    const found = plural(counted.length, 'chapter');
+    // The server's numbers until something changes; it counts again when the changes are saved.
+    let [words, pages, price] = [d.words ?? 0, d.pages ?? 0, d.price_credits ?? 0];
+    if (edits.length) {
+      const total = (list: typeof rows) => list.reduce((n, c) => n + (c.front ? 0 : c.words), 0);
+      const pictures = Math.max(0, pages - standardPages(words));
+      words = Math.max(0, words + total(rows) - total(outline.data ?? []));
+      pages = standardPages(words, pictures);
+      price = bookPrice(pages);
+    }
     body = (
       <SubmitChaptersView
-        sub={`We found ${num(found)} chapter${found === 1 ? '' : 's'} in ${title}.`}
+        live={!!liveBook}
+        sub={liveBook ? 'Readers see the change after review.' : `We found ${found} in ${title}.`}
         flags={[
           ...(error ? [{ tone: 'err' as const, text: error }] : []),
-          ...d.flags.map((f) => ({
+          ...(liveBook ? [] : d.flags).map((f) => ({
             tone: f.blocking ? ('warn' as const) : ('info' as const),
             text: f.message,
           })),
         ]}
         chapters={rows}
         totals={{
-          words: `${num(d.words ?? 0)} words`,
-          pages: `${num(d.pages ?? 0)} pages`,
-          price: `${num(price)} credits · ₦${num(creditsToNaira(price))}`,
+          words: `${num(words)} words`,
+          pages: `${num(pages)} pages`,
+          price: book.data?.books?.is_free
+            ? 'Free to read'
+            : `${num(price)} credits · ₦${num(creditsToNaira(price))}`,
         }}
-        onRename={(ord) => setRenaming({ ord, title: rows.find((c) => c.ord === ord)?.title ?? '' })}
-        onMerge={merge}
+        onRename={(at) => setPanel({ mode: 'rename', key: rows[at]!.key })}
+        onMore={(at) => setPanel({ mode: 'more', key: rows[at]!.key })}
         onBack={back}
       />
     );
@@ -157,37 +199,15 @@ export default function SubmitChapters() {
       contentStyle={{ flexGrow: 1 }}
       footer={
         <StepFoot
-          label="Looks right, continue"
+          label={liveBook ? 'Preview the changes' : 'Looks right, continue'}
           onPress={() => void next()}
           loading={busy}
-          disabled={!rows || busy}
+          disabled={!rows || busy || (!!liveBook && !edits.length)}
         />
       }
     >
       {body}
-      <Sheet open={!!renaming} onClose={() => setRenaming(null)} title="Chapter title">
-        {renaming ? (
-          <View style={{ gap: s(16) }}>
-            <Field
-              label="Title"
-              value={renaming.title}
-              onChangeText={(t) => setRenaming({ ...renaming, title: t })}
-              maxLength={200}
-              autoCapitalize="words"
-              autoFocus
-            />
-            <Btn
-              label="Save"
-              block
-              disabled={!renaming.title.trim()}
-              onPress={() => {
-                rename(renaming.ord, renaming.title.trim());
-                setRenaming(null);
-              }}
-            />
-          </View>
-        ) : null}
-      </Sheet>
+      <ChapterSheet chapters={rows ?? []} panel={panel} onPanel={setPanel} onEdit={edit} />
     </Screen>
   );
 }

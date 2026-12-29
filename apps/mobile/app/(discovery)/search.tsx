@@ -345,7 +345,7 @@ export default function Search() {
             kind: 'person',
             id: a.id,
             title: a.name,
-            meta: `${a.books} ${a.books === 1 ? 'book' : 'books'} on Arpedia`,
+            meta: a.books ? `${a.books} ${a.books === 1 ? 'book' : 'books'} on Arpedia` : 'No books yet',
             tone: avatarTone(a.id),
             uri: a.avatar_url ?? undefined,
             action: 'Follow',
@@ -536,7 +536,7 @@ function toSuggestion(x: ServerSuggestion): Suggestion {
         kind: 'person',
         id: x.id,
         title: x.title,
-        sub: `Author · ${x.books} ${x.books === 1 ? 'book' : 'books'}`,
+        sub: x.books ? `Author · ${x.books} ${x.books === 1 ? 'book' : 'books'}` : 'Author · No books yet',
         tone: avatarTone(x.id),
         uri: x.avatar_url ?? undefined,
       };

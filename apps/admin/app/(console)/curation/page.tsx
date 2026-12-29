@@ -40,7 +40,7 @@ export default async function CurationPage({ searchParams }: { searchParams?: Pr
         parts.push(plural(live.length, 'book'));
         break;
       case 'authors':
-        parts.push(plural(live.length, 'author'));
+        parts.push(live.length ? `${plural(live.length, 'pick')} first` : 'no picks', 'then authors with a live book');
         break;
       case 'new_arrivals':
         parts.push(`last 30 days, ${plural(arrivals.count ?? 0, 'book')}`);
