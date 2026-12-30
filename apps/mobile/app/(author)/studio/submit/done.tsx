@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen } from '@arpedia/ui';
-import { creditsToNaira, formatKobo, perReadEarningKobo, REVIEW_COPY_DAYS } from '@arpedia/core';
+import { formatKobo, perReadEarningKobo, REVIEW_COPY_DAYS } from '@arpedia/core';
 import { useTrack } from '../../../../features/11/analytics';
 import { shortDate } from '../../../../features/11/application';
 import { STUDIO_BOOKS } from '../../../../features/11/studio';
@@ -97,7 +97,7 @@ export default function SubmitDone() {
         sub={copy.sub}
         price={{
           k: `${num(d?.words ?? 0)} words → ${num(d?.pages ?? 0)} pages`,
-          v: free ? 'Free to read' : `${num(price)} credits (₦${num(creditsToNaira(price))})`,
+          v: free ? 'Free to read' : `${num(price)} credits`,
         }}
         earn={
           free

@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { creditsNaira, readTimeLong } from '@arpedia/core';
+import { readTimeLong } from '@arpedia/core';
 import { EmptyState, Screen, useTheme } from '@arpedia/ui';
 import { supabase } from '@/lib/supabase';
 import { AboutSkeleton, AboutView, BackHero, type Fact } from '../../../features/03/AboutViews';
@@ -53,7 +53,7 @@ function facts(d: AboutData): Fact[] {
     d.words && d.pages ? { k: 'Length', v: `${n(d.words)} words · ${n(d.pages)} pages` } : null,
     {
       k: 'Price',
-      v: d.is_free ? 'Free to read' : `${n(d.price)} credits (₦${n(creditsNaira(d.price))}) · first 10% free`,
+      v: d.is_free ? 'Free to read' : `${n(d.price)} credits · first 10% free`,
     },
     d.chapters > 0
       ? { k: 'Chapters', v: `${d.chapters}${d.read_minutes > 0 ? ` · ${readTimeLong(d.read_minutes)}` : ''}` }

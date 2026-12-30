@@ -3,7 +3,7 @@ import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { EmptyState, Screen, Skeleton, useTheme, useToast } from '@arpedia/ui';
-import { creditsToNaira, formatKobo, perReadEarningKobo } from '@arpedia/core';
+import { formatKobo, perReadEarningKobo } from '@arpedia/core';
 import { isNetworkError, useSession } from '../../../../features/01/session';
 import { useTrack } from '../../../../features/11/analytics';
 import { STUDIO_BOOKS } from '../../../../features/11/studio';
@@ -175,7 +175,7 @@ function model(d: RevisionStatus, free: boolean) {
     ],
     price: {
       k: `${num(d.words ?? 0)} words → ${num(d.pages ?? 0)} pages`,
-      v: free ? 'Free to read' : `${num(price)} credits (₦${num(creditsToNaira(price))})`,
+      v: free ? 'Free to read' : `${num(price)} credits`,
     },
     earn: free ? '₦0' : formatKobo(perReadEarningKobo(price)),
     blockers: blocking.length

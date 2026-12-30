@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { ConvertStage } from '@arpedia/convert';
-import { creditsToNaira, formatNaira, lastVerifyStepAt, verifyStepsDone } from '@arpedia/core';
+import { lastVerifyStepAt, verifyStepsDone } from '@arpedia/core';
 import { Screen } from '@arpedia/ui';
 import { isNetworkError } from '../../../../features/01/session';
 import { useTrack } from '../../../../features/11/analytics';
@@ -153,11 +153,11 @@ const steps = (at: number) =>
 
 const num = (n: number) => n.toLocaleString('en-NG');
 
-/** "About 62,500 words · 250 pages. Readers pay about 90 credits (₦1,800)." The Worker has the final say. */
+/** "About 62,500 words · 250 pages. Readers pay about 90 credits." The Worker has the final say. */
 const hintLine = (out: ConvertOutcome) =>
   out.converted
     ? `About ${num(out.hints.words)} words · ${num(Math.ceil(out.hints.pages))} pages. Readers pay about ` +
-      `${num(out.hints.price)} credits (${formatNaira(creditsToNaira(out.hints.price))}). We’re checking the numbers now.`
+      `${num(out.hints.price)} credits. We’re checking the numbers now.`
     : null;
 
 function model(

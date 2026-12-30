@@ -761,7 +761,7 @@ export function SubmitPreviewView({
   readiness: number;
   readinessLabel: string;
   checklist: { k: string; v: string }[];
-  /** "62,400 words → 250 pages", "90 credits (₦1,800)" */
+  /** "62,400 words → 250 pages", "90 credits" */
   price: { k: string; v: string };
   /** "₦200" */
   earn: string;

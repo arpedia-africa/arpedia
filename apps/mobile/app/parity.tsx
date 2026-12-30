@@ -793,7 +793,7 @@ function Flow11({ page }: { page: Page }) {
               { key: '6', title: 'A Debt Remembered', words: 180 },
             ]}
             note="Showing 7 of 22. Scroll to see all chapters."
-            totals={{ words: '62,400 words', pages: '250 pages', price: '125 credits · ₦375' }}
+            totals={{ words: '62,400 words', pages: '250 pages', price: '90 credits' }}
             onRename={noop}
             onMore={noop}
             onBack={noop}
@@ -838,8 +838,8 @@ function Flow11({ page }: { page: Page }) {
               { k: 'Cover', v: 'Good size' },
               { k: 'Chapter 4 title', v: 'Still to add' },
             ]}
-            price={{ k: '62,400 words → 250 pages', v: '125 credits (₦375)' }}
-            earn="₦200"
+            price={{ k: '62,400 words → 250 pages', v: '90 credits' }}
+            earn="₦1,000"
             agreed={false}
             onAgree={noop}
             onBack={noop}
@@ -853,8 +853,8 @@ function Flow11({ page }: { page: Page }) {
           <SubmitDoneView
             title="Market Day in Onitsha is in!"
             sub="Our team will review it within 3 days. Most reviews take 5 minutes."
-            price={{ k: '62,400 words → 250 pages', v: '125 credits (₦375)' }}
-            earn="₦1.60 a credit · ₦200 a full read"
+            price={{ k: '62,400 words → 250 pages', v: '90 credits' }}
+            earn="₦11.11 a credit · ₦1,000 a full read"
             submittedOn="12 November"
             onClose={noop}
           />
@@ -967,7 +967,7 @@ function Flow03({ page }: { page: Page }) {
               { k: 'Genre', v: 'Christian & Faith', onPress: noop },
               { k: 'Purchases', v: '4,605', num: true },
               { k: 'Length', v: '62,400 words · 250 pages' },
-              { k: 'Price', v: '125 credits (₦375) · half a credit a page' },
+              { k: 'Price', v: '90 credits · first 10% free' },
               { k: 'Chapters', v: '14 · about 4 h 30 min' },
               { k: 'Size', v: '1.4 MB' },
             ]}
