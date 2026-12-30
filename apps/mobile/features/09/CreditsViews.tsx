@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { BOOK_CREDITS, formatNaira, ledgerDate, ledgerDay } from '@arpedia/core';
+import { BOOK_CREDITS, ledgerDate, ledgerDay } from '@arpedia/core';
 import {
   Btn,
   Callout,
@@ -217,7 +217,7 @@ export function TopUpSection({
   if (mode !== 'plan' || !pick) {
     return (
       <Section>
-        <Head title="Top up" note="₦20 a credit · for subscribers" />
+        <Head title="Top up" note="For subscribers" />
         <Inset>
           <Callout tone="quiet">
             {mode === 'paused'
@@ -232,7 +232,7 @@ export function TopUpSection({
   const cap = plan ? plan.total_credits : null;
   return (
     <Section>
-      <Head title="Top up" note="₦20 a credit · for subscribers" />
+      <Head title="Top up" note="For subscribers" />
       <Inset>
         <View accessibilityRole="radiogroup" style={{ gap: s(10) }}>
           {packs.map((p) => (
@@ -335,11 +335,7 @@ export function BuySection({
           trail={trail('All at once or as you read')}
         />
         <Cell title="Messages to authors" sub="Replies are free" trail={trail(`${messageCost} each`, true)} />
-        <Cell
-          title="Tips"
-          sub="About ₦11 of each credit reaches the author"
-          trail={trail(`From ${tipFrom}`, true)}
-        />
+        <Cell title="Tips" sub="Say thanks to an author you enjoy" trail={trail(`From ${tipFrom}`, true)} />
         <Cell title="Gifts" sub="A book for a friend" trail={trail('Book price')} />
       </Group>
     </Section>

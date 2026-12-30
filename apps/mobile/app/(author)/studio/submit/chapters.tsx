@@ -3,14 +3,7 @@ import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { EmptyState, Screen, Skeleton, useTheme, useToast } from '@arpedia/ui';
-import {
-  arrangeChapters,
-  bookPrice,
-  creditsToNaira,
-  replayEdits,
-  standardPages,
-  type ChapterEdit,
-} from '@arpedia/core';
+import { arrangeChapters, bookPrice, replayEdits, standardPages, type ChapterEdit } from '@arpedia/core';
 import { isNetworkError, useSession } from '../../../../features/01/session';
 import { useTrack } from '../../../../features/11/analytics';
 import { STUDIO_BOOKS } from '../../../../features/11/studio';
@@ -182,9 +175,7 @@ export default function SubmitChapters() {
         totals={{
           words: `${num(words)} words`,
           pages: `${num(pages)} pages`,
-          price: book.data?.books?.is_free
-            ? 'Free to read'
-            : `${num(price)} credits · ₦${num(creditsToNaira(price))}`,
+          price: book.data?.books?.is_free ? 'Free to read' : `${num(price)} credits`,
         }}
         onRename={(at) => setPanel({ mode: 'rename', key: rows[at]!.key })}
         onMore={(at) => setPanel({ mode: 'more', key: rows[at]!.key })}

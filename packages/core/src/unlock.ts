@@ -1,6 +1,6 @@
 // Book page and unlock maths (docs/prd/03-book-page-unlock.md). The app shows these numbers before
 // any tap that spends; the server (Postgres RPCs) recomputes and checks every one of them.
-import { AUTHOR_RATE, CREDIT_NAIRA } from './pricing';
+import { AUTHOR_RATE } from './pricing';
 
 /** Reading speed for "about N hr read" (rule 2). */
 export const WORDS_PER_MINUTE = 230;
@@ -125,9 +125,6 @@ export function spendSheet(need: number, balance: number, plan: PlanState): Spen
 
 /** Naira an author receives for a tip, shown live on the tip sheet (rule 36). */
 export const tipNaira = (credits: number) => Math.round(credits * AUTHOR_RATE * 100) / 100;
-
-/** Naira value of credits, e.g. "90 credits (₦1,800)". */
-export const creditsNaira = (credits: number) => credits * CREDIT_NAIRA;
 
 /** How many books at this price a plan's credits cover, rounded down (rule 31). */
 export const booksCovered = (planCredits: number, price: number) =>
