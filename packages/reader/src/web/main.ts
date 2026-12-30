@@ -28,6 +28,7 @@ import {
   type WebToNative,
 } from '../protocol';
 import type { Rect } from '../placement';
+import { makePictures } from './pictures';
 import { bookCss, UI_FONT } from './styles';
 import { HANDLE_ROOM, holdAndDraw, type Drawer } from './draw';
 
@@ -59,6 +60,7 @@ interface FoliateView extends HTMLElement {
 interface Section {
   id: string;
   linear?: string;
+  load: () => Promise<string>;
   unload?: () => void;
   createDocument?: () => Promise<Document>;
 }
@@ -120,11 +122,18 @@ function scrub(text: string, path: string): string {
     .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi, '');
 }
 
+const pictures = makePictures(requestFile);
+/** The chapter file foliate is about to show. Search reads chapters too, and needs no pictures. */
+let showing: string | null = null;
+
 const loader = {
   loadText: async (path: string) => {
     if (OPTIONAL.test(path)) return null;
+    const show = path === showing;
     const bytes = await requestFile(path);
-    return bytes ? scrub(decoder.decode(bytes), path) : null;
+    if (!bytes) return null;
+    const text = scrub(decoder.decode(bytes), path);
+    return show ? pictures.place(text, path) : text;
   },
   loadBlob: async (path: string) => {
     const bytes = await requestFile(path);
@@ -951,6 +960,8 @@ function mount(): FoliateView {
     currentIndex = index;
     applyGates();
     decorate(doc, index);
+    // A late picture moves the text below it: the markers beside it follow.
+    pictures.fill(doc, () => requestAnimationFrame(drawMarkers));
   });
   v.addEventListener('create-overlay', () => {
     drawHighlights();
@@ -1018,6 +1029,19 @@ async function open(p: Extract<NativeToWeb, { type: 'open' }>['payload']) {
   try {
     const epub = new EPUB(loader);
     book = (await epub.init()) as Book;
+    for (const s of book.sections) {
+      const { id, load, unload } = s;
+      s.load = () => {
+        showing = id;
+        const src = load(); // reads `showing` before its first wait
+        showing = null;
+        return src;
+      };
+      s.unload = () => {
+        pictures.release(id);
+        unload?.();
+      };
+    }
   } catch (e) {
     post({ type: 'error', payload: { code: 'parse_failed', detail: String(e) } });
     return;
@@ -1237,6 +1261,9 @@ window.addEventListener('error', (e) =>
   get page() {
     const r = view?.renderer;
     return r ? { page: r.page, pages: r.pages, atEnd: r.atEnd, index: currentIndex } : null;
+  },
+  get doc() {
+    return view?.renderer.getContents()[0]?.doc;
   },
 };
 post({ type: 'ready', payload: { bundle_version: __BUNDLE_VERSION__ } });

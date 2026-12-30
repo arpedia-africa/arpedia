@@ -451,6 +451,17 @@ export default function ReaderScreen() {
         </View>
       );
     }
+    if (r.phase === 'slow') {
+      return (
+        <View style={{ flex: 1, justifyContent: 'center', backgroundColor: ink.page }}>
+          <EmptyState
+            title="This is taking too long"
+            body="Your connection is slow right now. Try again in a moment."
+            action={{ label: 'Try again', onPress: r.retry }}
+          />
+        </View>
+      );
+    }
     if (r.phase === 'expired') {
       // Rule 71: the download's 7 days ran out; the free preview still opens.
       return (

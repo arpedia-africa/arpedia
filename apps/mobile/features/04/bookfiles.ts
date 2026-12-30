@@ -3,10 +3,18 @@
 // licence clock. `read` answers the reader bundle's resource requests with decrypted bytes.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
-import { chapterAad, licenseValid, openFile, type ChapterAccess } from '@arpedia/core';
+import { chapterAad, KeyRing, licenseValid, openFile, type ChapterAccess } from '@arpedia/core';
 import { forgetReaderKeys, openLocal, sealLocal, unsealKey } from './crypto';
 import { clearPendingCharges } from './state';
-import { deviceId, fetchDownload, fetchKeys, fetchLinks, WorkerError, type KeysResponse } from './worker';
+import {
+  deviceId,
+  fetchDownload,
+  fetchKeys,
+  fetchLinks,
+  within,
+  WorkerError,
+  type KeysResponse,
+} from './worker';
 
 export interface ManifestChapter {
   chapter_uid: string;
@@ -37,6 +45,11 @@ const FREE = 'free';
 const PACKAGE = ['META-INF/container.xml', 'content.opf', 'nav.xhtml', 'style.css'];
 /** Files being fetched now, by where they are kept: a prefetch and the reader share one request. */
 const fetching = new Map<string, Promise<Uint8Array | null>>();
+/** One file while the reader waits for it, and in a download, where nobody is looking at it. */
+const FILE_MS = 45_000;
+const DOWNLOAD_FILE_MS = 180_000;
+/** Links and keys asked for when Read was tapped are the opening's own for this long. */
+const OPENING_MS = 30_000;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
@@ -47,11 +60,21 @@ interface StoredKeys {
   device_received_at: number;
 }
 
+/** One question to the server for links and keys, and the three moments its answer is useful. */
+interface Asked {
+  /** The files can be fetched. */
+  links: Promise<void>;
+  /** The keys of the chapters asked for first are here: the book can open. */
+  first: Promise<void>;
+  /** Every key is here and kept on the phone. */
+  all: Promise<void>;
+}
+
 export class BookFiles {
   private dir: Directory;
   private urls = new Map<string, string>();
   private urlsUntil = 0;
-  private keys = new Map<string, Uint8Array>();
+  private keys = new KeyRing(unsealKey);
   private licence: Omit<StoredKeys, 'keys'> | null = null;
   /** Files already fetched again this session (rule 19 allows one re-download each). */
   private refetched = new Set<string>();
@@ -77,39 +100,72 @@ export class BookFiles {
    * reading now, which a device past the download limit may still do (flow 10 rule 31).
    */
   refreshLinks(online = true): Promise<void> {
-    if (!online) return this.fetchBundle(false);
-    this.linking ??= this.fetchBundle(true).finally(() => (this.linking = null));
-    return this.linking;
+    return (online ? this.linkOnline() : this.fetchBundle(false)).all;
   }
-  private linking: Promise<void> | null = null;
+  private linking: Asked | null = null;
+  private linkOnline(first?: string[]): Asked {
+    if (this.linking) return this.linking;
+    const asked = this.fetchBundle(true, first);
+    this.linking = asked;
+    const done = () => {
+      if (this.linking === asked) this.linking = null;
+    };
+    asked.all.then(done, done);
+    return asked;
+  }
+
+  /**
+   * Opening the book: links and keys, the keys of the `first` chapters before the others. Asked for
+   * when Read is tapped and again by the reader, which then shares that answer.
+   */
+  open(first: string[]): Asked {
+    if (this.opening && Date.now() - this.opening.at < OPENING_MS) return this.opening.asked;
+    const asked = this.linkOnline(first);
+    const opening = { at: Date.now(), asked };
+    this.opening = opening;
+    // A failure isn't shared: Try again asks again.
+    asked.all.catch(() => {
+      if (this.opening === opening) this.opening = null;
+    });
+    return asked;
+  }
+  private opening: { at: number; asked: Asked } | null = null;
+
   /** After an unlock: never the answer to a question asked before it. */
   async freshLinks(): Promise<void> {
-    await this.linking?.catch(() => undefined);
+    await this.linking?.all.catch(() => undefined);
     return this.refreshLinks();
   }
-  /** Counts key changes, so an answer that was asked for earlier can't undo a later one. */
-  private step = 0;
-  private added = new Map<string, number>();
-  private forgotten = new Map<string, number>();
 
-  private async fetchBundle(online: boolean): Promise<void> {
-    const asked = ++this.step;
-    const device_id = await deviceId();
-    const r = await fetchDownload({
-      book_id: this.bookId,
-      revision_id: this.revisionId,
-      device_id,
-      scope: this.owns ? 'whole' : 'owned',
-      online,
-    });
-    this.urls = new Map(r.files.map((f) => [f.path, f.url]));
-    this.urlsUntil = Date.parse(r.expires_at) - 30_000;
-    await this.storeKeys(r, asked);
+  private fetchBundle(online: boolean, first?: string[]): Asked {
+    const asked = this.keys.ask();
+    const answer = (async () => {
+      const device_id = await deviceId();
+      const r = await fetchDownload({
+        book_id: this.bookId,
+        revision_id: this.revisionId,
+        device_id,
+        scope: this.owns ? 'whole' : 'owned',
+        online,
+      });
+      this.urls = new Map(r.files.map((f) => [f.path, f.url]));
+      this.urlsUntil = Date.parse(r.expires_at) - 30_000;
+      return r;
+    })();
+    const stored = answer.then((r) => this.storeKeys(r, asked, false, first));
+    const out: Asked = {
+      links: answer.then(() => undefined),
+      first: stored.then(() => undefined),
+      all: stored.then((s) => s.kept),
+    };
+    // Each moment is awaited by whoever needs it; the others may fail unheard.
+    for (const p of Object.values(out)) p.catch(() => undefined);
+    return out;
   }
 
   /** Keys for chapters the reader just became entitled to (after an unlock). */
   async refreshKeys(chapterUids?: string[], online = true): Promise<void> {
-    const asked = ++this.step;
+    const asked = this.keys.ask();
     const device_id = await deviceId();
     const r = await fetchKeys({
       book_id: this.bookId,
@@ -118,37 +174,40 @@ export class BookFiles {
       chapter_uids: chapterUids,
       online,
     });
-    await this.storeKeys(r, asked, !!chapterUids);
+    await (
+      await this.storeKeys(r, asked, !!chapterUids)
+    ).kept;
   }
 
-  private async storeKeys(r: KeysResponse, asked: number, merge = false) {
+  /** Resolves with the `first` keys in place; `kept` once every key is here and on the phone. */
+  private async storeKeys(r: KeysResponse, asked: number, merge = false, first?: string[]) {
     const now = Date.now();
-    const got = await Promise.all(
-      r.keys.map(async (k) => [k.chapter_uid ?? FREE, await unsealKey(k.key)] as const),
+    const { rest } = await this.keys.put(
+      r.keys.map((k) => ({ id: k.chapter_uid ?? FREE, key: k.key })),
+      asked,
+      { merge, first: first && [FREE, ...first] },
     );
-    const next = new Map([...this.keys].filter(([id]) => merge || (this.added.get(id) ?? 0) > asked));
-    for (const [id, key] of got) {
-      if ((this.forgotten.get(id) ?? 0) > asked) continue;
-      next.set(id, key);
-      if (merge) this.added.set(id, ++this.step);
-    }
-    this.keys = next;
     // Server time at issue, measured forward with the device clock from when it arrived (rule 71).
     this.licence = {
       issued_at: Date.parse(r.licence.issued_at),
       valid_until: Date.parse(r.licence.valid_until),
       device_received_at: now,
     };
-    await this.persist();
-    await this.seeClock(now);
+    const kept = rest.then(async () => {
+      await this.persist();
+      await this.seeClock(now);
+    });
+    kept.catch(() => undefined);
+    return { kept };
   }
 
   /** The key bundle on disk, sealed under the local master key (rule 4). */
   private async persist() {
-    if (!this.licence) return;
+    // A set still being unsealed is kept when its last key is in, never half.
+    if (!this.licence || !this.keys.whole) return;
     const stored: StoredKeys = {
       ...this.licence,
-      keys: Object.fromEntries([...this.keys].map(([k, v]) => [k, btoa(String.fromCharCode(...v))])),
+      keys: Object.fromEntries(this.keys.entries().map(([k, v]) => [k, btoa(String.fromCharCode(...v))])),
     };
     this.dir.create({ intermediates: true, idempotent: true });
     await this.keysFile().write(await sealLocal(enc.encode(JSON.stringify(stored)), this.label()));
@@ -164,7 +223,8 @@ export class BookFiles {
     if (!f.exists) return false;
     try {
       const s = JSON.parse(dec.decode(await openLocal(await f.bytes(), this.label()))) as StoredKeys;
-      this.keys = new Map(
+      if (this.licence) return true; // the server answered meanwhile: its keys are newer
+      this.keys.load(
         Object.entries(s.keys).map(([k, v]) => [k, Uint8Array.from(atob(v), (c) => c.charCodeAt(0))]),
       );
       this.licence = {
@@ -201,36 +261,42 @@ export class BookFiles {
   }
   /** Undo (rule 59): the chapter's key leaves memory and the sealed bundle on disk. */
   async forgetKey(chapterUid: string) {
-    this.forgotten.set(chapterUid, ++this.step);
-    this.added.delete(chapterUid);
-    if (!this.keys.delete(chapterUid)) return;
+    if (!this.keys.forget(chapterUid)) return;
     await this.persist().catch(() => undefined);
   }
 
   /** The sealed bytes of a file: from disk, else fetched once and kept (ciphertext only). */
-  private sealed(path: string): Promise<Uint8Array | null> {
+  private sealed(path: string, ms = FILE_MS): Promise<Uint8Array | null> {
     const f = this.file(path);
     const busy = fetching.get(f.uri);
     if (busy) return busy;
     if (f.exists) return f.bytes();
-    const p = this.fetchSealed(path, f).finally(() => fetching.delete(f.uri));
+    const p = this.fetchSealed(path, f, ms).finally(() => fetching.delete(f.uri));
     fetching.set(f.uri, p);
     return p;
   }
 
-  private async fetchSealed(path: string, f: File): Promise<Uint8Array | null> {
-    if (!this.urls.has(path) || Date.now() > this.urlsUntil) await this.refreshLinks();
+  private async fetchSealed(path: string, f: File, ms: number): Promise<Uint8Array | null> {
+    // Only the links matter here: the keys that come with them are still being unsealed.
+    if (!this.urls.has(path) || Date.now() > this.urlsUntil) await this.linkOnline().links;
     const url = this.urls.get(path);
     if (!url) return null;
-    let res: Response;
-    try {
-      res = await fetch(url);
-    } catch {
-      throw new WorkerError('offline', 0);
-    }
-    if (res.status === 404) return null;
-    if (!res.ok) throw new WorkerError('download_failed', res.status);
-    const bytes = new Uint8Array(await res.arrayBuffer());
+    const bytes = await within(ms, async (signal) => {
+      let res: Response;
+      try {
+        res = await fetch(url, { signal });
+      } catch {
+        throw new WorkerError('offline', 0);
+      }
+      if (res.status === 404) return null;
+      if (!res.ok) throw new WorkerError('download_failed', res.status);
+      try {
+        return new Uint8Array(await res.arrayBuffer());
+      } catch {
+        throw new WorkerError('offline', 0);
+      }
+    });
+    if (!bytes) return null;
     new Directory(this.dir, 'f', ...path.split('/').slice(0, -1)).create({
       intermediates: true,
       idempotent: true,
@@ -274,6 +340,21 @@ export class BookFiles {
   }
 
   /**
+   * The opening chapter's file, before the manifest is here to name it (sealBook writes `c{ord}.full`
+   * and `c{ord}.free`): the links say which exist. Call once the links are in.
+   */
+  async warmOpening(ords: number[], access: Record<number, ChapterAccess>) {
+    await Promise.all(
+      ords.map(async (ord) => {
+        const [full, free] = [`c${ord}.full.xhtml`, `c${ord}.free.xhtml`];
+        const a = access[ord];
+        const file = a === 'unlocked' || (a === 'open' && !this.urls.has(free)) ? full : free;
+        if (this.urls.has(file)) await this.sealed(file).catch(() => null);
+      }),
+    );
+  }
+
+  /**
    * Before the reader opens the book (its page, Continue reading): the first files it will need, as
    * ciphertext. No keys, no licence, no device slot, and it counts as nothing: only links are asked for.
    */
@@ -296,6 +377,10 @@ export class BookFiles {
    * A missing or undecryptable file is fetched again once with fresh links (rule 19).
    */
   async read(path: string, access: Record<string, ChapterAccess>): Promise<Uint8Array | null> {
+    // Its key may still be on the way (the opening chapter's comes first).
+    const of = /^(?:img\/)?c(\d+)[.-]/.exec(path);
+    const uid = of && this.manifest?.chapters.find((x) => x.ord === Number(of[1]))?.chapter_uid;
+    if (uid) await this.keys.settled(uid);
     let failed: unknown = null;
     try {
       const bytes = await this.readOnce(path, access);
@@ -373,7 +458,7 @@ export class BookFiles {
     const paths = [...this.urls.keys()];
     let done = 0;
     for (const p of paths) {
-      await this.sealed(p);
+      await this.sealed(p, DOWNLOAD_FILE_MS);
       onProgress?.(++done, paths.length);
     }
   }

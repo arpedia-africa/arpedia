@@ -16,7 +16,31 @@ export class WorkerError extends Error {
   }
 }
 
-async function call<T>(path: string, body: unknown): Promise<T> {
+/** No answer, or none in time: the phone's own copy is used if there is one, else Try again. */
+export const unreachable = (e: unknown) =>
+  e instanceof WorkerError && (e.code === 'offline' || e.code === 'slow' || e.code === 'maintenance');
+
+/** Runs `go` for at most `ms`, then stops it: a weak connection never leaves the book opening forever. */
+export async function within<T>(ms: number, go: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const stop = new AbortController();
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, no) => {
+    t = setTimeout(() => {
+      no(new WorkerError('slow', 0));
+      stop.abort();
+    }, ms);
+  });
+  try {
+    return await Promise.race([go(stop.signal), late]);
+  } finally {
+    clearTimeout(t);
+  }
+}
+const CALL_MS = 20_000;
+
+const call = <T>(path: string, body: unknown) => within(CALL_MS, (signal) => ask<T>(path, body, signal));
+
+async function ask<T>(path: string, body: unknown, signal: AbortSignal): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new WorkerError('signed_out', 401);
@@ -26,6 +50,7 @@ async function call<T>(path: string, body: unknown): Promise<T> {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify(body),
+      signal,
     });
   } catch {
     throw new WorkerError('offline', 0);
