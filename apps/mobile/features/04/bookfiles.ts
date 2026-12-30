@@ -48,6 +48,8 @@ const fetching = new Map<string, Promise<Uint8Array | null>>();
 /** One file while the reader waits for it, and in a download, where nobody is looking at it. */
 const FILE_MS = 45_000;
 const DOWNLOAD_FILE_MS = 180_000;
+/** Pictures hold up no text and share the connection with each other, so they get the longer time. */
+const waitFor = (path: string) => (path.startsWith('img/') ? DOWNLOAD_FILE_MS : FILE_MS);
 /** Links and keys asked for when Read was tapped are the opening's own for this long. */
 const OPENING_MS = 30_000;
 const enc = new TextEncoder();
@@ -266,7 +268,7 @@ export class BookFiles {
   }
 
   /** The sealed bytes of a file: from disk, else fetched once and kept (ciphertext only). */
-  private sealed(path: string, ms = FILE_MS): Promise<Uint8Array | null> {
+  private sealed(path: string, ms = waitFor(path)): Promise<Uint8Array | null> {
     const f = this.file(path);
     const busy = fetching.get(f.uri);
     if (busy) return busy;

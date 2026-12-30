@@ -83,4 +83,18 @@ describe('KeyRing', () => {
     await second;
     expect(r.entries().map(([id]) => id)).toEqual(['free', 'c2', 'c3']);
   });
+
+  it('an unlock landing while the first keys are being unsealed waits for its turn', async () => {
+    const { r, release } = ring(['c1', 'c2']);
+    const opening = r.put(sealed('free', 'c1', 'c2'), r.ask(), { first: ['free', 'c1'] });
+    const unlock = r.put(sealed('c3'), r.ask(), { merge: true });
+    let early = false;
+    void unlock.then(() => (early = r.has('c2') === false || !r.whole));
+    release();
+    await opening;
+    expect(r.has('c2')).toBe(true);
+    await unlock;
+    expect([early, r.whole]).toEqual([false, true]);
+    expect(r.entries().map(([id]) => id)).toEqual(['free', 'c1', 'c2', 'c3']);
+  });
 });

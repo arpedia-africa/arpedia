@@ -12,6 +12,8 @@ export class KeyRing {
   private keys = new Map<string, Uint8Array>();
   private coming = new Set<string>();
   private rest: Promise<void> = Promise.resolve();
+  /** Answers are taken in one at a time, each whole before the next. */
+  private turn: Promise<void> = Promise.resolve();
   /** Counts key changes, so an answer that was asked for earlier can't undo a later one. */
   private step = 0;
   private added = new Map<string, number>();
@@ -29,12 +31,21 @@ export class KeyRing {
    * `merge` adds to what is held (after an unlock); otherwise the answer replaces it, except for
    * keys added since it was asked for.
    */
-  async put(
+  put(
     sealed: Sealed[],
     asked: number,
-    { merge = false, first }: { merge?: boolean; first?: string[] } = {},
+    how: { merge?: boolean; first?: string[] } = {},
   ): Promise<{ rest: Promise<void> }> {
-    await this.rest.catch(() => undefined); // one answer at a time
+    const mine = this.turn.then(() => this.takeIn(sealed, asked, how));
+    this.turn = mine.then((x) => x.rest).catch(() => undefined);
+    return mine;
+  }
+
+  private async takeIn(
+    sealed: Sealed[],
+    asked: number,
+    { merge = false, first }: { merge?: boolean; first?: string[] },
+  ): Promise<{ rest: Promise<void> }> {
     const now = first ? sealed.filter((k) => first.includes(k.id)) : sealed;
     const later = first ? sealed.filter((k) => !first.includes(k.id)) : [];
     const open = (list: Sealed[]) =>

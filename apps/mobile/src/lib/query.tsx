@@ -40,7 +40,8 @@ supabase.auth.onAuthStateChange((event, session) => {
 
 /** Who is signed in, without waiting: `getSession` first renews a session that ran out, over the network. */
 export async function currentUserId(): Promise<string | null> {
-  if (cachedUserId !== undefined) return cachedUserId;
+  // A null may be a session that couldn't be renewed offline: ask again.
+  if (cachedUserId) return cachedUserId;
   return (await supabase.auth.getSession()).data.session?.user.id ?? null;
 }
 
