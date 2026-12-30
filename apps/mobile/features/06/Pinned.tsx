@@ -4,6 +4,8 @@ import { Btn, Press, Sheet, Text, useTheme } from '@arpedia/ui';
 import { ComPin } from './ChatViews';
 import type { PinnedMessage } from './chat';
 
+const HIDDEN = 'A message you blocked or reported';
+
 /**
  * What a group's owner or moderators pinned (flow 06 rule 24): the newest in the bar under the
  * header. A tap goes to the message; when there are several, or it is older than the messages on
@@ -30,7 +32,7 @@ export function PinnedBar({
   return (
     <>
       <ComPin
-        title={(first.body ?? '').replace(/\s+/g, ' ')}
+        title={(first.body ?? HIDDEN).replace(/\s+/g, ' ')}
         note={many ? `${pins.length} pinned messages` : `Pinned · ${first.sender_name}`}
         onPress={() => {
           if (many || !onJump(first.id)) setOpen(true);
@@ -55,14 +57,14 @@ export function PinnedBar({
                 }}
                 pressScale={1}
                 accessibilityRole="button"
-                accessibilityLabel={`${p.sender_name}: ${p.body ?? ''}`}
+                accessibilityLabel={`${p.sender_name}: ${p.body ?? HIDDEN}`}
                 style={{ flex: 1, minWidth: 0, minHeight: s(44), gap: s(2) }}
               >
                 <Text size={13} weight={700} color="ink2" ellipsis>
                   {p.sender_name}
                 </Text>
                 <Text size={15} style={{ lineHeight: s(15) * 1.45 }}>
-                  {p.body ?? ''}
+                  {p.body ?? HIDDEN}
                 </Text>
               </Press>
               {onUnpin ? (

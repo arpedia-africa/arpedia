@@ -48,6 +48,28 @@ begin
   return jsonb_build_object('group_id', x.group_id, 'message_id', x.id, 'state', 'deleted');
 end $$;
 
+create or replace function public.pin_message(p_group uuid, p_message uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not (public.is_group_mod(p_group) or public.is_community_staff()) then
+    raise exception 'not_allowed' using errcode = 'insufficient_privilege';
+  end if;
+  if not exists (select 1 from public.messages where id = p_message and group_id = p_group and state = 'visible') then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
+  perform 1 from public.groups where id = p_group for update;
+  -- Hidden or removed by moderation since: nobody sees these pins, so they don't use up the three.
+  delete from public.message_pins p using public.messages x
+   where p.group_id = p_group and x.id = p.message_id and x.state <> 'visible';
+  if exists (select 1 from public.message_pins where group_id = p_group and message_id = p_message) then
+    return;
+  end if;
+  if (select count(*) from public.message_pins where group_id = p_group) >= 3 then
+    raise exception 'pin_limit' using errcode = '23514';
+  end if;
+  insert into public.message_pins (group_id, message_id, pinned_by) values (p_group, p_message, auth.uid());
+end $$;
+
 create or replace function public.get_group(p_group uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -89,11 +111,17 @@ begin
     'pins', coalesce((select jsonb_agg(p.message_id order by p.pinned_at desc)
                       from public.message_pins p where p.group_id = g.id), '[]'::jsonb),
     -- The words too: a pinned message is often older than the page of messages the app has loaded.
-    'pinned', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'body', coalesce(x.body, x.quote ->> 'text'),
+    -- A pin you hid for yourself (you blocked the sender or reported it) is left out; the owner and
+    -- moderators get it without its words, so they can still unpin it.
+    'pinned', coalesce((select jsonb_agg(jsonb_build_object('id', x.id,
+                                'body', case when not h.hidden then coalesce(x.body, x.quote ->> 'text') end,
                                 'sender_name', public.sender_name(x.sender_id)) order by p.pinned_at desc)
-                        from public.message_pins p join public.messages x on x.id = p.message_id
-                        where p.group_id = g.id and x.state = 'visible' and not public.has_blocked(uid, x.sender_id)
-                          and not exists (select 1 from public.reports r where r.reporter_id = uid
-                                            and r.content_type = 'message' and r.content_id = x.id)), '[]'::jsonb)
+                        from public.message_pins p
+                        join public.messages x on x.id = p.message_id
+                        cross join lateral (select public.has_blocked(uid, x.sender_id)
+                            or exists (select 1 from public.reports r where r.reporter_id = uid
+                                         and r.content_type = 'message' and r.content_id = x.id) as hidden) h
+                        where p.group_id = g.id and x.state = 'visible'
+                          and (not h.hidden or public.is_group_mod(g.id))), '[]'::jsonb)
   );
 end $$;

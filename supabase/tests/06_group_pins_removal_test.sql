@@ -2,7 +2,7 @@
 -- everyone in the group gets the pinned words.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(24);
 
 -- Ola owns the club, Mo moderates, Remi and Bisi are members, Zed runs another club.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -86,5 +86,25 @@ select is((select body from public.message_retained where message_id = '61000000
   'Buy my phones', 'the text is kept for moderators');
 select is((select state::text from public.messages where id = '61000000-0000-4000-b000-000000000004'), 'visible',
   'the private message is untouched');
+
+-- ─── Pins nobody can see never use up the three ─────────────────────────────
+insert into public.messages (id, group_id, sender_id, client_id, body)
+select ('61000000-0000-4000-b000-00000000001' || n)::uuid, '61000000-0000-4000-d000-000000000001',
+       '61000000-0000-4000-a000-000000000003', gen_random_uuid(), 'Pin ' || n from generate_series(1, 4) n;
+delete from public.message_pins where group_id = '61000000-0000-4000-d000-000000000001';
+select pg_temp.be(1);
+select public.pin_message('61000000-0000-4000-d000-000000000001', ('61000000-0000-4000-b000-00000000001' || n)::uuid)
+  from generate_series(1, 3) n;
+select throws_ok($$ select public.pin_message('61000000-0000-4000-d000-000000000001', '61000000-0000-4000-b000-000000000014') $$,
+  '23514', 'pin_limit', 'three at most');
+select public._set_content_state('message', '61000000-0000-4000-b000-000000000011', 'removed');
+select lives_ok($$ select public.pin_message('61000000-0000-4000-d000-000000000001', '61000000-0000-4000-b000-000000000014') $$,
+  'one that staff removed makes room');
+select public.block_user('61000000-0000-4000-a000-000000000003');
+select is((select jsonb_agg(p -> 'body') from jsonb_array_elements(
+    public.get_group('61000000-0000-4000-d000-000000000001') -> 'pinned') p), '[null, null, null]'::jsonb,
+  'the owner still gets pins by someone they blocked, without the words');
+select lives_ok($$ select public.unpin_message('61000000-0000-4000-d000-000000000001', '61000000-0000-4000-b000-000000000012') $$,
+  'and can unpin them');
 select * from finish();
 rollback;

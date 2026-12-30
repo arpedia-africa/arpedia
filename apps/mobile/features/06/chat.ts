@@ -51,6 +51,7 @@ export interface GroupInfo {
 
 export interface PinnedMessage {
   id: string;
+  /** Null for a message the owner or moderator hid for themselves (blocked or reported). */
   body: string | null;
   sender_name: string;
 }
