@@ -70,7 +70,7 @@ A reader can apply to become an author, and an approved author can publish and u
 29. `s-studio-payout` shows bank, masked account number, verified account name, payout day (15th), method, minimum. **Change account** starts verification and pauses payouts to the new account for 48 hours.
 
 **Profile, posts, inbox, club**
-30. `s-studio-profile`: pen name, bio, photo, location, public or private visibility, and a live preview of how readers see the author page.
+30. `s-studio-profile`: pen name, bio, photo, location, public or private visibility, and a live preview of how readers see the author page. The pen name is the author's name everywhere readers see it: cards, book page, reader, library, Home and search. Without one, the profile name is used; with one, the profile name is not searchable.
 31. `s-studio-post`: text post to followers and the author's club; optional link to one of their books. Fan-out and moderation follow flow 8 and flow 6 rules.
 32. `s-studio-inbox`: waiting messages first, oldest first; replying is free for the author (the reader paid 5 credits). Details in flow 8.
 33. `s-studio-community`: real controls for who can post and slow mode (v25 had static rows). Stored on the club row; enforcement in flow 6.
