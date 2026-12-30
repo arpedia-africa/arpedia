@@ -48,7 +48,7 @@ select ok(exists (select 1 from jsonb_array_elements(public.suggest('plainella')
   where x ->> 'type' = 'author' and x ->> 'title' = 'Plainella Writer'), 'an author without a pen name is still found');
 select unalike(public.get_home()::text, '%Qwentina%', 'Home never shows the real name');
 select unalike(public.get_reader_state(pg_temp.id('c', 1))::text, '%Qwentina%', 'nor does the reader');
-select lives_ok($$select public.get_all_set(), public.get_search_home(), public.get_library('all'), public.get_credits_screen()$$,
+select lives_ok($$select public.get_all_set(), public.get_search_home(), public.get_library('reading'), public.get_credits_screen()$$,
   'the other screens still load');
 
 select * from finish();
