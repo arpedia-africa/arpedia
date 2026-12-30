@@ -571,6 +571,21 @@ describe('deliverNotices', () => {
     );
   });
 
+  it('new work: a staff address that fails is tried twice and never repeats the notice', async () => {
+    const { db, calls } = fakeDb();
+    const sendMail = vi.fn(async () => {
+      throw new Error('resend 422');
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const n = { kind: 'application_received', user_id: AUTHOR };
+    expect(await deliverNotices(env, db, [n], sendMail)).toEqual([true]);
+    expect(sendMail).toHaveBeenCalledTimes(2);
+    expect(calls.filter((c) => c.fn === 'enqueue_push')).toHaveLength(2);
+    // Alerts that go by email only still wait for the next try.
+    expect(await deliverNotices(env, db, [{ kind: 'staff_alert', title: 'x' }], sendMail)).toEqual([false]);
+    log.mockRestore();
+  });
+
   it('skips the email when there is no address (erased account) but still counts as delivered', async () => {
     const { db } = fakeDb();
     const sendMail = vi.fn(async () => true);

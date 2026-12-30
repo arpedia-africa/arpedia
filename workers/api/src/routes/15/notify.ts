@@ -640,6 +640,9 @@ async function lookup(db: Db, n: ReturnType<typeof needs>): Promise<Lookup> {
   return l;
 }
 
+/** Long enough for the email service's per-second limit to pass. */
+const RETRY_MS = 1200;
+
 /**
  * Deliver a batch. Returns, per notice, whether everything it planned was handed over (pushes
  * enqueued, emails sent or skipped for a missing address). A failure leaves that notice to retry.
@@ -681,7 +684,15 @@ export async function deliverNotices(
         }
         if (m.key === 'sanction_notice')
           m.vars.appeal_url = await appealLink(env, db, m.user_id, m.appeal_action);
-        await sendMail(env, db, m.key, u.email, { first_name: u.first_name, ...m.vars }, m.user_id);
+        const send = () =>
+          sendMail(env, db, m.key, u.email!, { first_name: u.first_name, ...m.vars }, m.user_id);
+        // New work also went to phones and the bell. One staff address that fails must not send the
+        // whole notice again, to the author and to everyone else: that one is tried twice, then left.
+        if (m.key === 'staff_alert' && p.push.some((x) => x.type === 'staff_alert'))
+          await send()
+            .catch(() => new Promise((r) => setTimeout(r, RETRY_MS)).then(send))
+            .catch((e) => console.error('[notify] staff alert email', n.kind, e));
+        else await send();
       }
       if (n.kind === 'renewal_reminder') await reminderSent(db, n);
       out.push(true);
