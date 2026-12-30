@@ -41,7 +41,7 @@ A reader can meet an author: see their profile, books and posts, follow them, jo
 
 **Author community (`s-author-community`)**
 18. Header on the orange band: name, "Public community · N members", host row with the author, **View profile**. Message line "Messages here are free". Chat works as in flow 6.
-19. Shows the author's pinned post (if any) at the top and the recent messages, never only an empty state. Fixed.
+19. Shows pinned messages (flow 6 rule 26, whoever wrote them) at the top and the recent messages, never only an empty state. Fixed.
 20. A reader joins from the community card, from Discover, or from the profile. Following an author does not join automatically (default). Leaving is in the chat menu.
 21. Who can post is set by the author (default members); the author and up to 5 moderators chosen by the author can pin, delete and mute within the community; staff overrule (flow 6 admin).
 

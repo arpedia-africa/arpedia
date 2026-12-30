@@ -45,6 +45,14 @@ export interface GroupInfo {
   blocked_here: number;
   weekly: { book_id: string; title: string; from: number; to: number; note: string | null } | null;
   pins: string[];
+  /** Newest first, at most 3. */
+  pinned?: PinnedMessage[];
+}
+
+export interface PinnedMessage {
+  id: string;
+  body: string | null;
+  sender_name: string;
 }
 
 export const groupKey = (gid: string) => ['community', 'group', gid] as const;
@@ -256,6 +264,9 @@ export function useChat(
           onErrorRef.current?.(f.error, f.wait_seconds);
           break;
         case 'state':
+          // Taken out of the group: it leaves the pinned bar too.
+          if (qc.getQueryData<GroupInfo>(groupKey(gid))?.pins.includes(f.message_id))
+            void qc.invalidateQueries({ queryKey: groupKey(gid) });
           patchHistory((l) =>
             l.map((m) =>
               m.id === f.message_id
@@ -274,6 +285,7 @@ export function useChat(
           break;
         case 'pins':
           patchHistory((l) => l.map((m) => ({ ...m, pinned: f.pins.includes(m.id) })));
+          void qc.invalidateQueries({ queryKey: groupKey(gid) });
           break;
         case 'pong':
           break;
@@ -429,6 +441,13 @@ export function useChatAction(gid: string) {
         track('report_sent', { content_type: 'message', reason: a.reason, also_block: !!a.also_block });
       else if (a.type === 'block') track('user_blocked');
       else if (a.type === 'unblock') track('user_unblocked', { undo: true });
+      if (a.type === 'pin' || a.type === 'unpin') {
+        // Shows at once, even when the live connection is down.
+        qc.setQueryData<ChatMessage[]>(historyKey(gid), (l) =>
+          l?.map((m) => (m.id === a.message_id ? { ...m, pinned: a.type === 'pin' } : m)),
+        );
+        void qc.invalidateQueries({ queryKey: groupKey(gid) });
+      }
       if (a.type === 'report' || a.type === 'block' || a.type === 'unblock' || a.type === 'delete')
         void qc.invalidateQueries({ queryKey: ['community'] });
     },
