@@ -409,6 +409,18 @@ export function plan(n: Notice, l: Lookup, admin?: string): Plan {
         });
       break;
     }
+    case 'book_edited': {
+      // What staff changed while reviewing (flow 12 rule 35c); "Your book is live" comes on its own.
+      const all = Array.isArray(n.changes) ? n.changes.filter((x) => typeof x === 'string') : [];
+      const more = all.length > 3 ? ` and ${all.length - 3} more` : '';
+      if (all.length)
+        notice(
+          `We made changes to ${book}`,
+          `Before publishing: ${all.slice(0, 3).join('; ')}${more}. Questions? Write to authors@arpedia.africa.`,
+          studio,
+        );
+      break;
+    }
     case 'book_added_by_staff':
       notice(`${book} is in your Studio`, 'Our team added it for you', studio);
       break;

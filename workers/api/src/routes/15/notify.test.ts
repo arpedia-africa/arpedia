@@ -165,6 +165,18 @@ describe('plan', () => {
     });
   });
 
+  it('staff edits in review: the author hears what changed, in one phone notice', () => {
+    const changes = ['Renamed “A” to “B”', 'Moved “C”', 'Edited the text of “B”', 'Changed the title'];
+    const p = plan({ kind: 'book_edited', book_id: BOOK, author_id: AUTHOR, changes }, L);
+    expect(p.mail).toEqual([]);
+    expect(p.push).toHaveLength(1);
+    expect(p.push[0]).toMatchObject({ user_ids: [AUTHOR], data: { target: { kind: 'screen', screen: 'studio' } } });
+    expect(p.push[0]!.data.vars!.body).toContain(
+      'Before publishing: Renamed “A” to “B”; Moved “C”; Edited the text of “B” and 1 more.',
+    );
+    expect(plan({ kind: 'book_edited', book_id: BOOK, author_id: AUTHOR, changes: [] }, L).push).toEqual([]);
+  });
+
   it('applications: approved uses its push type and email; SLA emails Publishers', () => {
     const a = plan({ kind: 'application_approved', application_id: 'a', user_id: AUTHOR, email: true }, L);
     expect(a.push.map((x) => x.type)).toEqual(['author_approved']);

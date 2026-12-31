@@ -21,57 +21,6 @@ export function Claim({ revisionId, unassigned }: { revisionId: string; unassign
   return null;
 }
 
-/** The decision bar: queue position, Reject (rule 39), Send back, Approve, Skip (J). */
-export function ReviewDecide({
-  revisionId,
-  position,
-  total,
-  skipHref,
-}: {
-  revisionId: string;
-  position: number;
-  total: number;
-  skipHref: string;
-}) {
-  const router = useRouter();
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (e.key !== 'j' || e.metaKey || e.ctrlKey || e.altKey || t.closest('input,textarea,select,[contenteditable]')) return;
-      router.push(skipHref);
-    };
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, [router, skipHref]);
-  return (
-    <div className="decide">
-      <div className="decide__q">
-        Book{' '}
-        <b>
-          {position} of {total}
-        </b>{' '}
-        in Needs you ·{' '}
-        <Link className="link" href="/books">
-          Back to queue
-        </Link>
-      </div>
-      <span className="grow"></span>
-      <Link className="btn btn-g" href={`/books/${revisionId}/reject`}>
-        Reject
-      </Link>
-      <Link className="btn btn-g" href={`/books/${revisionId}/sendback`}>
-        Send back
-      </Link>
-      <Link className="btn btn-p" href={`/books/${revisionId}/approve`}>
-        Approve
-      </Link>
-      <Link className="btn btn-q sm" href={skipHref}>
-        Skip <span className="kbd">J</span>
-      </Link>
-    </div>
-  );
-}
-
 /** Tomorrow at 08:00 Lagos time, as a datetime-local value (Lagos is UTC+1, no daylight saving). */
 function tomorrowMorning() {
   const lagos = new Date(Date.now() + 3_600_000);

@@ -541,7 +541,13 @@ export async function previewRebuild(env: Env, bookId: string): Promise<void> {
 export async function runStage(env: Env, msg: StageMsg): Promise<void> {
   const db = serviceDb(env);
   const rev = await revision(db, msg.revision_id);
-  if (rev.status !== 'processing' || rev.generation !== msg.generation) return;
+  if (rev.generation !== msg.generation) return;
+  // Staff edits to a book in review (rule 35a) are packed while it stays in review.
+  if (rev.status === 'ready_for_review') {
+    if (msg.stage === 'seal' && rev.sealed_generation !== rev.generation) await sealStage(env, db, rev);
+    return;
+  }
+  if (rev.status !== 'processing') return;
   if (msg.stage === 'verify' && rev.draft_step === 'checking') await verifyStage(env, db, rev);
   if (msg.stage === 'seal' && rev.draft_step === null && rev.sealed_generation !== rev.generation)
     await sealStage(env, db, rev);

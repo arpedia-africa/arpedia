@@ -4,6 +4,8 @@ export * from './epub';
 export * from './verify';
 export * from './seal-book';
 export * from './work';
+export * from './review';
+export * from './file-details';
 export * from './normalize';
 export * from './epub-write';
 export * from './docx';
