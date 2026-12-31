@@ -426,6 +426,70 @@ describe('screening_skipped (12-3)', () => {
   });
 });
 
+describe('new work for Publishers and Super admins', () => {
+  const PUB2 = '77777777-7777-4777-8777-777777777777';
+  const APP = '88888888-8888-4888-8888-888888888888';
+  const ADMIN = 'https://admin.arpedia.africa/';
+  const l: Lookup = { ...L, staff: { publisher: [MOD, PUB2] } };
+
+  it('a new application: the applicant hears we got it, staff get an email and a push that open it', () => {
+    const p = plan(
+      { kind: 'application_received', application_id: APP, user_id: AUTHOR, resend: false },
+      l,
+      ADMIN,
+    );
+    const url = `https://admin.arpedia.africa/applications/${APP}`;
+    expect(p.push.map((x) => [x.type, x.user_ids])).toEqual([
+      ['account_notice', [AUTHOR]],
+      ['staff_alert', [MOD, PUB2]],
+    ]);
+    expect(p.push[1]!.data).toEqual({
+      vars: { title: 'New author application: Chi Eze', body: 'They want to publish on Arpedia.' },
+      target: { kind: 'web', url },
+    });
+    expect(p.mail.map((m) => m.user_id)).toEqual([MOD, PUB2]);
+    expect(p.mail[0]!.vars.message).toBe(`They want to publish on Arpedia.\n${url}`);
+  });
+
+  it('a book: names the author, says what it waits for and opens the right page', () => {
+    const at = (status: string, update = false) => {
+      const p = plan({ kind: 'book_arrived', book_id: BOOK, status, update }, l, ADMIN).push[0]!.data;
+      return [p.vars.title, p.vars.body, p.target!.url!.replace(ADMIN, '/')];
+    };
+    expect(at('ready_for_review')).toEqual([
+      'New book: Harmattan Letters',
+      'From Chi Eze. It is ready for review.',
+      `/books/${BOOK}/review`,
+    ]);
+    expect(at('ready_for_review', true)[2]).toBe(`/books/${BOOK}/revisions`);
+    expect(at('needs_fixes', true)).toEqual([
+      'Book update: Harmattan Letters',
+      'From Chi Eze. It needs fixes before review.',
+      `/books/${BOOK}/fix`,
+    ]);
+    expect(at('with_desk')[2]).toBe('/books/processing');
+  });
+
+  it('skips staff who switched it off, and whoever sent the book themselves', () => {
+    const who = (x: Partial<Lookup>) => {
+      const p = plan(
+        { kind: 'book_arrived', book_id: BOOK, status: 'ready_for_review' },
+        { ...l, ...x },
+        ADMIN,
+      );
+      return [p.mail.map((m) => m.user_id), p.push.flatMap((m) => m.user_ids)];
+    };
+    expect(who({ staff_off: { [MOD]: ['new_books'] } })).toEqual([[PUB2], [PUB2]]);
+    expect(who({ staff: { publisher: [AUTHOR, MOD] } })).toEqual([[MOD], [MOD]]);
+    expect(who({ staff_off: { [MOD]: ['new_books'], [PUB2]: ['new_books'] } })).toEqual([[], []]);
+  });
+
+  it('looks up Publishers for both', () => {
+    expect(needs([{ kind: 'book_arrived', book_id: BOOK }]).roles).toEqual(['publisher']);
+    expect(needs([{ kind: 'application_received', user_id: AUTHOR }]).roles).toEqual(['publisher']);
+  });
+});
+
 describe('needs', () => {
   it('collects people, books, staff roles and followed authors', () => {
     const n = needs([
@@ -505,6 +569,21 @@ describe('deliverNotices', () => {
       expect.objectContaining({ first_name: 'Chi', amount: '₦1' }),
       AUTHOR,
     );
+  });
+
+  it('new work: a staff address that fails is tried twice and never repeats the notice', async () => {
+    const { db, calls } = fakeDb();
+    const sendMail = vi.fn(async () => {
+      throw new Error('resend 422');
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const n = { kind: 'application_received', user_id: AUTHOR };
+    expect(await deliverNotices(env, db, [n], sendMail)).toEqual([true]);
+    expect(sendMail).toHaveBeenCalledTimes(2);
+    expect(calls.filter((c) => c.fn === 'enqueue_push')).toHaveLength(2);
+    // Alerts that go by email only still wait for the next try.
+    expect(await deliverNotices(env, db, [{ kind: 'staff_alert', title: 'x' }], sendMail)).toEqual([false]);
+    log.mockRestore();
   });
 
   it('skips the email when there is no address (erased account) but still counts as delivered', async () => {
