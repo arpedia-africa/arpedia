@@ -123,8 +123,11 @@ export function useAskPush(): (trigger: PushTrigger) => void {
  * Register this phone's Expo push token once permission is granted (never asked here: see
  * `useAskPush`). Goes through flow 01's register_device, which keeps the token on the device row.
  * Failures are silent and retried on the next app start.
+ *
+ * `device` is the token the phone just handed over. Asking for it again makes the phone announce it again,
+ * so the token listener must always pass it on, or the two call each other for ever.
  */
-export async function registerPushToken() {
+export async function registerPushToken(device?: Notifications.DevicePushToken) {
   if (!pushEnabled) return;
   try {
     const perm = await Notifications.getPermissionsAsync();
@@ -133,7 +136,10 @@ export async function registerPushToken() {
     const projectId =
       (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ??
       Constants.easConfig?.projectId;
-    const { data } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    const { data } = await Notifications.getExpoPushTokenAsync({
+      ...(projectId ? { projectId } : {}),
+      ...(device ? { devicePushToken: device } : {}),
+    });
     await registerDevice(data);
   } catch (e) {
     // no Play services or offline: the next start tries again
@@ -220,7 +226,7 @@ export function usePushHandling() {
     const got = Notifications.addNotificationReceivedListener((n) =>
       track('push_received', { type: (n.request.content.data as PushData)?.type ?? 'unknown' }),
     );
-    const tokens = Notifications.addPushTokenListener(() => void registerPushToken());
+    const tokens = Notifications.addPushTokenListener((device) => void registerPushToken(device));
     track('session_start');
     let away = 0;
     const app = AppState.addEventListener('change', (st) => {
