@@ -68,8 +68,9 @@ export function useMarkAllRead() {
 export type Community = Database['public']['Functions']['search_communities']['Returns'][number];
 
 /** Public communities; the query (2+ characters) is debounced by the caller. */
-export function useCommunities(q: string, type: string) {
+export function useCommunities(q: string, type: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['community', 'discover', q, type],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('search_communities', {

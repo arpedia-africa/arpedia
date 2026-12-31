@@ -10,9 +10,9 @@ A reader opens one inbox and sees every conversation they are part of: official 
 ## Screens
 | Screen | Prototype id | Purpose |
 |---|---|---|
-| Community (All) | `s-community` | Inbox of every conversation, Read together card, Discover card |
-| Community (Unread) | `s-dms` | Same inbox filtered to unread, with Mark all read |
-| Community (Groups) | `s-community-groups` | Groups only (no one-to-one messages), each with type and member count |
+| Community | `s-community` | Reading together, Your groups, Private messages, and one button: Find or start a group |
+| Community (new reader) | `s-community-new` | What reading together looks like, two ways to start, groups to join |
+| Find or start a group | `s-community-start` | Sheet: Find a group, Start a reading room, Join with a code, My reading rooms |
 | Discover communities | `s-discover` | Search and join public communities, type filters |
 | Club chat | `s-channel` | Chat for any group: header, pinned weekly reading, messages, composer |
 | Message actions | `s-msg-actions` | Sheet on long-press: reactions, Reply, Share, Pin, Copy text, Report or block, Delete |
@@ -22,14 +22,14 @@ A reader opens one inbox and sees every conversation they are part of: official 
 Reading rooms (`s-rooms`, `s-room`) are flow 7. Author profile, author DM and author community are flow 8.
 
 ## Behaviour
-**Inbox (`s-community`, `s-dms`, `s-community-groups`)**
-1. The inbox lists every conversation the user belongs to, newest activity first. A row shows avatar (initials if none), name, last message as "Sender: text" (one line, truncated), relative time and an unread count. Same as v25.
-2. Row types and their badges: Author (DM with an author, or messages from the author), Live (a club or room with people reading now, see rule 25). Opening a row goes to `s-channel` (clubs, official), `s-author-community`, `s-room` (read-along rooms) or `s-dm` (DMs).
-3. Filters All, Unread, Groups sit under the header. The numbers are conversation counts, not message counts. Unread shows only conversations with `unread_count > 0` and a "N conversations with new messages" line plus **Mark all read**. Groups hides one-to-one messages and shows "Type · N members" instead of the last message (clubs "Club", author communities "Author community", official "Official", read-alongs "Read-along"). New.
-4. Mark all read sets `last_read_at = now()` on every membership of the user in one call. The Unread list empties and shows its empty state.
+**Community (`s-community`, `s-community-new`, `s-community-start`)** (owner's choice, 31 Dec: "Reading with others"; replaces the inbox with All, Unread and Groups filters)
+1. Three sections, each conversation in one of them only: **Reading together** (reading rooms), **Your groups** (clubs, official channels, author communities, read-alongs) and **Private messages**. An empty section is left out. A row shows avatar (initials if none), name (Author badge for an author), the last message as "Sender: text" on one line, and an unread count. A group with no messages yet shows its kind and size. No times and no Live tag here; the chat's header still says how many are reading now.
+2. Opening a row goes to `s-room`, `s-channel` (clubs, official, read-alongs), `s-author-community` or `s-dm` (DMs with an author). Discover opens the same screens.
+3. Conversations with new messages come first in each section, then newest activity. Sections show 5 rows and "Show all N"; Reading together shows 3 rooms and See all (`s-rooms`) when there are more or finished ones.
+4. **Mark all read** sits beside Your groups while anything is unread and sets `last_read_at = now()` on every membership of the user in one call.
 5. The unread count on a row caps at 99 and shows "99+". The Community tab shows the number of conversations with unread, capped at "9+". Muted groups (rule 20) are excluded from the tab count and show a quiet dot, not a number.
-6. **Read together** card shows the user's reading rooms as stacked member avatars with "N friends reading now" and the book titles; tapping goes to `s-rooms`. **Discover communities** card goes to `s-discover`. Both cards show even when the inbox is empty (the inbox is never a dead end). New.
-7. The header has two buttons: Reading rooms (`s-rooms`) and Discover (`s-discover`).
+6. **Reading together** shows, for each live or scheduled room, the cover, the room's name, the book, a bar with the reader's place and a dot for each other member (up to 8), and one line: "You are at 34%. 2 friends are ahead of you." Rooms anyone can join say "readers". Rooms over 100 people show only the reader's place. A scheduled room says when it starts. The places come from `get_room`. A reader with groups but no room sees one line and Start a reading room, below their messages.
+7. **Find or start a group** is fixed at the bottom and opens `s-community-start`. It is the only way in to Discover, a new room and a code, so nothing appears twice. A **new reader** (no room, private message or group except the official channels) sees `s-community-new` instead: a sample with a real book, Start a reading room, Join with a code, up to 4 groups to join, then any official channels. While reading rooms are switched off the button says Find a group and opens Discover.
 
 **Discover (`s-discover`)**
 8. Search matches community name and description (case-insensitive, 2 characters minimum, 300 ms debounce). Type chips: All, Groups, Authors, Read-alongs, Official. Same as v25; type filters New.
@@ -53,7 +53,7 @@ Reading rooms (`s-rooms`, `s-room`) are flow 7. Author profile, author DM and au
 **Message actions (`s-msg-actions`)**
 23. Quick reactions: thumbs up, heart, laugh, wow, sad, fire. One reaction per user per message; tapping the same one removes it, tapping another replaces it. Reply quotes the original (collapsed to one line) above the new message.
 24. Actions shown depend on the message: Reply, Copy text for every visible message; Share only in public groups (opens the system share sheet with the text and a link `arpedia.africa/c/{group}`); Pin only for owner and moderators (the row is hidden for others, even though the prototype shows the "Club admins only" hint); Delete only on the user's own messages; **Remove message** on other people's for the group's owner and moderators (a moderator can't remove the owner's; reading-room hosts can too, flow 7; never in private messages); Report or block only on other people's messages. Fixed (v25 offered Delete on everyone's).
-25. Live: a group is Live when at least 2 members have the chat open (connected sockets on the group's Durable Object). Reading now = that live count, also pushed to the inbox for groups on screen.
+25. Live: a group is Live when at least 2 members have the chat open (connected sockets on the group's Durable Object). Reading now = that live count, also pushed over the inbox socket.
 26. Deleting your own message replaces it with "This message was deleted" for everyone. Replies to it keep a collapsed "Deleted message" quote. Removal by staff, or by the group's owner or moderators, shows "Removed by a moderator". Pinned messages (at most 3) show in a bar under the chat header for everyone in the group, newest first, whoever wrote them; tapping goes to the message, or opens a sheet with the full text when there are several or it is older than the messages on screen. Owner and moderators unpin from the sheet too.
 
 **Report or block (`s-report`)**
@@ -68,8 +68,8 @@ Reading rooms (`s-rooms`, `s-room`) are flow 7. Author profile, author DM and au
 33. Staff and the user's own account are never blockable (button hidden).
 
 ## States and edge cases
-- **Empty:** inbox with no conversations: "No conversations yet. Join a community or start a reading room" with buttons Discover and Reading rooms. Unread filter empty: "You're all caught up." Groups filter empty: "You haven't joined any groups yet." Chat with no messages: "Be the first to say something" and, for author communities, a prompt to introduce yourself. Blocked list empty: "You haven't blocked anyone."
-- **Loading:** skeleton rows (6) for the inbox, skeleton bubbles for chat. Last 50 messages are cached on device so a chat opens instantly.
+- **Empty:** a reader with no conversations sees the new reader screen (rule 7). Chat with no messages: "Be the first to say something" and, for author communities, a prompt to introduce yourself. Blocked list empty: "You haven't blocked anyone."
+- **Loading:** skeleton rows for the sections, skeleton bubbles for chat. Last 50 messages are cached on device so a chat opens instantly.
 - **Error:** inbox load failure shows "Couldn't load your conversations" with Try again; a failed send keeps the text and shows retry.
 - **Offline:** inbox and the last 50 messages of each opened chat are readable from the cache with an "Offline" bar. Sending queues messages (up to 5) and sends them in order on reconnect; reactions, pin, report are disabled with "Connect to do this".
 - **Blocked users:** see rules 30 to 33. In a group of 3 or fewer people the blocker sees a hint "You blocked 1 member here."
@@ -79,7 +79,7 @@ Reading rooms (`s-rooms`, `s-room`) are flow 7. Author profile, author DM and au
 - **Minors:** users under 18 (from date of birth) cannot be found in Discover member lists, cannot create clubs and receive no DMs except from authors they started the thread with. Everything else is the same. Flagged in open questions.
 - **Images:** chat is text only in this flow. Profile photos are scanned on upload (flow 10); an avatar flagged as explicit is rejected and the user sees "Choose a different photo."
 - **Large groups:** groups over 10,000 members (official channels) only show reactions as counts, no per-person list, and "reading now" is hidden.
-- **Time:** Times in the inbox: now, 45m, 1h, 3h, 4d, then "10 Nov". Chat times are HH:mm.
+- **Time:** Chat times are HH:mm.
 
 ## Data
 Extends `groups`, `group_members`, `messages` from README.
@@ -154,10 +154,10 @@ Screens `community` and `channel` (sidebar Community, Trust and safety area).
 - Roles: Moderator, Operations admin and Super admin can edit; Analyst and Support read only.
 
 ## Analytics
-`community_opened` (source: tab, push, card), `inbox_filter_changed` (filter), `group_joined` (group_kind, source: discover, invite, auto), `group_left`, `message_sent` (group_kind, kind, has_reply, offline_queued), `message_reacted` (emoji), `message_pinned`, `message_deleted`, `discover_searched` (query_length, results), `report_started` and `report_sent` (content_type, reason, also_block), `user_blocked`, `user_unblocked` (undo: true|false).
+`community_opened` (source: tab, push, card), `group_joined` (group_kind, source: discover, invite, auto), `group_left`, `message_sent` (group_kind, kind, has_reply, offline_queued), `message_reacted` (emoji), `message_pinned`, `message_deleted`, `discover_searched` (query_length, results), `report_started` and `report_sent` (content_type, reason, also_block), `user_blocked`, `user_unblocked` (undo: true|false).
 
 ## Done when
-- [ ] On a real Android phone, inbox shows all group types, filters All, Unread, Groups work and counts match the unread rows; Mark all read clears them.
+- [ ] On a real Android phone, Community shows every conversation once, unread first; Mark all read clears the counts; a new reader sees the new reader screen.
 - [ ] A message sent by one phone appears on another within 2 seconds on 3G, in the right order, without duplicates after a forced retry.
 - [ ] Composer states: a locked group, a muted user, slow mode and a staff-only channel each show their own reason.
 - [ ] Report sheet sends a report, hides the message for the reporter, and Also block hides all of that user's content.
@@ -165,7 +165,7 @@ Screens `community` and `channel` (sidebar Community, Trust and safety area).
 - [ ] Offline: cached inbox and chats open; queued messages send once on reconnect.
 - [ ] All four themes, large text and reduced motion checked.
 - [ ] pgTAP: RLS on `messages`, `group_members`, `user_blocks` (non-members and blocked users cannot read or post; DMs readable only by the two members); `persist_messages` idempotency on `client_id` and `get_group_access` results (locked, muted, banned, non-member). One Vitest suite with Miniflare for the Durable Object (membership cache refresh, enforcement push-down, write retry) is allowed because it protects moderation.
-- [ ] Vitest: relative time formatter, unread cap (99+, 9+), member count format (12.4k).
+- [ ] Vitest: reading together line, unread cap (99+, 9+), member count format (12.4k).
 - [ ] One Maestro E2E: open Community, join from Discover, send a message, long-press and react, report with Also block, open Blocked people and undo.
 
 ## Not in this flow

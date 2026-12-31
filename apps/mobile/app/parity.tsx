@@ -86,12 +86,13 @@ import { AboutView, BackHero, DiscussionLockedView } from '../features/03/AboutV
 import { BookPageView, type BookPageModel } from '../features/03/BookViews';
 import { ReviewsView, WriteReviewView, type ReviewItem } from '../features/03/ReviewViews';
 import {
+  CommunityFoot,
   CommunityHero,
-  InboxList,
-  ReadTogether,
-  UnreadBar,
+  GroupsToJoin,
+  InboxSection,
+  NewReaderIntro,
+  ReadingTogether,
   type InboxRowView,
-  type InboxTab,
 } from '../features/06/InboxViews';
 import { DiscoverHero, DiscoverRow, TypeChips, type DiscoverRowView } from '../features/06/DiscoverViews';
 import { Bubble, ComHead, ComPin, Composer, DayMarker, type BubbleView } from '../features/06/ChatViews';
@@ -158,8 +159,8 @@ const PAGES = [
   's-write-review',
   's-book-discussion',
   's-community',
-  's-dms',
-  's-community-groups',
+  's-community-new',
+  's-community-start',
   's-discover',
   's-channel',
   's-msg-actions',
@@ -1106,8 +1107,8 @@ const REVIEWS: ReviewItem[] = [
 // ─── Flow 06 screens with the prototype's values (tools/parity/s-*.html) ────
 const FLOW06 = new Set<Page>([
   's-community',
-  's-dms',
-  's-community-groups',
+  's-community-new',
+  's-community-start',
   's-discover',
   's-channel',
   's-msg-actions',
@@ -1241,68 +1242,28 @@ const row = (
   name: string,
   tone: InboxRowView['tone'],
   sub: string,
-  time: string,
   unread = 0,
   extra: Partial<InboxRowView> = {},
-): InboxRowView => ({
-  id,
-  name,
-  tone,
-  sub,
-  time,
-  unread,
-  person: false,
-  live: false,
-  author: false,
-  muted: false,
-  ...extra,
-});
+): InboxRowView => ({ id, name, tone, sub, unread, person: false, author: false, muted: false, ...extra });
 
-const GR = row('gr', 'Grace Readers', 'n', 'Chioma: The night vigil chapter 😭 who else cried?', 'now', 8, {
-  live: true,
-});
-const IN = row(
-  'in',
-  'Ifeoma Nwachukwu',
-  'm',
-  'Ifeoma: Thank you Ngozi! Chapter 12 will answer that 😊',
-  '45m',
-  1,
-  {
-    person: true,
-    author: true,
-  },
-);
+const GR = row('gr', 'Grace Readers', 'n', 'Chioma: The night vigil chapter 😭 who else cried?', 8);
 const IR = row(
   'ir',
   "Ifeoma's Readers",
   'm',
   'Ifeoma: A small treat: I will answer three questions on Friday',
-  '1h',
   3,
 );
 const AO = row(
   'ao',
   'Arpedia Official',
   'o',
-  'Arpedia Team: Reading challenge: finish one book this month to enter the free-year draw',
-  '3h',
-  2,
+  'Arpedia Team: Finish one book this month to enter the free-year draw',
 );
-const HL = row(
-  'hl',
-  'Harmattan Letters Read-Along',
-  'b',
-  'Hauwa: Friday we move to chapter 9. Catch up!',
-  '5h',
-);
-const AS = row(
-  'as',
-  'Arpedia Support',
-  'k',
-  'Arpedia Team: Hello Ngozi, welcome to Arpedia. Ask us anything here.',
-  '4d',
-);
+const IN = row('in', 'Ifeoma Nwachukwu', 'm', 'Ifeoma: Thank you Ngozi! Chapter 12 will answer that 😊', 1, {
+  person: true,
+  author: true,
+});
 
 function Flow06({ page }: { page: Page }) {
   const { c, s } = useTheme();
@@ -1401,51 +1362,91 @@ function Flow06({ page }: { page: Page }) {
         </View>
       </View>
     );
-  const tab: InboxTab = page === 's-dms' ? 'unread' : page === 's-community-groups' ? 'groups' : 'all';
-  const hero = (
-    <CommunityHero tab={tab} counts={{ all: 5, unread: 4 }} onTab={noop} onRooms={noop} onDiscover={noop} />
-  );
+  if (page === 's-community-start')
+    return (
+      <SheetBody>
+        <OptionList
+          items={[
+            {
+              key: 'find',
+              title: 'Find a group',
+              sub: 'Book clubs, author groups and read-alongs',
+              onPress: noop,
+            },
+            { key: 'start', title: 'Start a reading room', sub: 'Read one book with friends', onPress: noop },
+            { key: 'code', title: 'Join with a code', sub: 'A friend sent you a code', onPress: noop },
+            {
+              key: 'rooms',
+              title: 'My reading rooms',
+              sub: 'Everything you are reading with others, and finished rooms',
+              onPress: noop,
+            },
+          ]}
+        />
+      </SheetBody>
+    );
   // .body.body-end: padding-bottom 28
-  return (
-    <View style={{ paddingBottom: s(28) }}>
-      {hero}
-      {page === 's-community' ? (
-        <>
-          <InboxList rows={[GR, IN, IR, AO, HL, AS]} onOpen={noop} />
-          <ReadTogether
-            rooms={{
-              people: [
-                { name: 'Chioma Okafor', tone: 'm' },
-                { name: 'Ifeoma Nwachukwu', tone: 'o' },
-                { name: 'Musa Danjuma', tone: 'k' },
-              ],
-              readingNow: 5,
-              books: [
-                { title: 'The Alignment', tone: 'c3' },
-                { title: 'Harmattan Letters', tone: 'c1' },
-              ],
-            }}
-            onRooms={noop}
-            onDiscover={noop}
-          />
-        </>
-      ) : page === 's-dms' ? (
-        <>
-          <UnreadBar count={4} onMarkAll={noop} />
-          <InboxList rows={[GR, IN, IR, AO]} onOpen={noop} />
-        </>
-      ) : (
-        <InboxList
+  if (page === 's-community-new')
+    return (
+      <View style={{ paddingBottom: s(28) }}>
+        <CommunityHero />
+        <NewReaderIntro book={{ title: 'Harmattan Letters', tone: 'c1' }} onStart={noop} onCode={noop} />
+        <GroupsToJoin
           rows={[
-            { ...GR, sub: 'Club · 1,240 members · reading Harmattan Letters' },
-            { ...IR, sub: 'Author community · 860 members' },
-            { ...AO, sub: 'Official · 12.4k members · announcements' },
-            { ...HL, sub: 'Read-along · 64 members' },
+            { id: 'gr', name: 'Grace Readers', tone: 'n', sub: '1,240 members' },
+            { id: 'ir', name: "Ifeoma's Readers", tone: 'm', sub: '860 members' },
+          ]}
+          onOpen={noop}
+          onJoin={noop}
+          onSeeAll={noop}
+        />
+      </View>
+    );
+  return (
+    <>
+      <View style={{ paddingBottom: s(28) }}>
+        <CommunityHero />
+        <ReadingTogether
+          rows={[
+            {
+              id: 'hr',
+              name: 'Harmattan Read-Along',
+              book: 'Harmattan Letters',
+              tone: 'c1',
+              mine: 34,
+              others: [22, 41, 58],
+              line: 'You are at 34%. 2 friends are ahead of you.',
+              unread: 0,
+              muted: false,
+            },
+            {
+              id: 'sg',
+              name: 'Sunday Grace Circle',
+              book: 'The Alignment',
+              tone: 'c3',
+              mine: 72,
+              others: [30, 64, 80],
+              line: 'You are at 72%. 1 friend is ahead of you.',
+              unread: 2,
+              muted: false,
+            },
           ]}
           onOpen={noop}
         />
-      )}
-    </View>
+        <InboxSection
+          title="Your groups"
+          rows={[GR, IR, AO]}
+          total={3}
+          onOpen={noop}
+          onShowAll={noop}
+          onMarkAll={noop}
+        />
+        <InboxSection title="Private messages" rows={[IN]} total={1} onOpen={noop} onShowAll={noop} />
+      </View>
+      <CommunityFoot>
+        <Btn label="Find or start a group" block onPress={noop} />
+      </CommunityFoot>
+    </>
   );
 }
 

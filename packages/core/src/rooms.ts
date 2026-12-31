@@ -160,6 +160,30 @@ export function behindLine(behind: number): string | null {
   return `You are ${behind} chapter${behind === 1 ? '' : 's'} behind the room`;
 }
 
+/**
+ * Community's Reading together row: where I am and who is ahead. Rooms anyone can join say
+ * "readers", rooms joined by code say "friends"; `others` is null when the room is too large to
+ * list its members.
+ */
+export function readingTogetherLine(
+  me: { percent: number; finished: boolean },
+  others: { percent: number; finished: boolean }[] | null,
+  who: 'friend' | 'reader' = 'friend',
+): string {
+  const many = (n: number) => `${n} ${who}${n === 1 ? '' : 's'}`;
+  const mine = Math.round(me.percent);
+  if (me.finished) {
+    const still = others?.filter((o) => !o.finished).length ?? 0;
+    return still ? `You have finished. ${many(still)} still reading.` : 'You have finished.';
+  }
+  const you = mine > 0 ? `You are at ${mine}%.` : 'You have not started.';
+  if (!others) return you;
+  if (!others.length) return `${you} Invite a friend to join you.`;
+  const ahead = others.filter((o) => o.finished || Math.round(o.percent) > mine).length;
+  if (ahead) return `${you} ${many(ahead)} ${ahead === 1 ? 'is' : 'are'} ahead of you.`;
+  return mine > 0 ? `${you} Nobody is ahead of you.` : you;
+}
+
 /** Room card meta: "5 members · 2 finished". */
 export function membersLine(members: number, finished: number): string {
   return `${members} member${members === 1 ? '' : 's'} · ${finished} finished`;

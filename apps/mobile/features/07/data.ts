@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CoverTone } from '@arpedia/ui';
 import {
   ROOM_PROGRESS_SYNC_MS,
@@ -104,45 +104,25 @@ export async function fetchMyRooms() {
   return data as unknown as RoomRow[];
 }
 
-export function useMyRooms() {
-  return useQuery({ queryKey: roomsKey, queryFn: fetchMyRooms, refetchInterval: 20_000 });
+export function useMyRooms(enabled = true) {
+  return useQuery({ queryKey: roomsKey, queryFn: fetchMyRooms, refetchInterval: 20_000, enabled });
 }
 
-/** A friend in one of my rooms, for the Community Read together card (flow 06 rule 6). */
-export interface RoomsFriend {
-  user_id: string;
-  name: string;
-}
-export interface MyRoomsSummary {
-  people: RoomsFriend[];
-  readingNow: number;
-  books: { id: string; title: string; cover_key: string | null }[];
+async function fetchRoom(id: string) {
+  const { data, error } = await supabase.rpc('get_room', { p_room: id });
+  if (error) throw error;
+  return data as unknown as Room;
 }
 
-/**
- * Read together card (flow 06 rule 6, flow 07 "Read together card"): `get_read_together` counts the
- * other members of my live and scheduled rooms who read in the last 24 hours (blocked and banned
- * people left out), with the latest 3 of them and my rooms' books.
- */
-export function useRoomsSummary(enabled: boolean) {
-  return useQuery({
-    queryKey: ['rooms', 'summary'],
-    enabled,
-    staleTime: 30_000,
-    queryFn: async (): Promise<MyRoomsSummary> => {
-      const { data, error } = await supabase.rpc('get_read_together');
-      if (error) throw error;
-      const d = data as unknown as {
-        reading_now: number;
-        people: { id: string; name: string }[];
-        books: { id: string; title: string; cover_key: string | null }[];
-      };
-      return {
-        people: d.people.map((p) => ({ user_id: p.id, name: p.name })),
-        readingNow: d.reading_now,
-        books: d.books.map((b) => ({ id: b.id, title: b.title, cover_key: b.cover_key })),
-      };
-    },
+/** Community's Reading together rows: each room's header says how far every member is. */
+export function useRoomHeaders(ids: string[]) {
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: roomKey(id),
+      queryFn: () => fetchRoom(id),
+      staleTime: 30_000,
+      refetchInterval: 60_000,
+    })),
   });
 }
 
@@ -165,11 +145,7 @@ export function useApplyRoomProgress(id: string) {
 export function useRoom(id: string) {
   return useQuery({
     queryKey: roomKey(id),
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_room', { p_room: id });
-      if (error) throw error;
-      return data as unknown as Room;
-    },
+    queryFn: () => fetchRoom(id),
     // Progress frames arrive on the chat socket in the long run; until the shared chat hook passes
     // them on, the header re-reads every sync interval.
     refetchInterval: ROOM_PROGRESS_SYNC_MS,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  readingTogetherLine,
   ROOM_CODE_ALPHABET,
   activeLabel,
   behindLine,
@@ -92,6 +93,30 @@ describe('spoilers', () => {
     expect(messageSpoilerChapter({ senderChapter: 12 })).toBe(12);
     expect(messageSpoilerChapter({ senderChapter: 3, quote: { chapter: 9 } })).toBe(9);
     expect(messageSpoilerChapter({})).toBe(0);
+  });
+});
+
+describe('reading together line', () => {
+  const at = (percent: number, finished = false) => ({ percent, finished });
+  it('counts who is ahead', () => {
+    expect(readingTogetherLine(at(34), [at(22), at(41), at(58)])).toBe(
+      'You are at 34%. 2 friends are ahead of you.',
+    );
+    expect(readingTogetherLine(at(72), [at(30), at(80)])).toBe('You are at 72%. 1 friend is ahead of you.');
+    expect(readingTogetherLine(at(72), [at(80)], 'reader')).toBe('You are at 72%. 1 reader is ahead of you.');
+  });
+  it('level with someone is not behind', () => {
+    expect(readingTogetherLine(at(40.2), [at(40.4)])).toBe('You are at 40%. Nobody is ahead of you.');
+  });
+  it('not started, alone, finished and large rooms', () => {
+    expect(readingTogetherLine(at(0), [at(0)])).toBe('You have not started.');
+    expect(readingTogetherLine(at(0), [at(5)])).toBe('You have not started. 1 friend is ahead of you.');
+    expect(readingTogetherLine(at(10), [])).toBe('You are at 10%. Invite a friend to join you.');
+    expect(readingTogetherLine(at(100, true), [at(20), at(100, true)])).toBe(
+      'You have finished. 1 friend still reading.',
+    );
+    expect(readingTogetherLine(at(100, true), [])).toBe('You have finished.');
+    expect(readingTogetherLine(at(34), null)).toBe('You are at 34%.');
   });
 });
 

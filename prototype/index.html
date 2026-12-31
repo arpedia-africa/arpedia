@@ -1978,32 +1978,30 @@ a.bk-stat{cursor:pointer}
   </div>
 </section>
 <style>
-/* Community: Read together */
-.rt{display:flex;flex-direction:column;gap:10px;padding:20px 16px 16px}
-.rt .section__title{margin:0 2px 2px}
-.rt-card{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:18px;background:var(--white);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);transition:transform var(--m-fast) var(--m-ease),box-shadow var(--m-base) var(--m-ease)}
-.rt-card:active{transform:scale(.98)}
-@media (hover:hover){.rt-card:hover{box-shadow:inset 0 0 0 1.5px rgba(var(--org-rgb),.5)}}
-.rt-card--rooms{flex-direction:row;align-items:center;gap:12px;background:var(--org-tint-2);box-shadow:inset 0 0 0 1px rgba(var(--org-rgb),.22)}
-.rt-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-.rt-title{font-family:var(--f-d);font-size:18px;font-weight:700;letter-spacing:-.01em}
-.rt-sub{font-size:13px;color:var(--ink-2);line-height:1.35}
-.rt-people{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;font-weight:600;color:var(--ink-2)}
-.rt-avs{display:flex}
-.rt-avs .av{box-shadow:0 0 0 2px var(--org-tint-2)}
-.rt-avs .av + .av{margin-left:-5px}
-.rt-covers{position:relative;flex:0 0 86px;height:96px}
-.rt-covers .cv{position:absolute;width:56px;height:84px;border-radius:6px;padding:6px;display:flex;align-items:flex-end;box-shadow:0 10px 18px -10px rgba(0,0,0,.45);transition:transform var(--m-slow) var(--m-ease)}
-.rt-covers .cv b{font-size:7.5px;line-height:1.15}
-.rt-covers .cv:first-child{right:0;top:2px;transform:rotate(8deg)}
-.rt-covers .cv:last-child{left:0;top:10px;transform:rotate(-6deg)}
-@media (hover:hover){.rt-card--rooms:hover .cv:first-child{transform:rotate(12deg) translateX(3px)}.rt-card--rooms:hover .cv:last-child{transform:rotate(-9deg) translateX(-3px)}}
-.screen.enter .rt-covers .cv{animation:rt-deal var(--m-slow) var(--m-ease) 160ms backwards}
-.screen.enter .rt-covers .cv:first-child{animation-delay:240ms}
-@keyframes rt-deal{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}
-.rt-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.rt-tags span{padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--org-ink);background:var(--org-tint-2);box-shadow:inset 0 0 0 1px rgba(var(--org-rgb),.18)}
-@media (prefers-reduced-motion:reduce){.screen.enter .rt-covers .cv{animation:none}}
+/* Community: reading with others */
+.hero--title{padding-bottom:12px}
+.com-rooms{padding:0 16px}
+.com-room{display:flex;gap:14px;padding:14px 0;align-items:center;color:inherit;text-decoration:none;cursor:pointer;transition:transform var(--m-fast) var(--m-ease)}
+.com-room:active{transform:scale(.99)}
+.com-room:first-child{padding-top:2px}
+.com-room+.com-room{border-top:1px solid var(--line)}
+.com-room .cv{width:58px;height:87px;padding:6px}
+.com-room .cv b{font-size:7.5px;line-height:1.15}
+.com-room__t{font-size:15.5px;font-weight:700;line-height:1.25}
+.com-room__s{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--ink-2)}
+.com-pace{display:block;position:relative;height:6px;border-radius:6px;background:var(--surface);margin:12px 0 7px}
+.com-pace i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--acc)}
+.com-pace u{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;background:var(--white);box-shadow:inset 0 0 0 3px var(--ink-3);transform:translate(-50%,-50%)}
+.com-hi{padding:22px 16px 0;display:grid;gap:8px}
+.com-hi h2{font-family:var(--f-d);font-size:22px;font-weight:800;letter-spacing:-.015em;line-height:1.12}
+.com-hi p{color:var(--ink-2);font-size:14.5px;line-height:1.45}
+.com-try{margin:14px 16px 16px;border-radius:16px;background:var(--org-tint-2);padding:16px;display:flex;gap:14px;align-items:center}
+.com-try .cv{width:64px;height:96px}
+.com-try b.com-try__t{font-size:14.5px;font-weight:600;display:block;line-height:1.3}
+.com-try .com-pace{background:rgba(var(--org-rgb),.16)}
+.com-try__s{font-size:13px;color:var(--ink-2)}
+.com-start{display:grid;gap:8px;padding:0 16px}
+.com-foot{flex:0 0 auto;padding:12px 16px;background:var(--white);border-top:1px solid var(--line)}
 </style>
 <style>
 /* ---- Worker B: Library, Community, Rooms, Authors (v25 flow, Direction B look) ---- */
@@ -2194,59 +2192,49 @@ a.bk-stat{cursor:pointer}
 </section>
 
 <!-- ===================== FLOW 6 · COMMUNITY ===================== -->
-<section class="screen" id="s-community" data-flow="6" data-sb="org" data-name="Community: all" data-note="Same as v25: one inbox for official channels, clubs, author communities, read-alongs and private messages, with All, Unread and Groups filters, and buttons for Reading rooms and Discover.|New: orange band; live clubs show a Live tag; authors carry an Author badge.|New: a Reading rooms shortcut and a Discover card, so the inbox is never a dead end." hidden>
+<section class="screen" id="s-community" data-flow="6" data-sb="org" data-name="Community" data-note="New (owner's choice, 31 Dec): opens on the books you are reading with others and how far everyone is, then your groups, then private messages. Each thing appears once.|New: one button, Find or start a group, does all the finding and starting.|Removed: All, Unread and Groups filters, the Reading rooms and Discover icons and cards. Conversations with new messages come first in each list." hidden>
   <div class="body body-end">
-  <div class="hero">
-    <div class="hero__bar"><h1 class="hero__title fill">Community</h1><button class="ib" data-go="rooms" aria-label="Reading rooms"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg></button><button class="ib" data-go="discover" aria-label="Discover communities"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg></button></div>
-    <div class="hero__tabs"><button class="on">All <span class="count">5</span></button><a data-go="dms">Unread <span class="count">4</span></a><a data-go="community-groups">Groups</a></div>
+  <div class="hero hero--title"><div class="hero__bar"><h1 class="hero__title fill">Community</h1></div></div>
+  <div class="section"><div class="section__head"><h2 class="section__title">Reading together</h2></div>
+    <div class="com-rooms"><a class="com-room" data-go="room"><span class="cv c1"><b>Harmattan Letters</b></span><span class="fill" style="min-width:0"><span class="com-row-name"><b class="com-room__t ell">Harmattan Read-Along</b></span><span class="com-room__s ell">Harmattan Letters</span><span class="com-pace"><i style="width:34%"></i><u style="left:22%"></u><u style="left:41%"></u><u style="left:58%"></u></span><span class="com-room__s">You are at 34%. 2 friends are ahead of you.</span></span></a><a class="com-room" data-go="room"><span class="cv c3"><b>The Alignment</b></span><span class="fill" style="min-width:0"><span class="com-row-name"><b class="com-room__t ell">Sunday Grace Circle</b><span class="count">2</span></span><span class="com-room__s ell">The Alignment</span><span class="com-pace"><i style="width:72%"></i><u style="left:30%"></u><u style="left:64%"></u><u style="left:80%"></u></span><span class="com-room__s">You are at 72%. 1 friend is ahead of you.</span></span></a></div>
   </div>
-  <div class="group group--flush pt8"><a class="cell cell--tap" data-go="channel"><span class="cell__lead"><span class="av sq n">GR</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Grace Readers</span><span class="pill night">Live</span></span><span class="cell__sub ell">Chioma: The night vigil chapter 😭 who else cried?</span></span><span class="cell__trail"><span class="v4" style="align-items:flex-end"><span class="t-xs t-muted">now</span><span class="count">8</span></span></span></a><a class="cell cell--tap" data-go="dm"><span class="cell__lead"><span class="av m">IN</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Ifeoma Nwachukwu</span><span class="badge-auth">Author</span></span><span class="cell__sub ell">Ifeoma: Thank you Ngozi! Chapter 12 will answer that 😊</span></span><span class="cell__trail"><span class="v4" style="align-items:flex-end"><span class="t-xs t-muted">45m</span><span class="count">1</span></span></span></a><a class="cell cell--tap" data-go="author-community"><span class="cell__lead"><span class="av sq m">IR</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Ifeoma's Readers</span></span><span class="cell__sub ell">Ifeoma: A small treat: I will answer three questions on Friday</span></span><span class="cell__trail"><span class="v4" style="align-items:flex-end"><span class="t-xs t-muted">1h</span><span class="count">3</span></span></span></a><a class="cell cell--tap" data-go="channel"><span class="cell__lead"><span class="av sq o">AO</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Arpedia Official</span></span><span class="cell__sub ell">Arpedia Team: Reading challenge: finish one book this month to enter the free-year draw</span></span><span class="cell__trail"><span class="v4" style="align-items:flex-end"><span class="t-xs t-muted">3h</span><span class="count">2</span></span></span></a><a class="cell cell--tap" data-go="room"><span class="cell__lead"><span class="av sq b">HL</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Harmattan Letters Read-Along</span></span><span class="cell__sub ell">Hauwa: Friday we move to chapter 9. Catch up!</span></span><span class="cell__trail"><span class="v4" style="align-items:flex-end"><span class="t-xs t-muted">5h</span></span></span></a><a class="cell cell--tap" data-go="channel"><span class="cell__lead"><span class="av sq k">AS</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Arpedia Support</span></span><span class="cell__sub ell">Arpedia Team: Hello Ngozi, welcome to Arpedia. Ask us anything here.</span></span><span class="cell__trail"><span class="v4" style="align-items:flex-end"><span class="t-xs t-muted">4d</span></span></span></a></div>
-  <div class="rt">
-    <h2 class="section__title">Read together</h2>
-    <a class="rt-card rt-card--rooms" data-go="rooms">
-      <span class="rt-body">
-        <b class="rt-title">Reading rooms</b>
-        <span class="rt-sub">One book, read chapter by chapter with friends</span>
-        <span class="rt-people"><span class="rt-avs"><span class="av sm m">CO</span><span class="av sm o">IN</span><span class="av sm k">MD</span></span><span>5 friends reading now</span></span>
-      </span>
-      <span class="rt-covers" aria-hidden="true"><span class="cv c3"><b>The Alignment</b></span><span class="cv c1"><b>Harmattan Letters</b></span></span>
-    </a>
-    <a class="rt-card" data-go="discover">
-      <b class="rt-title">Discover communities</b>
-      <span class="rt-sub">Find readers who love what you love</span>
-      <span class="rt-tags"><span>Church</span><span>Campus</span><span>Lagos</span><span>Author circles</span><span>Read-alongs</span></span>
-    </a>
+  <div class="section"><div class="section__head"><h2 class="section__title">Your groups</h2><button class="section__link">Mark all read</button></div>
+    <div class="group group--flush"><a class="cell cell--tap" data-go="channel"><span class="cell__lead"><span class="av sq n">GR</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Grace Readers</span></span><span class="cell__sub ell">Chioma: The night vigil chapter 😭 who else cried?</span></span><span class="cell__trail"><span class="count">8</span></span></a><a class="cell cell--tap" data-go="author-community"><span class="cell__lead"><span class="av sq m">IR</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Ifeoma's Readers</span></span><span class="cell__sub ell">Ifeoma: A small treat: I will answer three questions on Friday</span></span><span class="cell__trail"><span class="count">3</span></span></a><a class="cell cell--tap" data-go="channel"><span class="cell__lead"><span class="av sq o">AO</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Arpedia Official</span></span><span class="cell__sub ell">Arpedia Team: Finish one book this month to enter the free-year draw</span></span><span class="cell__trail"></span></a></div>
+  </div>
+  <div class="section"><div class="section__head"><h2 class="section__title">Private messages</h2></div>
+    <div class="group group--flush"><a class="cell cell--tap" data-go="dm"><span class="cell__lead"><span class="av m">IN</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Ifeoma Nwachukwu</span><span class="badge-auth">Author</span></span><span class="cell__sub ell">Ifeoma: Thank you Ngozi! Chapter 12 will answer that 😊</span></span><span class="cell__trail"><span class="count">1</span></span></a></div>
+  </div>
+  </div>
+  <div class="com-foot"><a class="btn btn-p block" data-go="community-start">Find or start a group</a></div>
+  <nav class="tabbar"><a class="tab" data-go="home"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Home</a><a class="tab" data-go="library"><svg class="ico" aria-hidden="true"><use href="#i-lib"/></svg>Library</a><a class="tab on" data-go="community"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg>Community</a><a class="tab" data-go="profile"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>Profile</a></nav>
+</section>
+
+<section class="screen" id="s-community-new" data-flow="6" data-sb="org" data-name="Community: new reader" data-note="New: a reader with no rooms, groups or messages sees what reading together looks like, two ways to start, and groups to join." hidden>
+  <div class="body body-end">
+  <div class="hero hero--title"><div class="hero__bar"><h1 class="hero__title fill">Community</h1></div></div>
+  <div class="com-hi"><h2>Read a book with someone</h2><p>Pick a book, invite a friend, and see how far each of you has read.</p></div>
+  <div class="com-try"><span class="cv c1 x64"><b>Harmattan Letters</b></span><span class="fill" style="min-width:0"><b class="com-try__t ell">Harmattan Letters</b><span class="com-pace"><i style="width:34%"></i><u style="left:22%"></u><u style="left:58%"></u></span><span class="com-try__s">You and two friends</span></span></div>
+  <div class="com-start"><a class="btn btn-p block" data-go="create-room">Start a reading room</a><a class="btn btn-g block" data-go="join-code">Join with a code</a></div>
+  <div class="section"><div class="section__head"><h2 class="section__title">Groups to join</h2><a class="section__link" data-go="discover">See all</a></div>
+    <div class="group group--flush"><a class="cell cell--tap" data-go="channel"><span class="cell__lead"><span class="av sq n">GR</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Grace Readers</span></span><span class="cell__sub ell">1,240 members</span></span><span class="cell__trail"><span class="btn btn-s sm">Join</span></span></a><a class="cell cell--tap" data-go="author-community"><span class="cell__lead"><span class="av sq m">IR</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Ifeoma's Readers</span></span><span class="cell__sub ell">860 members</span></span><span class="cell__trail"><span class="btn btn-s sm">Join</span></span></a></div>
   </div>
   </div>
   <nav class="tabbar"><a class="tab" data-go="home"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Home</a><a class="tab" data-go="library"><svg class="ico" aria-hidden="true"><use href="#i-lib"/></svg>Library</a><a class="tab on" data-go="community"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg>Community</a><a class="tab" data-go="profile"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>Profile</a></nav>
 </section>
 
-<section class="screen" id="s-dms" data-flow="6" data-sb="org" data-name="Community: unread" data-note="Same as v25: the Unread filter.|New: Mark all read sits right where you need it." hidden>
-  <div class="body body-end">
-  <div class="hero">
-    <div class="hero__bar"><h1 class="hero__title fill">Community</h1><button class="ib" data-go="rooms" aria-label="Reading rooms"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg></button><button class="ib" data-go="discover" aria-label="Discover communities"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg></button></div>
-    <div class="hero__tabs"><a data-go="community">All <span class="count">5</span></a><button class="on">Unread <span class="count">4</span></button><a data-go="community-groups">Groups</a></div>
+<section class="screen sheet" id="s-community-start" data-base="community" data-flow="6" data-name="Find or start a group" data-note="New: the one place to find a group, start a reading room or join one with a code." hidden>
+  <a class="backdrop" data-go="community" aria-label="Close"></a>
+  <div class="panel"><div class="grab"></div>
+    <div class="ph"><h2>Find or start a group</h2><button class="ib" data-go="community" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="pb">
+      <div class="option-list option-list--flush">
+        <a class="option option--compact" data-go="discover"><span class="option__body"><span class="option__title">Find a group</span><span class="option__sub">Book clubs, author groups and read-alongs</span></span></a>
+        <a class="option option--compact" data-go="create-room"><span class="option__body"><span class="option__title">Start a reading room</span><span class="option__sub">Read one book with friends</span></span></a>
+        <a class="option option--compact" data-go="join-code"><span class="option__body"><span class="option__title">Join with a code</span><span class="option__sub">A friend sent you a code</span></span></a>
+        <a class="option option--compact" data-go="rooms"><span class="option__body"><span class="option__title">My reading rooms</span><span class="option__sub">Everything you are reading with others, and finished rooms</span></span></a>
+      </div>
+    </div>
   </div>
-  <div class="h8 inset pt16"><span class="t-sm t-soft fill">4 conversations with new messages</span><button class="section__link">Mark all read</button></div>
-  <div class="group group--flush pt8"><a class="cell cell--tap" data-go="channel"><span class="cell__lead"><span class="av sq n">GR</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Grace Readers</span><span class="pill night">Live</span></span><span class="cell__sub ell">Chioma: The night vigil chapter 😭 who else cried?</span></span><span class="cell__trail"><span class="v4" style="align-items:flex-end"><span class="t-xs t-muted">now</span><span class="count">8</span></span></span></a><a class="cell cell--tap" data-go="dm"><span class="cell__lead"><span class="av m">IN</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Ifeoma Nwachukwu</span><span class="badge-auth">Author</span></span><span class="cell__sub ell">Ifeoma: Thank you Ngozi! Chapter 12 will answer that 😊</span></span><span class="cell__trail"><span class="v4" style="align-items:flex-end"><span class="t-xs t-muted">45m</span><span class="count">1</span></span></span></a><a class="cell cell--tap" data-go="author-community"><span class="cell__lead"><span class="av sq m">IR</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Ifeoma's Readers</span></span><span class="cell__sub ell">Ifeoma: A small treat: I will answer three questions on Friday</span></span><span class="cell__trail"><span class="v4" style="align-items:flex-end"><span class="t-xs t-muted">1h</span><span class="count">3</span></span></span></a><a class="cell cell--tap" data-go="channel"><span class="cell__lead"><span class="av sq o">AO</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Arpedia Official</span></span><span class="cell__sub ell">Arpedia Team: Reading challenge: finish one book this month to enter the free-year draw</span></span><span class="cell__trail"><span class="v4" style="align-items:flex-end"><span class="t-xs t-muted">3h</span><span class="count">2</span></span></span></a></div>
-  </div>
-  <nav class="tabbar"><a class="tab" data-go="home"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Home</a><a class="tab" data-go="library"><svg class="ico" aria-hidden="true"><use href="#i-lib"/></svg>Library</a><a class="tab on" data-go="community"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg>Community</a><a class="tab" data-go="profile"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>Profile</a></nav>
-</section>
-
-<section class="screen" id="s-community-groups" data-flow="6" data-sb="org" data-name="Community: groups" data-note="Same as v25: the Groups filter hides one-to-one messages.|New: each group says what kind it is and how many members it has." hidden>
-  <div class="body body-end">
-  <div class="hero">
-    <div class="hero__bar"><h1 class="hero__title fill">Community</h1><button class="ib" data-go="rooms" aria-label="Reading rooms"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg></button><button class="ib" data-go="discover" aria-label="Discover communities"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg></button></div>
-    <div class="hero__tabs"><a data-go="community">All <span class="count">5</span></a><a data-go="dms">Unread <span class="count">4</span></a><button class="on">Groups</button></div>
-  </div>
-  <div class="group group--flush pt8">
-    <a class="cell cell--tap" data-go="channel"><span class="cell__lead"><span class="av sq n">GR</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Grace Readers</span><span class="pill night">Live</span></span><span class="cell__sub ell">Club · 1,240 members · reading Harmattan Letters</span></span><span class="cell__trail"><span class="v4" style="align-items:flex-end"><span class="t-xs t-muted">now</span><span class="count">8</span></span></span></a>
-    <a class="cell cell--tap" data-go="author-community"><span class="cell__lead"><span class="av sq m">IR</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Ifeoma's Readers</span></span><span class="cell__sub ell">Author community · 860 members</span></span><span class="cell__trail"><span class="v4" style="align-items:flex-end"><span class="t-xs t-muted">1h</span><span class="count">3</span></span></span></a>
-    <a class="cell cell--tap" data-go="channel"><span class="cell__lead"><span class="av sq o">AO</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Arpedia Official</span></span><span class="cell__sub ell">Official · 12.4k members · announcements</span></span><span class="cell__trail"><span class="v4" style="align-items:flex-end"><span class="t-xs t-muted">3h</span><span class="count">2</span></span></span></a>
-    <a class="cell cell--tap" data-go="room"><span class="cell__lead"><span class="av sq b">HL</span></span><span class="cell__body"><span class="com-row-name"><span class="cell__title">Harmattan Letters Read-Along</span></span><span class="cell__sub ell">Read-along · 64 members</span></span><span class="cell__trail"><span class="v4" style="align-items:flex-end"><span class="t-xs t-muted">5h</span></span></span></a>
-  </div>
-  </div>
-  <nav class="tabbar"><a class="tab" data-go="home"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Home</a><a class="tab" data-go="library"><svg class="ico" aria-hidden="true"><use href="#i-lib"/></svg>Library</a><a class="tab on" data-go="community"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg>Community</a><a class="tab" data-go="profile"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>Profile</a></nav>
 </section>
 
 <section class="screen" id="s-discover" data-flow="6" data-sb="org" data-name="Discover communities" data-note="Same as v25: Search communities, then every community with its type, privacy, description and a Join or Joined button.|New: orange band, type filters, and member counts so joining is an informed choice." hidden>
