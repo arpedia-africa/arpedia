@@ -29,6 +29,7 @@ import {
   type Reaction,
 } from '@arpedia/core';
 import { coverUri } from '@/lib/cover';
+import { useWarmBooks } from '../../../features/04/prefetch';
 import { useSession } from '../../../features/01/session';
 import {
   Bubble,
@@ -149,6 +150,7 @@ export default function RoomScreen() {
 
   const roomQ = useRoom(gid);
   const room = roomQ.data;
+  useWarmBooks([room?.book.id]);
   const history = useRoomHistory(gid);
   const applyProgress = useApplyRoomProgress(gid);
   const chat = useChat(
