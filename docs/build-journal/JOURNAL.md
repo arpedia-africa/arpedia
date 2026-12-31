@@ -254,3 +254,7 @@ Each entry has a date, what happened, and the **lesson** (what a reader should c
 ### 30 Dec: staff hear about new authors and books
 - **The alert system worked; nothing used it for the two things that matter most.** Production had sent staff emails for months about late work, but an application or a book arriving told nobody until it was overdue. A trigger on the revision's status now raises one notice when a book leaves checking, so the three large functions that route books stayed untouched.
 - **Release the reader of a queue before its writer.** The Worker drops notice kinds it doesn't know, so the Worker goes out first and the migration second.
+
+### 31 Dec: released staff alerts, group fixes and month-end earnings
+- **Order: staging, chat Worker, api Worker, three migrations, admin console.** The new database tests ran on staging inside transactions that roll back. The old versions of the replaced functions were saved first, so going back is one file.
+- **The merge missed one line of generated types.** GitHub's checks had been blocked when the pull request was opened and caught it on `main` as soon as they ran again. **Lesson:** when checks can't run, run every one of their steps by hand, not only the tests.
