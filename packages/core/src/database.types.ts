@@ -6365,6 +6365,9 @@ isOneToOne: false
 "_mid_paygo":
 { Args: { "p_book": string }; Returns: number
                            },
+"_month_end":
+{ Args: { "p_month": string }; Returns: string
+                           },
 "_month_start":
 { Args: { "p_month": string }; Returns: string
                            },
