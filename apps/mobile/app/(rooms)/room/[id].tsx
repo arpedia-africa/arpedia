@@ -476,6 +476,20 @@ export default function RoomScreen() {
               },
             ]
           : [
+              ...(room?.is_host
+                ? [
+                    {
+                      key: 'delete',
+                      title: 'Remove message',
+                      danger: true,
+                      ...(offline ? { sub: 'Connect to do this', disabled: true } : null),
+                      onPress: () => {
+                        run({ type: 'delete', message_id: selected.id }, 'Message removed');
+                        setSelected(null);
+                      },
+                    },
+                  ]
+                : []),
               {
                 key: 'report',
                 title: 'Report or block',
