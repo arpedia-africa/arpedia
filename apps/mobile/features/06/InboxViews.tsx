@@ -6,80 +6,41 @@ import {
   Count,
   Cover,
   EmptyState,
-  IconButton,
   OnHero,
   Petals,
-  Pill,
   Press,
+  Section,
   Skeleton,
-  Tabs,
   Text,
   motion,
+  rgba,
   useTheme,
   type AvatarTone,
   type CoverTone,
 } from '@arpedia/ui';
 
-// Flow 06 inbox pieces that mirror prototype elements one to one
-// (`node tools/screen.mjs s-community s-dms s-community-groups --css`).
+// Flow 06 Community pieces that mirror prototype elements one to one
+// (`node tools/screen.mjs s-community s-community-new s-community-start --css`).
 
-export type InboxTab = 'all' | 'unread' | 'groups';
-
-/** `.hero` with `.hero__bar` (title, Reading rooms, Discover) and `.hero__tabs` (All, Unread, Groups). */
-export function CommunityHero({
-  tab,
-  counts,
-  onTab,
-  onRooms,
-  onDiscover,
-}: {
-  tab: InboxTab;
-  counts: { all?: number; unread?: number; groups?: number };
-  onTab: (t: InboxTab) => void;
-  /** Absent while the reading_rooms flag is off (flow 16 rule 27). */
-  onRooms?: () => void;
-  onDiscover: () => void;
-}) {
+/** `.hero.hero--title`: the title on the band, nothing else. */
+export function CommunityHero() {
   const { c, s } = useTheme();
   return (
     <OnHero.Provider value>
-      <View style={{ backgroundColor: c.org, overflow: 'hidden' }}>
+      <View style={{ backgroundColor: c.org, overflow: 'hidden', paddingBottom: s(12) }}>
         <Petals size={s(260)} style={{ right: s(-110), top: s(-90) }} />
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: s(2),
-            minHeight: s(52),
-            paddingLeft: s(16),
-            paddingRight: s(6),
-          }}
-        >
+        <View style={{ justifyContent: 'center', minHeight: s(52), paddingHorizontal: s(16) }}>
           <Text
             variant="display"
             size={30}
             color="onOrg"
             oneLine
             accessibilityRole="header"
-            style={{ flex: 1, lineHeight: s(30) * 1.02 }}
+            style={{ lineHeight: s(30) * 1.02 }}
           >
             Community
           </Text>
-          {onRooms ? (
-            <IconButton icon="book" label="Reading rooms" onPress={onRooms} color={c.onOrg} />
-          ) : null}
-          <IconButton icon="search" label="Discover communities" onPress={onDiscover} color={c.onOrg} />
         </View>
-        <Tabs
-          onBand
-          active={tab}
-          onChange={(k) => onTab(k as InboxTab)}
-          tabs={[
-            { key: 'all', label: 'All', count: counts.all || undefined },
-            { key: 'unread', label: 'Unread', count: counts.unread || undefined },
-            { key: 'groups', label: 'Groups', count: counts.groups || undefined },
-          ]}
-        />
       </View>
     </OnHero.Provider>
   );
@@ -111,18 +72,13 @@ export interface InboxRowView {
   avatarUrl?: string | null;
   /** One-to-one message: round avatar; groups are square (`.av.sq`). */
   person: boolean;
-  live: boolean;
   author: boolean;
   sub: string;
-  time: string;
   unread: number;
   muted: boolean;
 }
 
-/**
- * `.cell.cell--tap` in a flush group: avatar, `.com-row-name` (title + Live pill or Author badge),
- * one-line `.cell__sub`, and `.v4` trail (time over `.count`).
- */
+/** `.cell.cell--tap` in a flush group: avatar, name (Author badge), one-line sub, unread count. */
 export function InboxRowCell({
   row,
   divider,
@@ -154,250 +110,386 @@ export function InboxRowCell({
           <Text size={14.5} weight={600} ellipsis style={{ flexShrink: 1, lineHeight: s(14.5) * 1.3 }}>
             {row.name}
           </Text>
-          {row.live ? <Pill label="Live" tone="night" /> : row.author ? <AuthorBadge /> : null}
+          {row.author ? <AuthorBadge /> : null}
         </View>
         <Text size={12.5} color="ink3" ellipsis style={{ lineHeight: s(12.5) * 1.35 }}>
           {row.sub}
         </Text>
       </View>
-      {/* .cell__trail > .v4 (align-items: flex-end) */}
-      <View style={{ gap: s(4), alignItems: 'flex-end' }}>
-        <Text size={12} color="ink3" oneLine style={{ lineHeight: s(12) * 1.4 }}>
-          {row.time}
-        </Text>
-        {row.unread > 0 ? (
-          row.muted ? (
-            // Muted groups: a quiet dot, not a number (rule 5)
-            <View style={{ width: s(9), height: s(9), borderRadius: 999, backgroundColor: c.line }} />
-          ) : (
-            <Count value={row.unread} />
-          )
-        ) : null}
-      </View>
+      {row.unread > 0 ? (
+        row.muted ? (
+          // Muted groups: a quiet dot, not a number (rule 5)
+          <View style={{ width: s(9), height: s(9), borderRadius: 999, backgroundColor: c.line }} />
+        ) : (
+          <Count value={row.unread} />
+        )
+      ) : null}
     </Press>
   );
 }
 
-/** `.group.group--flush.pt8` of inbox rows. */
-export function InboxList({ rows, onOpen }: { rows: InboxRowView[]; onOpen: (row: InboxRowView) => void }) {
-  const { c, s } = useTheme();
-  // Rows draw their own `.cell + .cell` divider (kit Group would add a second one around non-Cells).
+/** `.section` with `.group.group--flush`: Your groups or Private messages. */
+export function InboxSection({
+  title,
+  rows,
+  total,
+  onOpen,
+  onShowAll,
+  onMarkAll,
+}: {
+  title: string;
+  rows: InboxRowView[];
+  /** All the rows there are; more than `rows` adds "Show all N". */
+  total: number;
+  onOpen: (row: InboxRowView) => void;
+  onShowAll: () => void;
+  /** Present while something is unread. */
+  onMarkAll?: () => void;
+}) {
+  const { c, s, bw } = useTheme();
   return (
-    <View style={{ paddingTop: s(8) }}>
-      <View style={{ backgroundColor: c.white }}>
-        {rows.map((r, i) => (
-          <InboxRowCell key={r.id} row={r} divider={i > 0} onPress={() => onOpen(r)} />
-        ))}
-      </View>
-    </View>
+    <Section title={title} link={onMarkAll ? 'Mark all read' : undefined} onLink={onMarkAll}>
+      {rows.map((r, i) => (
+        <InboxRowCell key={r.id} row={r} divider={i > 0} onPress={() => onOpen(r)} />
+      ))}
+      {total > rows.length ? (
+        <Press
+          onPress={onShowAll}
+          pressScale={motion.press.row}
+          accessibilityRole="button"
+          style={{
+            minHeight: s(48),
+            justifyContent: 'center',
+            paddingHorizontal: s(16),
+            borderTopWidth: bw(1),
+            borderTopColor: c.line,
+          }}
+        >
+          <Text size={13.5} weight={600} color="orgInk" oneLine>
+            {`Show all ${total}`}
+          </Text>
+        </Press>
+      ) : null}
+    </Section>
   );
 }
 
-/** `.h8.inset.pt16`: "N conversations with new messages" and Mark all read (`.section__link`). */
-export function UnreadBar({
-  count,
-  onMarkAll,
-  busy,
-}: {
-  count: number;
-  onMarkAll: () => void;
-  busy?: boolean;
-}) {
-  const { s } = useTheme();
+/** `.com-pace`: my progress as the bar, everyone else as a dot. */
+function Pace({ mine, others, track }: { mine: number; others: number[]; track?: string }) {
+  const { c, s } = useTheme();
+  // A dot at 0% or 100% stays inside the bar's ends.
+  const at = (p: number) => `${Math.max(2, Math.min(98, p))}%` as const;
   return (
     <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
       style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: s(8),
-        paddingHorizontal: s(16),
-        paddingTop: s(16),
+        height: s(6),
+        borderRadius: s(6),
+        backgroundColor: track ?? c.surface,
+        marginTop: s(12),
+        marginBottom: s(7),
       }}
     >
-      <Text size={13.5} color="ink2" oneLine style={{ flex: 1, lineHeight: s(13.5) * 1.45 }}>
-        {`${count} conversation${count === 1 ? '' : 's'} with new messages`}
-      </Text>
-      <Press onPress={onMarkAll} disabled={busy} hitSlop={12} pressScale={1} accessibilityRole="button">
-        <Text size={13} weight={600} color="orgInk" oneLine>
-          Mark all read
-        </Text>
-      </Press>
+      <View
+        style={{
+          width: `${Math.max(0, Math.min(100, mine))}%`,
+          height: '100%',
+          borderRadius: s(6),
+          backgroundColor: c.acc,
+        }}
+      />
+      {others.map((p, i) => (
+        <View
+          key={i}
+          style={{
+            position: 'absolute',
+            left: at(p),
+            top: s(3) - s(6),
+            width: s(12),
+            height: s(12),
+            marginLeft: -s(6),
+            borderRadius: 999,
+            borderWidth: s(3),
+            borderColor: c.ink3,
+            backgroundColor: c.white,
+          }}
+        />
+      ))}
     </View>
   );
 }
 
-export interface RoomsSummary {
-  people: { name: string; tone: AvatarTone }[];
-  readingNow: number;
-  books: { title: string; tone: CoverTone; uri?: string }[];
+export interface TogetherRowView {
+  id: string;
+  name: string;
+  book: string;
+  tone: CoverTone;
+  coverUrl?: string;
+  mine: number;
+  others: number[];
+  /** "You are at 34%. 2 friends are ahead of you." */
+  line: string;
+  unread: number;
+  muted: boolean;
 }
 
-/** `.rt-card`: 16 padding, radius 18, 1px inset line (rooms: tinted, row with covers). */
-function RtCard({
-  rooms,
+/** `.com-room`: cover, room name (unread count), book, everyone's place and one line about it. */
+function TogetherRow({
+  row,
+  divider,
   onPress,
-  children,
-  label,
 }: {
-  rooms?: boolean;
+  row: TogetherRowView;
+  divider: boolean;
   onPress: () => void;
-  children: ReactNode;
-  label: string;
 }) {
-  const { c, s } = useTheme();
+  const { c, s, bw } = useTheme();
   return (
     <Press
       onPress={onPress}
-      pressScale={0.98}
+      pressScale={motion.press.row}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={`${row.name}, ${row.book}. ${row.line}${row.unread ? ` ${row.unread} unread` : ''}`}
       style={{
-        overflow: 'hidden',
-        flexDirection: rooms ? 'row' : 'column',
-        alignItems: rooms ? 'center' : 'stretch',
-        gap: s(rooms ? 12 : 4),
-        padding: s(16),
-        borderRadius: s(18),
-        backgroundColor: rooms ? c.orgTint2 : c.white,
-        boxShadow: `inset 0 0 0 1px ${rooms ? `rgba(${c.orgRgb},0.22)` : c.line}`,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: s(14),
+        paddingTop: s(divider ? 14 : 2),
+        paddingBottom: s(14),
+        ...(divider ? { borderTopWidth: bw(1), borderTopColor: c.line } : null),
       }}
     >
-      {children}
+      <View style={{ width: s(58) }}>
+        <Cover title={row.book} tone={row.tone} uri={row.coverUrl} size={48} fluid />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: s(6) }}>
+          <Text size={15.5} weight={700} ellipsis style={{ flexShrink: 1, lineHeight: s(15.5) * 1.25 }}>
+            {row.name}
+          </Text>
+          {row.unread > 0 && !row.muted ? <Count value={row.unread} /> : null}
+        </View>
+        <Text size={13} color="ink2" ellipsis style={{ marginTop: s(2), lineHeight: s(13) * 1.4 }}>
+          {row.book}
+        </Text>
+        <Pace mine={row.mine} others={row.others} />
+        <Text size={13} color="ink2" numberOfLines={2} style={{ marginTop: s(2), lineHeight: s(13) * 1.4 }}>
+          {row.line}
+        </Text>
+      </View>
     </Press>
   );
 }
 
-function RtTitle({ children }: { children: string }) {
-  const { s } = useTheme();
-  return (
-    <Text variant="h3" weight={700} oneLine style={{ lineHeight: s(18) * 1.45 }}>
-      {children}
-    </Text>
-  );
-}
-
-function RtSub({ children }: { children: string }) {
-  const { s } = useTheme();
-  return (
-    <Text size={13} color="ink2" style={{ lineHeight: s(13) * 1.35 }}>
-      {children}
-    </Text>
-  );
-}
-
-const TAGS = ['Church', 'Campus', 'Lagos', 'Author circles', 'Read-alongs'];
-
-/** `.rt`: "Read together" with the Reading rooms card and the Discover communities card. */
-export function ReadTogether({
-  rooms,
-  onRooms,
-  onDiscover,
+/** `.section` of `.com-room` rows. */
+export function ReadingTogether({
+  rows,
+  onOpen,
+  onSeeAll,
 }: {
-  rooms?: RoomsSummary;
-  /** Absent while the reading_rooms flag is off (flow 16 rule 27). */
-  onRooms?: () => void;
-  onDiscover: () => void;
+  rows: TogetherRowView[];
+  onOpen: (id: string) => void;
+  /** Present when there are more rooms than shown, or finished ones. */
+  onSeeAll?: () => void;
+}) {
+  const { s } = useTheme();
+  return (
+    <Section title="Reading together" link={onSeeAll ? 'See all' : undefined} onLink={onSeeAll}>
+      <View style={{ paddingHorizontal: s(16) }}>
+        {rows.map((r, i) => (
+          <TogetherRow key={r.id} row={r} divider={i > 0} onPress={() => onOpen(r.id)} />
+        ))}
+      </View>
+    </Section>
+  );
+}
+
+/** Reading together for someone with groups but no room yet: one line and one button. */
+export function TogetherNone({ onStart }: { onStart: () => void }) {
+  const { s } = useTheme();
+  return (
+    <Section title="Reading together">
+      <View style={{ paddingHorizontal: s(16), gap: s(10), alignItems: 'flex-start' }}>
+        <Text size={14} color="ink2" style={{ lineHeight: s(14) * 1.45 }}>
+          Pick a book, invite a friend, and see how far each of you has read.
+        </Text>
+        <Btn label="Start a reading room" variant="s" size="sm" onPress={onStart} />
+      </View>
+    </Section>
+  );
+}
+
+/** New reader (`s-community-new`): what reading together looks like, and two ways to start. */
+export function NewReaderIntro({
+  book,
+  onStart,
+  onCode,
+}: {
+  /** A real book for the sample; the sample is left out until there is one. */
+  book?: { title: string; tone: CoverTone; uri?: string };
+  onStart: () => void;
+  onCode: () => void;
 }) {
   const { c, s } = useTheme();
   return (
-    <View style={{ gap: s(10), paddingTop: s(20), paddingHorizontal: s(16), paddingBottom: s(16) }}>
-      <Text
-        variant="h3"
-        oneLine
-        accessibilityRole="header"
-        style={{ marginHorizontal: s(2), marginBottom: s(2), lineHeight: s(18) * 1.45 }}
-      >
-        Read together
-      </Text>
-      {onRooms ? (
-        <RtCard rooms onPress={onRooms} label="Reading rooms">
-          <View style={{ flex: 1, minWidth: 0, gap: s(4) }}>
-            <RtTitle>Reading rooms</RtTitle>
-            <RtSub>One book, read chapter by chapter with friends</RtSub>
-            {rooms && rooms.readingNow > 0 ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: s(8), marginTop: s(8) }}>
-                <View style={{ flexDirection: 'row' }}>
-                  {rooms.people.slice(0, 3).map((p, i) => (
-                    // .rt-avs .av: 2px ring in the card tint, overlapping by 5
-                    <View
-                      key={p.name + i}
-                      style={{
-                        marginLeft: i ? -s(5) - s(2) * 2 : -s(2),
-                        marginVertical: -s(2),
-                        padding: s(2),
-                        borderRadius: 999,
-                        backgroundColor: c.orgTint2,
-                      }}
-                    >
-                      <Avatar name={p.name} tone={p.tone} size="sm" />
-                    </View>
-                  ))}
-                </View>
-                <Text size={12} weight={600} color="ink2" oneLine style={{ flexShrink: 1 }}>
-                  {`${rooms.readingNow} friend${rooms.readingNow === 1 ? '' : 's'} reading now`}
-                </Text>
-              </View>
-            ) : null}
+    <View>
+      {/* .com-hi */}
+      <View style={{ paddingTop: s(22), paddingHorizontal: s(16), gap: s(8) }}>
+        <Text
+          family="display"
+          weight={800}
+          size={22}
+          accessibilityRole="header"
+          style={{ lineHeight: s(22) * 1.12, letterSpacing: -s(22) * 0.015 }}
+        >
+          Read a book with someone
+        </Text>
+        <Text size={14.5} color="ink2" style={{ lineHeight: s(14.5) * 1.45 }}>
+          Pick a book, invite a friend, and see how far each of you has read.
+        </Text>
+      </View>
+      {/* .com-try */}
+      {book ? (
+        <View
+          accessible
+          accessibilityLabel={`Example: you and two friends reading ${book.title}`}
+          style={{
+            marginTop: s(14),
+            marginHorizontal: s(16),
+            borderRadius: s(16),
+            padding: s(16),
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: s(14),
+            backgroundColor: c.orgTint2,
+          }}
+        >
+          <Cover title={book.title} tone={book.tone} uri={book.uri} size={64} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text size={14.5} weight={600} ellipsis style={{ lineHeight: s(14.5) * 1.3 }}>
+              {book.title}
+            </Text>
+            <Pace mine={34} others={[22, 58]} track={rgba(c.orgRgb, 0.16)} />
+            <Text size={13} color="ink2" oneLine>
+              You and two friends
+            </Text>
           </View>
-          {rooms && rooms.books.length >= 2 ? (
-            <View style={{ width: s(86), height: s(96) }}>
-              {[rooms.books[0]!, rooms.books[1]!].map((b, i) => (
-                <View
-                  key={b.title + i}
-                  style={{
-                    position: 'absolute',
-                    width: s(56),
-                    ...(i === 0
-                      ? { right: 0, top: s(2), transform: [{ rotate: '8deg' }], zIndex: 0 }
-                      : { left: 0, top: s(10), transform: [{ rotate: '-6deg' }], zIndex: 1 }),
-                  }}
-                >
-                  <Cover
-                    title={b.title}
-                    tone={b.tone}
-                    uri={b.uri}
-                    size={48}
-                    fluid
-                    boxShadow="0 10px 18px -10px rgba(0,0,0,0.45)"
-                  />
-                </View>
-              ))}
-            </View>
-          ) : null}
-        </RtCard>
-      ) : null}
-      <RtCard onPress={onDiscover} label="Discover communities">
-        <RtTitle>Discover communities</RtTitle>
-        <RtSub>Find readers who love what you love</RtSub>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: s(6), marginTop: s(10) }}>
-          {TAGS.map((t) => (
-            <View
-              key={t}
-              style={{
-                paddingVertical: s(6),
-                paddingHorizontal: s(11),
-                borderRadius: 999,
-                backgroundColor: c.orgTint2,
-                boxShadow: `inset 0 0 0 1px rgba(${c.orgRgb},0.18)`,
-              }}
-            >
-              <Text size={12.5} weight={600} color="orgInk" oneLine>
-                {t}
-              </Text>
-            </View>
-          ))}
         </View>
-      </RtCard>
+      ) : null}
+      {/* .com-start */}
+      <View style={{ marginTop: s(16), paddingHorizontal: s(16), gap: s(8) }}>
+        <Btn label="Start a reading room" block onPress={onStart} />
+        <Btn label="Join with a code" variant="g" block onPress={onCode} />
+      </View>
     </View>
   );
 }
 
-/** Six skeleton rows while the inbox loads. */
-export function InboxSkeleton() {
+export interface JoinRowView {
+  id: string;
+  name: string;
+  tone: AvatarTone;
+  avatarUrl?: string | null;
+  /** "860 members" */
+  sub: string;
+}
+
+/** "Groups to join": public groups with a Join button each; See all opens Discover. */
+export function GroupsToJoin({
+  rows,
+  joining,
+  onOpen,
+  onJoin,
+  onSeeAll,
+}: {
+  rows: JoinRowView[];
+  /** The group being joined. */
+  joining?: string;
+  onOpen: (id: string) => void;
+  onJoin: (id: string) => void;
+  onSeeAll: () => void;
+}) {
   const { c, s, bw } = useTheme();
   return (
-    <View style={{ paddingTop: s(8) }}>
-      {Array.from({ length: 6 }, (_, i) => (
+    <Section title="Groups to join" link="See all" onLink={onSeeAll}>
+      {rows.map((r, i) => (
+        <Press
+          key={r.id}
+          onPress={() => onOpen(r.id)}
+          pressScale={motion.press.row}
+          accessibilityLabel={`${r.name}, ${r.sub}`}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: s(12),
+            paddingVertical: s(12),
+            paddingHorizontal: s(16),
+            minHeight: s(56),
+            ...(i ? { borderTopWidth: bw(1), borderTopColor: c.line } : null),
+          }}
+        >
+          <Avatar name={r.name} uri={r.avatarUrl ?? undefined} tone={r.tone} square />
+          <View style={{ flex: 1, minWidth: 0, gap: s(2) }}>
+            <Text size={14.5} weight={600} ellipsis style={{ lineHeight: s(14.5) * 1.3 }}>
+              {r.name}
+            </Text>
+            <Text size={12.5} color="ink3" ellipsis style={{ lineHeight: s(12.5) * 1.35 }}>
+              {r.sub}
+            </Text>
+          </View>
+          <Btn label="Join" variant="s" size="sm" loading={joining === r.id} onPress={() => onJoin(r.id)} />
+        </Press>
+      ))}
+    </Section>
+  );
+}
+
+/** `.com-foot`: the one button that finds and starts everything. */
+export function CommunityFoot({ children }: { children: ReactNode }) {
+  const { c, s, bw } = useTheme();
+  return (
+    <View
+      style={{
+        paddingVertical: s(12),
+        paddingHorizontal: s(16),
+        backgroundColor: c.white,
+        borderTopWidth: bw(1),
+        borderTopColor: c.line,
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** Loading: one section of room rows, then one of group rows. */
+export function CommunitySkeleton() {
+  const { c, s, bw } = useTheme();
+  const head = (
+    <View style={{ paddingTop: s(28), paddingHorizontal: s(16), paddingBottom: s(16) }}>
+      <Skeleton width={s(150)} height={s(18)} />
+    </View>
+  );
+  return (
+    <View>
+      {head}
+      {[0, 1].map((i) => (
+        <View
+          key={i}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: s(14), padding: s(16), paddingTop: 0 }}
+        >
+          <Skeleton width={s(58)} height={s(87)} radius={6} />
+          <View style={{ flex: 1, gap: s(9) }}>
+            <Skeleton width="60%" height={14} />
+            <Skeleton width="45%" height={11} />
+            <Skeleton width="100%" height={6} />
+            <Skeleton width="75%" height={11} />
+          </View>
+        </View>
+      ))}
+      {head}
+      {[0, 1, 2].map((i) => (
         <View
           key={i}
           style={{
@@ -417,42 +509,6 @@ export function InboxSkeleton() {
           </View>
         </View>
       ))}
-    </View>
-  );
-}
-
-/** Empty, caught-up and error states for the three filters. */
-export function InboxEmpty({
-  tab,
-  onDiscover,
-  onRooms,
-}: {
-  tab: InboxTab;
-  onDiscover: () => void;
-  /** Absent while the reading_rooms flag is off (flow 16 rule 27). */
-  onRooms?: () => void;
-}) {
-  const { s } = useTheme();
-  if (tab === 'unread') return <EmptyState title="You're all caught up." />;
-  if (tab === 'groups')
-    return (
-      <EmptyState
-        title="You haven't joined any groups yet."
-        action={{ label: 'Discover', onPress: onDiscover }}
-      />
-    );
-  return (
-    <View>
-      <EmptyState
-        title="No conversations yet"
-        body={onRooms ? 'Join a community or start a reading room' : 'Join a community to start talking'}
-        action={{ label: 'Discover', onPress: onDiscover }}
-      />
-      {onRooms ? (
-        <View style={{ alignItems: 'center', marginTop: -s(26) }}>
-          <Btn label="Reading rooms" variant="g" size="md" onPress={onRooms} />
-        </View>
-      ) : null}
     </View>
   );
 }

@@ -6,8 +6,8 @@ import { supabase } from '@/lib/supabase';
 
 // Flow 06 Server: InboxDO (06-12). While the Community tab is on screen it keeps one socket to the
 // reader's InboxDO, watching the conversations listed. `activity` refetches the rows and counts
-// (debounced); `reading_now` feeds the Live badge (rule 25: 2 or more reading). The 20 s poll in
-// data.ts stays as the fallback when the socket is down or the Worker has no InboxDO.
+// (debounced). The 20 s poll in data.ts stays as the fallback when the socket is down or the Worker
+// has no InboxDO.
 
 const CHAT_URL = process.env.EXPO_PUBLIC_CHAT_URL ?? '';
 /** The InboxDO keeps at most 100 watches per reader. */
@@ -16,8 +16,6 @@ const MAX_WATCH = 100;
 const REWATCH_MS = 4 * 60_000;
 const PING_MS = 25_000;
 const REFETCH_DEBOUNCE_MS = 800;
-/** Rule 25: a group is Live with at least 2 people in it. */
-export const LIVE_MIN = 2;
 /** After this many failed connects in a row the poll carries on alone until the next visit. */
 const MAX_ATTEMPTS = 6;
 
@@ -25,10 +23,9 @@ function write(sock: WebSocket | null, f: InboxClientFrame) {
   if (sock?.readyState === WebSocket.OPEN) sock.send(JSON.stringify(f));
 }
 
-/** Reading-now counts pushed for the watched conversations (absent until the server says). */
-export function useInboxLive(groupIds: string[], active: boolean): ReadonlyMap<string, number> {
+/** Keeps the conversation lists fresh while `active`. */
+export function useInboxLive(groupIds: string[], active: boolean): void {
   const qc = useQueryClient();
-  const [readingNow, setReadingNow] = useState<ReadonlyMap<string, number>>(new Map());
   const ws = useRef<WebSocket | null>(null);
   const ids = groupIds.slice(0, MAX_WATCH);
   const key = ids.join(',');
@@ -66,13 +63,6 @@ export function useInboxLive(groupIds: string[], active: boolean): ReadonlyMap<s
 
     const onFrame = (f: InboxServerFrame) => {
       if (f.type === 'activity') refresh();
-      else if (f.type === 'reading_now')
-        setReadingNow((m) => {
-          if (m.get(f.group_id) === f.reading_now) return m;
-          const next = new Map(m);
-          next.set(f.group_id, f.reading_now);
-          return next;
-        });
     };
 
     const connect = async () => {
@@ -133,6 +123,4 @@ export function useInboxLive(groupIds: string[], active: boolean): ReadonlyMap<s
       ws.current = null;
     };
   }, [active, appActive, qc]);
-
-  return readingNow;
 }

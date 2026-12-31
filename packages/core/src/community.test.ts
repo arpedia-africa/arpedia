@@ -1,18 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayLabel, inboxTime, memberCount, tabBadgeLabel, unreadLabel, uuid7 } from './community';
-
-describe('inboxTime', () => {
-  const now = new Date(2026, 10, 18, 12, 0, 0);
-  const ago = (ms: number) => new Date(now.getTime() - ms);
-  it('steps from now to minutes, hours, days, then a date', () => {
-    expect(inboxTime(ago(20_000), now)).toBe('now');
-    expect(inboxTime(ago(45 * 60_000), now)).toBe('45m');
-    expect(inboxTime(ago(60 * 60_000), now)).toBe('1h');
-    expect(inboxTime(ago(3 * 3_600_000 + 59 * 60_000), now)).toBe('3h');
-    expect(inboxTime(ago(4 * 86_400_000), now)).toBe('4d');
-    expect(inboxTime(new Date(2026, 10, 10, 9, 0), now)).toBe('10 Nov');
-  });
-});
+import { dayLabel, memberCount, tabBadgeLabel, unreadLabel, uuid7 } from './community';
 
 describe('unread caps', () => {
   it('caps rows at 99+ and the tab at 9+', () => {

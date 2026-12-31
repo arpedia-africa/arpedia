@@ -4,7 +4,6 @@ import { usePostHog } from 'posthog-react-native';
 // Flow 06 events (Analytics section). Never send message text or names.
 export type CommunityEvent =
   | 'community_opened'
-  | 'inbox_filter_changed'
   | 'group_joined'
   | 'group_left'
   | 'message_sent'

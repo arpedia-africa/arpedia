@@ -119,19 +119,6 @@ export const CLOSE_FORBIDDEN = 4403;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** Inbox times: now, 45m, 1h, 3h, 4d, then "10 Nov" (a week or more). */
-export function inboxTime(at: Date | string, now: Date = new Date()): string {
-  const d = typeof at === 'string' ? new Date(at) : at;
-  const mins = Math.floor((now.getTime() - d.getTime()) / 60_000);
-  if (mins < 1) return 'now';
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d`;
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
-}
-
 /** Row unread number: 99 and over shows "99+". */
 export function unreadLabel(n: number): string {
   return n > 99 ? '99+' : String(n);

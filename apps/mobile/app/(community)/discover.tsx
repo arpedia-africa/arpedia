@@ -153,7 +153,12 @@ export default function Discover() {
                 row={toRowView(g)}
                 divider={i > 0}
                 busy={join.isPending && join.variables === g.id}
-                onOpen={() => router.push(`/chat/${g.id}`)}
+                // The same screen as from Community: author groups have their own.
+                onOpen={() =>
+                  g.kind === 'author'
+                    ? router.push({ pathname: '/community/[id]', params: { id: g.id } })
+                    : router.push(`/chat/${g.id}`)
+                }
                 onJoin={() =>
                   join.mutate(g.id, {
                     onSuccess: () => {
