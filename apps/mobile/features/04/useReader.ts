@@ -31,13 +31,14 @@ import {
   type WebToNative,
 } from '@arpedia/reader';
 import { supabase } from '@/lib/supabase';
+import { currentUserId } from '@/lib/query';
 import { captureError } from '@/lib/telemetry';
 import { useOnline } from '../03/book';
 import { rpcError } from '../03/UnlockSheet';
 import { applyProgress } from '../05/library';
 import { syncRoomProgress } from '../07/data';
 import { flushProgress, sendProgress, sendSession } from './progressQueue';
-import { b64 } from './crypto';
+import { b64, savedDeviceId } from './crypto';
 import { BookFiles, type BookManifest } from './bookfiles';
 import {
   loadPendingStore,
@@ -48,11 +49,12 @@ import {
   type ReaderState,
 } from './state';
 import { useTrack } from './analytics';
-import { deviceId, WorkerError } from './worker';
+import { takeOpening } from './prefetch';
+import { deviceId, unreachable, WorkerError } from './worker';
 import { flushAnnotations, queuedAnnotations, saveAnnotations, type AnnotationRow } from './annotationQueue';
 import { useAskPush } from '../15/push';
 
-export type ReaderPhase = 'loading' | 'ready' | 'error' | 'offline' | 'expired';
+export type ReaderPhase = 'loading' | 'ready' | 'error' | 'offline' | 'slow' | 'expired';
 
 export interface UnlockedToast {
   chapter_uid: string;
@@ -195,6 +197,11 @@ export function useReader(
   /** Notes changed here since the book opened: they win over the pull that is still on its way. */
   const touched = useRef(new Set<string>());
   const openedFrom = useRef<'phone' | 'network'>('network');
+  /** When each step of this opening was done, in ms from the start (`reader_ready_ms`). */
+  const steps = useRef<Record<string, number>>({});
+  const step = (name: string) => {
+    steps.current[`${name}_ms`] ??= Date.now() - openedAt.current;
+  };
   const [elsewhere, setElsewhere] = useState<ElsewhereOffer | null>(null);
   const [search, setSearch] = useState<{
     query: string;
@@ -265,20 +272,35 @@ export function useReader(
       ready.current = false;
       setPageKey((n) => n + 1);
     }
-    const f = new BookFiles(bookId, revisionId, state.owns_book || state.is_author);
+    step('state');
+    // Read was tapped a moment ago: the links and keys it asked for are this opening's.
+    const f =
+      takeOpening(bookId, revisionId) ??
+      new BookFiles(bookId, revisionId, state.owns_book || state.is_author);
     files.current = f;
     (async () => {
       setPhase('loading');
       touched.current.clear();
       setSettings(toSettings(state.reader_settings));
-      pending.current ??= await loadPendingStore();
-      const raw = await AsyncStorage.getItem(posKey(bookId)).catch(() => null);
+      // What this phone already knows, read together. None of it waits for the network.
+      const [charges, raw, device, uid, stored] = await Promise.all([
+        pending.current ?? loadPendingStore(),
+        AsyncStorage.getItem(posKey(bookId)).catch(() => null),
+        savedDeviceId().catch(() => null),
+        currentUserId(),
+        f.loadStoredKeys(),
+      ]);
+      pending.current = charges;
       localPos.current = raw ? (JSON.parse(raw) as LocalPosition) : null;
-      myDevice.current = await deviceId().catch(() => null);
-      userId.current = (await supabase.auth.getSession()).data.session?.user.id ?? null;
-      const uid = userId.current;
+      myDevice.current = device;
+      userId.current = uid;
       // This phone's own unsent notes are drawn with the page; the rest follow behind it.
       const waiting = uid ? (await queuedAnnotations(uid)).filter((r) => r.book_id === bookId) : [];
+      step('phone');
+      // The chapters this opening can start in: where this phone was, and where the server says.
+      const here = [localPos.current?.chapter_uid, state.position?.chapter_uid].filter((c) => c != null);
+      const starts = state.chapters.filter((c) => here.includes(c.chapter_uid));
+      if (!starts.length && state.chapters[0]) starts.push(state.chapters[0]);
       const show = (m: BookManifest, ok: boolean) => {
         if (!live) return;
         setManifest(m);
@@ -290,13 +312,13 @@ export function useReader(
 
       // Opened here before, licence still running, every open chapter's key here: open from the
       // phone at once and check with the server behind it. Access rules are the same as offline.
-      const stored = await f.loadStoredKeys();
       const complete = state.chapters.every((c) => c.access !== 'unlocked' || f.hasKey(c.chapter_uid));
       if (attempt === 0 && stored && complete && f.hasManifest() && (await f.licenceValid())) {
         openedFrom.current = 'phone';
         const m = await f.loadManifest();
+        step('files');
         show(m, true);
-        await f.refreshLinks().catch((e) => {
+        await f.open(starts.map((c) => c.chapter_uid)).all.catch((e) => {
           // Taken away (device removed, book withdrawn): closed, as when it is asked first.
           if (e instanceof WorkerError && CLOSED.has(e.code)) throw e;
         });
@@ -304,19 +326,32 @@ export function useReader(
       }
 
       let fromStore = false;
+      const asked = f.open(starts.map((c) => c.chapter_uid));
+      // The files come as soon as their links are here, while the first keys are being unsealed.
+      const early = asked.links.then(() => {
+        step('links');
+        const access = Object.fromEntries(state.chapters.map((c) => [c.ord, c.access]));
+        void f.warmPackage();
+        void f.warmOpening(
+          starts.map((c) => c.ord),
+          access,
+        );
+        return f.loadManifest();
+      });
+      early.catch(() => undefined); // asked again below
       try {
-        await f.refreshLinks();
+        await asked.first;
+        step('keys');
+        // Registered by the request when this phone had never opened a book.
+        myDevice.current ??= await savedDeviceId().catch(() => null);
+        asked.all.catch((e) => captureError(e, { book_id: bookId, revision_id: revisionId }));
       } catch (e) {
-        // Offline, or maintenance (rule 26): a book on the phone opens from its stored keys.
-        if (!(e instanceof WorkerError) || (e.code !== 'offline' && e.code !== 'maintenance')) throw e;
-        if (!stored) {
-          if (live) setPhase('offline');
-          return;
-        }
+        // Offline, too slow, or maintenance (rule 26): a book on the phone opens from its stored keys.
+        if (!unreachable(e) || !stored) throw e;
         fromStore = true;
       }
-      if (!fromStore) void f.warmPackage();
-      const m = await f.loadManifest();
+      const m = fromStore ? await f.loadManifest() : await early;
+      step('files');
       const ok = await f.licenceValid();
       if (!live) return;
       if (!ok && f.licenceUntil() != null) track('license_expired_open_attempt');
@@ -330,9 +365,11 @@ export function useReader(
       if (!live) return;
       setError(String((e as Error)?.message ?? e));
       // Maintenance shows the maintenance screen over the reader (AppGate); here it waits like offline.
-      const offline = e instanceof WorkerError && (e.code === 'offline' || e.code === 'maintenance');
-      setPhase(offline ? 'offline' : 'error');
-      if (!offline) track('reader_error', { code: e instanceof WorkerError ? e.code : 'prepare_failed' });
+      const offline = unreachable(e);
+      const slow = e instanceof WorkerError && e.code === 'slow';
+      setPhase(slow ? 'slow' : offline ? 'offline' : 'error');
+      if (!offline || slow)
+        track('reader_error', { code: e instanceof WorkerError ? e.code : 'prepare_failed' });
       if (!offline)
         captureError(e, { book_id: bookId, revision_id: revisionId, bundle_version: BRIDGE_VERSION });
     });
@@ -833,6 +870,7 @@ export function useReader(
       }
       switch (m.type) {
         case 'ready':
+          step('page');
           ready.current = true;
           opened.current = false;
           openBook();
@@ -858,7 +896,11 @@ export function useReader(
         case 'relocate':
           if (!readyTracked.current) {
             readyTracked.current = true;
-            track('reader_ready_ms', { ms: Date.now() - openedAt.current, from: openedFrom.current });
+            track('reader_ready_ms', {
+              ms: Date.now() - openedAt.current,
+              from: openedFrom.current,
+              ...steps.current,
+            });
           }
           onRelocate(m.payload);
           return;

@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { useTrack } from '../../../features/03/analytics';
 import { useTrack as useReaderTrack } from '../../../features/04/analytics';
 import { BookPageSkeleton, BookPageView } from '../../../features/03/BookViews';
-import { useWarmBooks } from '../../../features/04/prefetch';
+import { startOpening, useWarmBooks } from '../../../features/04/prefetch';
 import { bookKey, toModel, useBookPage, useOnline, type BookPageData } from '../../../features/03/book';
 import { homeKey } from '../../../features/02/home';
 import { GiftSheet, TipSheet } from '../../../features/03/GiftSheet';
@@ -44,6 +44,10 @@ export default function BookPage() {
   const online = useOnline();
   // Read opens at once: the first files come while the reader looks at this page.
   useWarmBooks([d && !d.coming_soon ? id : null]);
+  const toReader = () => {
+    startOpening(qc, id);
+    router.push({ pathname: '/read/[id]', params: { id } });
+  };
 
   const viewed = useRef(false);
   useEffect(() => {
@@ -228,7 +232,7 @@ export default function BookPage() {
             go('discussion');
           },
           onMain: () => {
-            if (!d.coming_soon) return router.push({ pathname: '/read/[id]', params: { id } });
+            if (!d.coming_soon) return toReader();
             if (!online) return toast({ message: 'Connect to continue' });
             if (!notify.isPending) notify.mutate(!waiting);
           },
@@ -251,7 +255,7 @@ export default function BookPage() {
         open={sheet}
         need={need}
         onClose={() => setSheet(null)}
-        onRead={() => router.push({ pathname: '/read/[id]', params: { id } })}
+        onRead={toReader}
         onPlans={toPlans}
         // A gift or tip shortfall closes once the credits land, so the reader can send it again.
         onBuyPack={(p) =>
