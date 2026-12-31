@@ -27,6 +27,7 @@ import {
   DayMarker,
   type BubbleView,
 } from '../../../features/06/ChatViews';
+import { PinnedBar } from '../../../features/06/Pinned';
 import {
   OptionList,
   ReactionRow,
@@ -253,11 +254,21 @@ export default function Chat() {
         toast({
           message: /already/i.test(String((e as Error).message))
             ? 'You already reported this.'
-            : "That didn't work. Try again.",
+            : /pin_limit/.test(String((e as Error).message))
+              ? 'You can pin up to 3 messages. Unpin one first.'
+              : "That didn't work. Try again.",
         }),
     });
 
   const canModerate = g?.role === 'owner' || g?.role === 'moderator';
+  // The owner's own messages stay the owner's to remove (delete_message).
+  const canRemove = canModerate && (g?.role === 'owner' || selected?.sender_id !== g?.owner_id);
+  /** Scrolls to a message that is on the page. */
+  const jumpTo = (id: string) => {
+    const index = items.findIndex((x) => x.key === id);
+    if (index >= 0) listRef.current?.scrollToIndex({ index, viewPosition: 0.3 });
+    return index >= 0;
+  };
   const actions: OptionItem[] = selected
     ? [
         { key: 'reply', title: 'Reply', onPress: () => (setReplyTo(selected), setSelected(null)) },
@@ -280,7 +291,10 @@ export default function Chat() {
                 title: selected.pinned ? 'Unpin' : 'Pin',
                 ...(offline ? { sub: 'Connect to do this', disabled: true } : null),
                 onPress: () => {
-                  run({ type: selected.pinned ? 'unpin' : 'pin', message_id: selected.id });
+                  run(
+                    { type: selected.pinned ? 'unpin' : 'pin', message_id: selected.id },
+                    selected.pinned ? 'Unpinned' : 'Pinned',
+                  );
                   setSelected(null);
                 },
               },
@@ -309,6 +323,20 @@ export default function Chat() {
               },
             ]
           : [
+              ...(canRemove
+                ? [
+                    {
+                      key: 'delete',
+                      title: 'Remove message',
+                      danger: true,
+                      ...(offline ? { sub: 'Connect to do this', disabled: true } : null),
+                      onPress: () => {
+                        run({ type: 'delete', message_id: selected.id }, 'Message removed');
+                        setSelected(null);
+                      },
+                    },
+                  ]
+                : []),
               {
                 key: 'report',
                 title: 'Report or block',
@@ -366,6 +394,12 @@ export default function Chat() {
               onPress={() => openBook(g.weekly!.book_id)}
             />
           ) : null}
+          <PinnedBar
+            pins={g?.pinned}
+            onJump={jumpTo}
+            onUnpin={canModerate ? (id) => run({ type: 'unpin', message_id: id }, 'Unpinned') : undefined}
+            offline={offline}
+          />
           {g && g.blocked_here > 0 ? (
             <Text size={12} color="ink3" center style={{ paddingTop: s(8) }}>
               {`You blocked ${g.blocked_here} member${g.blocked_here === 1 ? '' : 's'} here.`}
@@ -388,6 +422,11 @@ export default function Chat() {
             <FlatList
               ref={listRef}
               data={items}
+              onScrollToIndexFailed={(e) => {
+                // Not drawn yet: go near it, then to it.
+                listRef.current?.scrollToOffset({ offset: e.averageItemLength * e.index, animated: false });
+                setTimeout(() => listRef.current?.scrollToIndex({ index: e.index, viewPosition: 0.3 }), 120);
+              }}
               keyExtractor={(i) => i.key}
               contentContainerStyle={{ gap: s(10), paddingVertical: s(14), paddingHorizontal: s(12) }}
               onContentSizeChange={() => atBottom && listRef.current?.scrollToEnd({ animated: false })}
