@@ -43,3 +43,4 @@ yarn-error.*
 # fastlane run output (fastlane/validate.sh, CI)
 /fastlane/report.xml
 /fastlane/README.md
+asc-key.p8
