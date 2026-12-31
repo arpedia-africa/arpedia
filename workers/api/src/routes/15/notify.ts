@@ -425,7 +425,11 @@ export function plan(n: Notice, l: Lookup, admin?: string): Plan {
       notice(`${book} is in your Studio`, 'Our team added it for you', studio);
       break;
     case 'chapters_ready':
-      notice(`The chapters of ${book} are ready`, 'Check them in Studio, then send the book for review', studio);
+      notice(
+        `The chapters of ${book} are ready`,
+        'Check them in Studio, then send the book for review',
+        studio,
+      );
       break;
     case 'rejected':
       notice(`We can’t publish ${book}`, firstLine(n.reason) || 'Open Studio to see why', studio);

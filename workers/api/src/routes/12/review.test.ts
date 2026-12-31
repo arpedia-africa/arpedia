@@ -59,7 +59,10 @@ const env = {
       const b = objects.get(key);
       return b === undefined
         ? null
-        : { json: async () => JSON.parse(b as string), arrayBuffer: async () => (b as Uint8Array).slice().buffer };
+        : {
+            json: async () => JSON.parse(b as string),
+            arrayBuffer: async () => (b as Uint8Array).slice().buffer,
+          };
     },
     put: async (key: string, body: string) => void objects.set(key, body),
   },
@@ -75,13 +78,25 @@ app.route('/', review);
 const post = async (path: string, body: Record<string, unknown>) => {
   const res = await app.request(
     path,
-    { method: 'POST', body: JSON.stringify({ revision_id: REV, ...body }), headers: { 'Content-Type': 'application/json' } },
+    {
+      method: 'POST',
+      body: JSON.stringify({ revision_id: REV, ...body }),
+      headers: { 'Content-Type': 'application/json' },
+    },
     env,
-    { waitUntil: (p: Promise<unknown>) => void later.push(p), passThroughOnException: () => {}, props: {} } as never,
+    {
+      waitUntil: (p: Promise<unknown>) => void later.push(p),
+      passThroughOnException: () => {},
+      props: {},
+    } as never,
   );
   return { status: res.status, json: (await res.json()) as Record<string, unknown> };
 };
-const kept = (uid: string, title: string, ids: string[]) => ({ uid, title, blocks: ids.map((id) => ({ id })) });
+const kept = (uid: string, title: string, ids: string[]) => ({
+  uid,
+  title,
+  blocks: ids.map((id) => ({ id })),
+});
 const saved = () => JSON.parse(objects.get(`work/${REV}/v4/book.json`) as string);
 
 beforeEach(() => {
@@ -111,7 +126,11 @@ describe('POST /review/save', () => {
       expected_version: 3,
       chapters: [
         kept(U2, 'Two', ['b0', 'b1']),
-        { uid: U1, title: 'The rain', blocks: [{ id: 'a0', html: '<p onclick="x()">One <b>bold</b></p>' }, { id: 'a1' }] },
+        {
+          uid: U1,
+          title: 'The rain',
+          blocks: [{ id: 'a0', html: '<p onclick="x()">One <b>bold</b></p>' }, { id: 'a1' }],
+        },
       ],
       meta: { title: 'Garden', age: '13+' },
     });
@@ -150,12 +169,16 @@ describe('POST /review/save', () => {
 
   it('saves nothing when nothing changed, someone else saved first, or the book moved on', async () => {
     const chapters = [kept(U1, 'One', ['a0', 'a1']), kept(U2, 'Two', ['b0', 'b1'])];
-    expect((await post('/save', { expected_version: 3, chapters, meta: { title: 'Garden' } })).status).toBe(400);
+    expect((await post('/save', { expected_version: 3, chapters, meta: { title: 'Garden' } })).status).toBe(
+      400,
+    );
     expect((await post('/save', { expected_version: 2, chapters })).status).toBe(409);
     db.rev.status = 'live';
     expect((await post('/save', { expected_version: 3, chapters })).status).toBe(409);
     db.rev.status = 'ready_for_review';
-    expect((await post('/save', { expected_version: 3, chapters: [] })).json.error).toMatch(/at least one chapter/);
+    expect((await post('/save', { expected_version: 3, chapters: [] })).json.error).toMatch(
+      /at least one chapter/,
+    );
     db.roles = [];
     expect((await post('/save', { expected_version: 3, chapters })).status).toBe(403);
     expect(rpc).not.toHaveBeenCalled();
@@ -164,17 +187,31 @@ describe('POST /review/save', () => {
 
   it('goes back to the author’s text and details', async () => {
     db.first = { inverse: { restore_version: 1, meta: { title: 'Garden Draft' } } };
-    objects.set(`work/${REV}/v1/book.json`, JSON.stringify({ ...work, chapters: [work.chapters[0]], imagesFrom: undefined, anchors: { ...work.anchors, uids: [U1], ids: [['a0', 'a1']], fps: [['1', '2']] } }));
+    objects.set(
+      `work/${REV}/v1/book.json`,
+      JSON.stringify({
+        ...work,
+        chapters: [work.chapters[0]],
+        imagesFrom: undefined,
+        anchors: { ...work.anchors, uids: [U1], ids: [['a0', 'a1']], fps: [['1', '2']] },
+      }),
+    );
     const r = await post('/save', { expected_version: 3, restore: true });
     expect(r.json.changes).toEqual(['Went back to the author’s version']);
-    expect(rpc.mock.calls[0]![1]).toMatchObject({ p_restore: true, p_meta: { title: 'Garden Draft', age: '' } });
+    expect(rpc.mock.calls[0]![1]).toMatchObject({
+      p_restore: true,
+      p_meta: { title: 'Garden Draft', age: '' },
+    });
     expect(saved()).toMatchObject({ imagesFrom: 1, chapters: [{ title: 'One' }] });
     db.first = null;
     expect((await post('/save', { expected_version: 3, restore: true })).status).toBe(409);
   });
 
   it('passes a lost race through as a conflict and packs nothing', async () => {
-    rpc.mockResolvedValue({ data: null, error: { code: '40001', message: 'Someone else changed this book.' } });
+    rpc.mockResolvedValue({
+      data: null,
+      error: { code: '40001', message: 'Someone else changed this book.' },
+    });
     const r = await post('/save', { expected_version: 3, meta: { title: 'New' } });
     expect(r).toEqual({ status: 409, json: { error: 'Someone else changed this book.' } });
     expect(later).toHaveLength(0);
@@ -183,7 +220,9 @@ describe('POST /review/save', () => {
 
 describe('metaChanges', () => {
   it('keeps only what differs', () => {
-    expect(metaChanges({ title: 'A', genres: ['x'] }, { title: 'A', subtitle: '', genres: ['x', 'y'] })).toEqual({
+    expect(
+      metaChanges({ title: 'A', genres: ['x'] }, { title: 'A', subtitle: '', genres: ['x', 'y'] }),
+    ).toEqual({
       meta: { genres: ['x', 'y'] },
       text: 'Changed the genres',
     });
@@ -198,7 +237,10 @@ describe('POST /review/file-details', () => {
       zipSync({ 'docProps/core.xml': strToU8('<c><dc:creator>Folasade Bright</dc:creator></c>') }),
     );
     expect((await post('/file-details', {})).json).toEqual({ details: { author: 'Folasade Bright' } });
-    expect(rpc).toHaveBeenCalledWith('record_file_details', { p_rev: REV, p_details: { author: 'Folasade Bright' } });
+    expect(rpc).toHaveBeenCalledWith('record_file_details', {
+      p_rev: REV,
+      p_details: { author: 'Folasade Bright' },
+    });
     rpc.mockClear();
     db.rev.file_details = { author: 'Kept' };
     expect((await post('/file-details', {})).json).toEqual({ details: { author: 'Kept' } });

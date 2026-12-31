@@ -138,7 +138,8 @@ const quoted = (t: string) => `“${t.trim() || 'Untitled chapter'}”`;
  * Worked out from the copies, never taken from the browser.
  */
 export function reviewChanges(before: WorkCopy, after: WorkCopy): string[] {
-  const place = (w: WorkCopy) => new Map(w.anchors.ids.flatMap((ids, i) => ids.map((id) => [id, i] as const)));
+  const place = (w: WorkCopy) =>
+    new Map(w.anchors.ids.flatMap((ids, i) => ids.map((id) => [id, i] as const)));
   const [was, now] = [place(before), place(after)];
   const html = (w: WorkCopy, at: Map<string, number>, id: string) => {
     const i = at.get(id)!;
@@ -164,7 +165,9 @@ export function reviewChanges(before: WorkCopy, after: WorkCopy): string[] {
     if (uidsBefore.has(uid)) return;
     const from = after.anchors.ids[i]!.map((id) => was.get(id)).find((x) => x !== undefined);
     const name = quoted(after.chapters[i]!.title);
-    out.push(from === undefined ? `Added ${name}` : `Split ${quoted(before.chapters[from]!.title)} to make ${name}`);
+    out.push(
+      from === undefined ? `Added ${name}` : `Split ${quoted(before.chapters[from]!.title)} to make ${name}`,
+    );
   });
 
   // Kept chapters whose place among the kept ones changed: the fewest that explain the new order.
@@ -180,7 +183,8 @@ export function reviewChanges(before: WorkCopy, after: WorkCopy): string[] {
   for (let i = best.indexOf(Math.max(0, ...best)); i >= 0; i = prev[i]!) stay.add(i);
   const moved = kept.filter((_, i) => !stay.has(i));
   if (moved.length > 3) out.push(`Moved ${moved.length} chapters`);
-  else for (const u of moved) out.push(`Moved ${quoted(after.chapters[after.anchors.uids.indexOf(u)]!.title)}`);
+  else
+    for (const u of moved) out.push(`Moved ${quoted(after.chapters[after.anchors.uids.indexOf(u)]!.title)}`);
 
   after.anchors.ids.forEach((ids, i) => {
     const edited = ids.some((id) => !was.has(id) || html(before, was, id) !== html(after, now, id));

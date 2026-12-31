@@ -39,7 +39,9 @@ export function fileDetails(data: Uint8Array, type: string): FileDetails | null 
   try {
     const docx = type === 'docx';
     const files = parts(data, (n) =>
-      docx ? n === 'docProps/core.xml' || n === 'docProps/app.xml' : n === 'META-INF/container.xml' || /\.opf$/i.test(n),
+      docx
+        ? n === 'docProps/core.xml' || n === 'docProps/app.xml'
+        : n === 'META-INF/container.xml' || /\.opf$/i.test(n),
     );
     const doc = (path: string | undefined) =>
       path && files[path] ? parseDocument(files[path], { xmlMode: true }).children : [];

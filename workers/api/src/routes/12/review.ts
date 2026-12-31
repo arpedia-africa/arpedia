@@ -20,7 +20,9 @@ import { rpcError } from './http';
 import { countsPayload, loadWork, revision, runStage, saveWork } from './pipeline';
 import { isPublisher } from './staff';
 
-const Block = z.object({ id: z.string().max(40).optional(), html: z.string().max(200_000).optional() }).strict();
+const Block = z
+  .object({ id: z.string().max(40).optional(), html: z.string().max(200_000).optional() })
+  .strict();
 const Meta = z
   .object({
     title: z.string().trim().min(1).max(200).optional(),
@@ -38,7 +40,9 @@ const SaveBody = z.object({
   /** The working-copy version the screen showed, so two staff never overwrite each other. */
   expected_version: z.number().int().min(0),
   chapters: z
-    .array(z.object({ uid: z.guid().optional(), title: z.string().max(200), blocks: z.array(Block).max(20_000) }))
+    .array(
+      z.object({ uid: z.guid().optional(), title: z.string().max(200), blocks: z.array(Block).max(20_000) }),
+    )
     .max(1000)
     .optional(),
   meta: Meta.default({}),
@@ -99,7 +103,8 @@ review.post('/save', async (c) => {
       .limit(1)
       .maybeSingle();
     if (error) return rpcError(c, error);
-    const inverse = first?.inverse as { restore_version?: number; meta?: Record<string, unknown> } | undefined;
+    const inverse = first?.inverse as
+      { restore_version?: number; meta?: Record<string, unknown> } | undefined;
     const old =
       inverse?.restore_version === undefined ? null : await loadWork(c.env, rev.id, inverse.restore_version);
     if (!old) return c.json({ error: 'There is nothing to go back to.' }, 409);
@@ -127,7 +132,11 @@ review.post('/save', async (c) => {
     : [...reviewChanges(work, next), ...(details.text ? [details.text] : [])];
   if (!changes.length) return c.json({ error: 'Nothing changed yet.' }, 400);
 
-  const { data: book, error: be } = await db.from('books').select('is_classic').eq('id', rev.book_id).single();
+  const { data: book, error: be } = await db
+    .from('books')
+    .select('is_classic')
+    .eq('id', rev.book_id)
+    .single();
   if (be) return rpcError(c, be);
   const copy: WorkCopy = { ...next, imagesFrom: from };
   // Written before the RPC takes the version lock, so the database never points at a missing file, and

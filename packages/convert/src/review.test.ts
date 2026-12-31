@@ -12,7 +12,11 @@ const chapter = (title: string, n: number, extra: Partial<WorkChapter> = {}): Wo
   kind: 'chapter',
   parentOrd: null,
   front: null,
-  blocks: Array.from({ length: n }, (_, i) => ({ html: `<p>${title} ${i}</p>`, text: `${title} ${i}`, words: 2 })),
+  blocks: Array.from({ length: n }, (_, i) => ({
+    html: `<p>${title} ${i}</p>`,
+    text: `${title} ${i}`,
+    words: 2,
+  })),
   words: n * 2,
   wordsBefore: 0,
   imagePages: 0,
@@ -69,13 +73,18 @@ describe('editedBlock', () => {
       text: 'Some bold and slanted',
       words: 4,
     });
-    expect(editedBlock('<blockquote>Eleven</blockquote>', known)!.html).toBe('<blockquote>Eleven</blockquote>');
+    expect(editedBlock('<blockquote>Eleven</blockquote>', known)!.html).toBe(
+      '<blockquote>Eleven</blockquote>',
+    );
     expect(editedBlock('<h1>The rain</h1>', known)!.html).toBe('<h3>The rain</h3>');
     expect(editedBlock('<p>* * *</p>', known)).toMatchObject({ sceneBreak: true, text: '', words: 0 });
     expect(editedBlock('loose <b>text</b>', known)!.html).toBe('<p>loose <b>text</b></p>');
   });
   it('drops anything unsafe, unknown pictures and empty paragraphs', () => {
-    const b = editedBlock('<p onclick="x()">Hi<script>alert(1)</script><img src="https://e.vil/x.png"></p>', known)!;
+    const b = editedBlock(
+      '<p onclick="x()">Hi<script>alert(1)</script><img src="https://e.vil/x.png"></p>',
+      known,
+    )!;
     expect(b.html).toBe('<p>Hi</p>');
     expect(b.images).toBeUndefined();
     expect(editedBlock('<p><br></p>', known)).toBeNull();
@@ -102,7 +111,9 @@ describe('applyReview', () => {
     expect(out.anchors.ids[0]![3]).toMatch(/^p_/);
     expect(out.anchors.fps[0]![0]).toBe('fa0');
     expect(out.anchors.fps[0]![1]).not.toBe('fa1');
-    expect(out.words).toBe(work.chapters.reduce((n, c) => n + c.blocks.reduce((m, b) => m + b.words, 0), 0) + 2);
+    expect(out.words).toBe(
+      work.chapters.reduce((n, c) => n + c.blocks.reduce((m, b) => m + b.words, 0), 0) + 2,
+    );
     expect(reviewChanges(work, out)).toEqual(['Edited the text of “One”']);
   });
 
@@ -145,10 +156,16 @@ describe('applyReview', () => {
     const s = same();
     await expect(applyReview(work, [])).rejects.toThrow(/at least one chapter/);
     await expect(applyReview(work, [{ ...s[0]!, title: ' ' }])).rejects.toThrow(/needs a title/);
-    await expect(applyReview(work, [{ ...s[0]!, blocks: [{ id: 'a0', html: '<p></p>' }] }])).rejects.toThrow(/no text left/);
+    await expect(applyReview(work, [{ ...s[0]!, blocks: [{ id: 'a0', html: '<p></p>' }] }])).rejects.toThrow(
+      /no text left/,
+    );
     await expect(applyReview(work, [s[0]!, s[0]!])).rejects.toThrow(/changed meanwhile/);
-    await expect(applyReview(work, [{ ...s[0]!, blocks: [{ id: 'zz' }] }])).rejects.toThrow(/changed meanwhile/);
-    await expect(applyReview(work, [{ ...s[0]!, blocks: [{ id: 'a0' }, { id: 'a0' }] }])).rejects.toThrow(/changed meanwhile/);
+    await expect(applyReview(work, [{ ...s[0]!, blocks: [{ id: 'zz' }] }])).rejects.toThrow(
+      /changed meanwhile/,
+    );
+    await expect(applyReview(work, [{ ...s[0]!, blocks: [{ id: 'a0' }, { id: 'a0' }] }])).rejects.toThrow(
+      /changed meanwhile/,
+    );
   });
 });
 
@@ -167,7 +184,9 @@ describe('fileDetails', () => {
       saved_at: '2024-03-11T09:00:00.000Z',
     });
     const epub = zipSync({
-      'META-INF/container.xml': strToU8('<container><rootfiles><rootfile full-path="OEBPS/b.opf"/></rootfiles></container>'),
+      'META-INF/container.xml': strToU8(
+        '<container><rootfiles><rootfile full-path="OEBPS/b.opf"/></rootfiles></container>',
+      ),
       'OEBPS/b.opf': strToU8(
         '<package><metadata><dc:title>G</dc:title><dc:creator>Esther Akande</dc:creator><dc:publisher>Kachifo</dc:publisher><meta property="dcterms:modified">nonsense</meta></metadata></package>',
       ),
