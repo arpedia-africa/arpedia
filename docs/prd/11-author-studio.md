@@ -42,7 +42,7 @@ A reader can apply to become an author, and an approved author can publish and u
 **Studio home (`s-studio`)**
 11. Shows, for the current calendar month: published books, minutes read, followers, and earnings (credits spent on the author's books, tips and messages × ₦1.60). The earnings figure equals the sum on `s-studio-royalties`. **Fixed** from v25 (reads and earnings disagreed).
 12. Earnings per book lists each live book with credits spent and ₦ earned. Shortcuts show waiting private messages, club members, My books counts, new comments, next payout date and amount, payout account status, and club settings.
-13. A reader-mode switch returns to the reader app shell; the author never loses reader features.
+13. A reader-mode switch returns to the reader app, on the author's own Profile; the author never loses reader features.
 
 **My books (`s-studio-books`)**
 14. Each book shows a status and one next action. Statuses (author wording over pipeline stages): Draft ("Confirm your chapters and submit when ready"), In review, Changes requested (shows the editor's issue list and **Upload new file**), Live, Scheduled, Unpublished, Taken down (read-only, reason shown, earnings frozen). A live book with no update open also offers **Edit chapters** (rule 19). Every book that is live, in review or scheduled has a **Free to read** switch (28 Dec): it asks first, and says the author earns nothing from free reads, that readers who paid keep the book, and that the price can come back any time (`author_set_free`).
