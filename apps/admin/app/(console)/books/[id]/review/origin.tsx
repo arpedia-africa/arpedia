@@ -58,7 +58,7 @@ export function OriginPanel({
   classic: boolean;
   originalAuthor: string | null;
 }) {
-  const f = o.file_details;
+  const f = o.file_details?.unreadable ? null : o.file_details;
   const people = [o.author, o.pen_name, o.legal_name, originalAuthor];
   const otherAuthor = namesSomeoneElse(f?.author, people);
   const otherSaver = !classic && namesSomeoneElse(f?.saved_by, [...people, o.uploader]);

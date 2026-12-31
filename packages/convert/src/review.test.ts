@@ -166,6 +166,15 @@ describe('applyReview', () => {
     await expect(applyReview(work, [{ ...s[0]!, blocks: [{ id: 'a0' }, { id: 'a0' }] }])).rejects.toThrow(
       /changed meanwhile/,
     );
+    // Opening pages are free: story text moved there would stop counting.
+    const front = {
+      ...work,
+      chapters: work.chapters.map((c, i) => (i ? c : { ...c, front: 'copyright' as const })),
+    };
+    const other = work.anchors.ids[1]!.map((id) => ({ id }));
+    await expect(
+      applyReview(front, [{ ...s[0]!, blocks: [...s[0]!.blocks, ...other] }, ...s.slice(2)]),
+    ).rejects.toThrow(/opening page/);
   });
 });
 

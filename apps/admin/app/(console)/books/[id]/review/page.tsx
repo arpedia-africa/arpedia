@@ -5,7 +5,7 @@ import { serverSupabase } from '@/lib/supabase/server';
 import { BookCover } from '../../cover';
 import { hasCover } from '../../cover-src';
 import { FILE_TYPE, clock, date, dayMonth as day, queuePosition, waited } from '../../shared';
-import { previewAccess, previewBook, spotStarts, type SpotStart } from '@arpedia/convert';
+import { previewAccess, previewBook, reviewDetails, spotStarts, type SpotStart } from '@arpedia/convert';
 import type { ChapterAccess } from '@arpedia/core';
 import { api } from '@/lib/api';
 import type { SpotBook } from '@/lib/reader-host';
@@ -13,7 +13,6 @@ import { loadImages, loadWorkCopy, type Work } from '../../work';
 import { Claim } from './client';
 import { toAuthorCopy, toChapters } from './copy';
 import { ReviewDesk } from './desk';
-import type { Details } from './edit';
 import { OriginPanel, type Origin } from './origin';
 import { SpotBookProvider, SpotReader } from './reader';
 
@@ -97,10 +96,6 @@ function spotPages(
     },
   ];
 }
-
-/** Content notes as a list; older uploads kept one string. */
-const notesOf = (v: unknown): string[] =>
-  Array.isArray(v) ? v.map(String) : typeof v === 'string' ? v.split(',').map(n => n.trim()).filter(Boolean) : [];
 
 /** The names saved inside the file, read by the api Worker the first time a book is opened here. */
 const readFile = async (revisionId: string) => {
@@ -239,16 +234,14 @@ export default async function ReviewPage({
   const edits = fixes ?? [];
   const first = (edits[0]?.inverse as { restore_version?: number } | undefined)?.restore_version;
   const sent = copy && first !== undefined ? await copy.earlier(first) : work;
-  const genres = rev.book?.genres ?? [];
-  const details: Details = {
-    title: said('title') ?? title,
-    subtitle: said('subtitle') ?? rev.book?.subtitle ?? '',
-    description: said('description') ?? rev.book?.description ?? '',
-    genres: Array.isArray(meta.genres) ? (meta.genres as string[]) : genres,
-    age: said('age') ?? rev.age_rating ?? '',
-    content_notes: notesOf(meta.content_notes ?? rev.content_notes),
-    ...(classic ? { original_author: said('original_author') ?? rev.book?.original_author ?? '' } : {}),
-  };
+  const details = reviewDetails(rev, {
+    title,
+    subtitle: rev.book?.subtitle ?? null,
+    description: rev.book?.description ?? null,
+    genres: rev.book?.genres ?? null,
+    is_classic: classic,
+    original_author: rev.book?.original_author ?? null,
+  });
   const language = said('language') ?? rev.language;
 
   return (

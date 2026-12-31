@@ -7,7 +7,12 @@ const STAFF = '0a1b2c3d-0000-4000-a000-000000000002';
 const REV = '0a1b2c3d-0000-4000-a000-0000000000d1';
 const [U1, U2] = ['0a1b2c3d-0000-4000-a000-0000000000f1', '0a1b2c3d-0000-4000-a000-0000000000f2'];
 
-const db = { roles: [{ role: 'publisher' }], rev: {} as Record<string, unknown>, first: null as unknown };
+const db = {
+  roles: [{ role: 'publisher' }],
+  rev: {} as Record<string, unknown>,
+  book: {},
+  first: null as unknown,
+};
 const rpc = vi.fn();
 function query(table: string) {
   const q = {
@@ -18,7 +23,7 @@ function query(table: string) {
     order: () => q,
     limit: () => q,
     maybeSingle: async () => ({ data: db.first, error: null }),
-    single: async () => ({ data: table === 'books' ? { is_classic: false } : db.rev, error: null }),
+    single: async () => ({ data: table === 'books' ? db.book : db.rev, error: null }),
     then: (ok: (v: unknown) => void) => ok({ data: db.roles, error: null }),
   };
   return q;
@@ -104,6 +109,7 @@ beforeEach(() => {
   objects.set(`work/${REV}/v3/book.json`, JSON.stringify(work));
   db.roles = [{ role: 'publisher' }];
   db.first = null;
+  db.book = { title: 'Garden', subtitle: 'A novel', genres: ['Fiction'], is_classic: false };
   db.rev = {
     id: REV,
     book_id: 'b',
@@ -186,7 +192,9 @@ describe('POST /review/save', () => {
   });
 
   it('goes back to the author’s text and details', async () => {
-    db.first = { inverse: { restore_version: 1, meta: { title: 'Garden Draft' } } };
+    // As the page showed them before the first change, wherever they were kept.
+    const details = { title: 'Garden Draft', subtitle: 'A novel', description: '', genres: [], age: '' };
+    db.first = { inverse: { restore_version: 1, meta: {}, details } };
     objects.set(
       `work/${REV}/v1/book.json`,
       JSON.stringify({
@@ -200,11 +208,17 @@ describe('POST /review/save', () => {
     expect(r.json.changes).toEqual(['Went back to the author’s version']);
     expect(rpc.mock.calls[0]![1]).toMatchObject({
       p_restore: true,
-      p_meta: { title: 'Garden Draft', age: '' },
+      p_meta: { title: 'Garden Draft', genres: [], age: '' },
     });
     expect(saved()).toMatchObject({ imagesFrom: 1, chapters: [{ title: 'One' }] });
     db.first = null;
     expect((await post('/save', { expected_version: 3, restore: true })).status).toBe(409);
+  });
+
+  it('clears a detail that came from the book itself', async () => {
+    const r = await post('/save', { expected_version: 3, meta: { subtitle: '' } });
+    expect(r.json.changes).toEqual(['Changed the subtitle']);
+    expect(rpc.mock.calls[0]![1]).toMatchObject({ p_meta: { subtitle: '' } });
   });
 
   it('passes a lost race through as a conflict and packs nothing', async () => {
@@ -244,6 +258,11 @@ describe('POST /review/file-details', () => {
     rpc.mockClear();
     db.rev.file_details = { author: 'Kept' };
     expect((await post('/file-details', {})).json).toEqual({ details: { author: 'Kept' } });
+    db.rev.file_details = null;
+    objects.set(`src/${REV}/source.docx`, new Uint8Array([1, 2, 3]));
+    expect((await post('/file-details', {})).json).toEqual({ details: { unreadable: true } });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    rpc.mockClear();
     db.rev = { ...db.rev, file_details: null, source_type: 'pdf' };
     expect((await post('/file-details', {})).json).toEqual({ details: null });
     expect(rpc).not.toHaveBeenCalled();

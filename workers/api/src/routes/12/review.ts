@@ -9,6 +9,9 @@ import {
   applyReview,
   fileDetails,
   reviewChanges,
+  reviewDetails,
+  type FileDetails,
+  type ReviewDetails,
   type WorkCopy,
 } from '@arpedia/convert';
 import { Hono } from 'hono';
@@ -89,6 +92,13 @@ review.post('/save', async (c) => {
   const work = await loadWork(c.env, rev.id, rev.work_version);
   if (!work) return c.json({ error: 'This book’s text is not available to edit.' }, 409);
 
+  const { data: book, error: be } = await db
+    .from('books')
+    .select('title, subtitle, description, genres, is_classic, original_author')
+    .eq('id', rev.book_id)
+    .single();
+  if (be) return rpcError(c, be);
+
   let next: WorkCopy = work;
   let meta: Record<string, unknown> = body.data.meta;
   let from = work.imagesFrom ?? rev.work_version;
@@ -103,21 +113,14 @@ review.post('/save', async (c) => {
       .limit(1)
       .maybeSingle();
     if (error) return rpcError(c, error);
-    const inverse = first?.inverse as
-      { restore_version?: number; meta?: Record<string, unknown> } | undefined;
+    const inverse = first?.inverse as { restore_version?: number; details?: ReviewDetails } | undefined;
     const old =
       inverse?.restore_version === undefined ? null : await loadWork(c.env, rev.id, inverse.restore_version);
     if (!old) return c.json({ error: 'There is nothing to go back to.' }, 409);
     next = old;
     from = old.imagesFrom ?? inverse!.restore_version!;
-    // Details the author left out are emptied again.
-    const current = (rev.meta ?? {}) as Record<string, unknown>;
-    meta = Object.fromEntries(
-      META_NAMES.filter(([k]) => k in current || k in (inverse!.meta ?? {})).map(([k]) => [
-        k,
-        inverse!.meta?.[k] ?? (k === 'content_notes' ? [] : k === 'genres' ? undefined : ''),
-      ]),
-    );
+    // The details as the page showed them before the first staff change, wherever they were kept.
+    meta = { ...inverse!.details };
   } else if (chapters) {
     try {
       next = await applyReview(work, chapters);
@@ -126,18 +129,12 @@ review.post('/save', async (c) => {
       throw e;
     }
   }
-  const details = metaChanges((rev.meta ?? {}) as Record<string, unknown>, meta);
+  const details = metaChanges({ ...reviewDetails(rev, book) }, meta);
   const changes = restore
     ? ['Went back to the author’s version']
     : [...reviewChanges(work, next), ...(details.text ? [details.text] : [])];
   if (!changes.length) return c.json({ error: 'Nothing changed yet.' }, 400);
 
-  const { data: book, error: be } = await db
-    .from('books')
-    .select('is_classic')
-    .eq('id', rev.book_id)
-    .single();
-  if (be) return rpcError(c, be);
   const copy: WorkCopy = { ...next, imagesFrom: from };
   // Written before the RPC takes the version lock, so the database never points at a missing file, and
   // again after it, in case someone who lost the race wrote theirs in between (as in /fix).
@@ -177,9 +174,14 @@ review.post('/file-details', async (c) => {
   if (!rev) return c.json({ error: 'not_found' }, 404);
   if (rev.file_details) return c.json({ details: rev.file_details });
   const file = rev.source_key && rev.source_type !== 'pdf' ? await c.env.BOOKS.get(rev.source_key) : null;
-  const details = file ? fileDetails(new Uint8Array(await file.arrayBuffer()), rev.source_type ?? '') : null;
-  if (!details) return c.json({ details: null });
-  const { error } = await db.rpc('record_file_details', { p_rev: rev.id, p_details: details as Json });
+  if (!file) return c.json({ details: null });
+  const details: FileDetails = fileDetails(
+    new Uint8Array(await file.arrayBuffer()),
+    rev.source_type ?? '',
+  ) ?? {
+    unreadable: true,
+  };
+  const { error } = await db.rpc('record_file_details', { p_rev: rev.id, p_details: { ...details } as Json });
   if (error) return rpcError(c, error);
   return c.json({ details });
 });

@@ -23,6 +23,49 @@ export interface ReviewChapter {
   blocks: ReviewBlock[];
 }
 
+/** The details staff can change in review. `original_author` is there for classics only. */
+export interface ReviewDetails {
+  title: string;
+  subtitle: string;
+  description: string;
+  genres: string[];
+  age: string;
+  content_notes: string[];
+  original_author?: string;
+}
+
+/**
+ * The details a revision has now: its own, else the book's. The page shows these and the Worker
+ * compares with these, so clearing a field that came from the book counts as a change.
+ */
+export function reviewDetails(
+  rev: { meta: unknown; age_rating: string | null; content_notes: string[] | null },
+  book: {
+    title: string;
+    subtitle: string | null;
+    description: string | null;
+    genres: string[] | null;
+    is_classic: boolean;
+    original_author: string | null;
+  },
+): ReviewDetails {
+  const meta = (rev.meta ?? {}) as Record<string, unknown>;
+  const said = (k: string) => (typeof meta[k] === 'string' ? (meta[k] as string) : undefined);
+  // Older uploads kept the notes as one string.
+  const notes = meta.content_notes ?? rev.content_notes ?? [];
+  return {
+    title: said('title') ?? book.title,
+    subtitle: said('subtitle') ?? book.subtitle ?? '',
+    description: said('description') ?? book.description ?? '',
+    genres: Array.isArray(meta.genres) ? meta.genres.map(String) : (book.genres ?? []),
+    age: said('age') ?? rev.age_rating ?? '',
+    content_notes: (Array.isArray(notes) ? notes.map(String) : String(notes).split(','))
+      .map((n) => n.trim())
+      .filter(Boolean),
+    ...(book.is_classic ? { original_author: said('original_author') ?? book.original_author ?? '' } : {}),
+  };
+}
+
 type Image = NonNullable<WorkBlock['images']>[number];
 const BLOCK = new Set(['p', 'h3', 'blockquote', 'ul', 'ol', 'div', 'figure', 'hr']);
 
@@ -64,11 +107,11 @@ export function editedBlock(html: string, known: Map<string, Image>): WorkBlock 
 
 /** The working copy the console's chapters come to. Throws FixError for a list that makes no book. */
 export async function applyReview(work: WorkCopy, chapters: ReviewChapter[]): Promise<WorkCopy> {
-  const held = new Map<string, { block: WorkBlock; fp: string }>();
+  const held = new Map<string, { block: WorkBlock; fp: string; story: boolean }>();
   const known = new Map<string, Image>();
   work.chapters.forEach((c, i) =>
     c.blocks.forEach((block, j) => {
-      held.set(work.anchors.ids[i]![j]!, { block, fp: work.anchors.fps[i]![j]! });
+      held.set(work.anchors.ids[i]![j]!, { block, fp: work.anchors.fps[i]![j]!, story: !c.front });
       for (const img of block.images ?? []) known.set(img.path, img);
     }),
   );
@@ -88,6 +131,9 @@ export async function applyReview(work: WorkCopy, chapters: ReviewChapter[]): Pr
     const fps: string[] = [];
     for (const b of c.blocks) {
       const old = b.id !== undefined && !usedParas.has(b.id) ? held.get(b.id) : undefined;
+      // Opening pages are free and don't count towards the length or price.
+      if (old?.story && work.chapters[at]?.front)
+        throw new FixError(`“${title}” is an opening page, so story text can’t go in it.`);
       if (b.html === undefined) {
         if (!old) throw new FixError('The text changed meanwhile. Reload to see it.');
         usedParas.add(b.id!);

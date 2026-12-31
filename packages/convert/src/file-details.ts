@@ -12,6 +12,8 @@ export interface FileDetails {
   saved_by?: string;
   /** ISO time of the last save, when the file has a readable one. */
   saved_at?: string;
+  /** The file could not be read; kept so it is tried once. */
+  unreadable?: true;
 }
 
 const PART_MAX = 1024 * 1024;
@@ -49,7 +51,7 @@ export function fileDetails(data: Uint8Array, type: string): FileDetails | null 
       const el = first(nodes, name);
       return el ? textOf(el.children).slice(0, 200) || undefined : undefined;
     };
-    let raw: Record<keyof FileDetails, string | undefined>;
+    let raw: Record<Exclude<keyof FileDetails, 'unreadable'>, string | undefined>;
     if (docx) {
       const [core, app] = [doc('docProps/core.xml'), doc('docProps/app.xml')];
       raw = {

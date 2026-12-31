@@ -485,7 +485,7 @@ function Chapters({
             </button>
           </form>
           <div className="row wrap">
-            {i > 0 && (
+            {joinChapter(list, i) && (
               <button
                 className="btn btn-g sm"
                 type="button"

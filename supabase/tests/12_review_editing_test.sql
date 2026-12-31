@@ -1,7 +1,7 @@
 -- Flow 12 rules 35a to 35c: staff edits in review, where a book came from, and telling the author.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(40);
 
 create function pg_temp.as_service() returns void language plpgsql as $$
 begin
@@ -131,13 +131,19 @@ select is(public.seal_failed('12e00000-0000-4000-d000-000000000001', 2), true, '
 select is(public.seal_failed('12e00000-0000-4000-d000-000000000001', 1), false, 'but not for an older save');
 
 -- ─── Going back, then editing again ─────────────────────────────────────────
-select is(pg_temp.save(1, 3, array['Went back to the author’s version'], '{"title":"Garden","age":"16+"}', 2, true)
+select is(pg_temp.save(1, 3, array['Went back to the author’s version'], '{"title":"Garden","age":"16+","genres":[]}', 2, true)
   ->> 'work_version', '4', 'going back is a new version too');
 select pg_temp.as_owner();
 select is((select count(*)::int from public.book_fixes where revision_id = '12e00000-0000-4000-d000-000000000001'
             and op ->> 'op' = 'review_edit' and undone_at is null), 0, 'and the earlier edits no longer count');
 select pg_temp.as_service();
 select lives_ok($$select pg_temp.save(1, 4, array['Edited the text of “Eleven Peppers”', 'Moved “Two”'])$$, 'edit again');
+select lives_ok($$select pg_temp.save(1, 5, array['Edited the text of “Eleven Peppers”'])$$, 'and once more, in the same chapter');
+select pg_temp.as_owner();
+select is((select array_agg(k order by k) from public.book_fixes f, jsonb_object_keys(f.inverse -> 'details') k
+            where f.revision_id = '12e00000-0000-4000-d000-000000000001' and f.work_version = 5),
+  '{age,content_notes,description,genres,subtitle,title}', 'a save keeps every detail it can go back to');
+select pg_temp.as_service();
 select lives_ok($$select public.record_file_details('12e00000-0000-4000-d000-000000000001', '{"author":"Folasade Bright"}')$$,
   'the names in the file are kept');
 
@@ -152,9 +158,15 @@ select is(pg_temp.origin() - array['same_file', 'same_text', 'history', 'rights'
 select is(pg_temp.origin() -> 'same_text' -> 0 ->> 'title', 'The Pepper Garden', 'the same text in another book');
 select is(pg_temp.origin() -> 'same_text' -> 0 ->> 'pct', '25', '10 of 40 words; repeats and short lines do not count');
 select is(pg_temp.origin() -> 'same_file' -> 0 ->> 'author', 'Folasade Bright', 'the same file sent by someone else');
+select pg_temp.as_owner();
+update public.books set author_id = '12e00000-0000-4000-a000-000000000001'
+ where id = (select book_id from public.book_revisions where id = '12e00000-0000-4000-d000-000000000002');
+select pg_temp.as_staff(2);
+select is(jsonb_array_length(pg_temp.origin() -> 'same_file') + jsonb_array_length(pg_temp.origin() -> 'same_text'), 0,
+  'the author''s own other books are no warning');
 select is(pg_temp.origin() -> 'rights', 'null'::jsonb, 'no rights record is said plainly');
 select is((select string_agg(h ->> 'kind', ',' order by h ->> 'kind') from jsonb_array_elements(pg_temp.origin() -> 'history') h),
-  'review_edit,review_edit,review_restore,sent', 'the history lists what staff did');
+  'review_edit,review_edit,review_edit,review_restore,sent', 'the history lists what staff did');
 
 -- ─── Rights ─────────────────────────────────────────────────────────────────
 select pg_temp.as_service();

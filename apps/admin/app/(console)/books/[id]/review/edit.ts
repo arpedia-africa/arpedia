@@ -2,7 +2,7 @@
 // the book as staff have changed it so far, what to send the Worker, and the red and green comparison
 // with the author's version. The Worker builds the book again from ids, so only rewritten paragraphs
 // travel (packages/convert `applyReview`).
-import type { ReviewChapter } from '@arpedia/convert';
+import type { ReviewChapter, ReviewDetails } from '@arpedia/convert';
 import { countWords } from '@arpedia/core';
 
 export interface Block {
@@ -27,16 +27,7 @@ export interface AuthorCopy {
   html: Record<string, string>;
 }
 
-/** The details staff can change here. `original_author` is there for classics only. */
-export interface Details {
-  title: string;
-  subtitle: string;
-  description: string;
-  genres: string[];
-  age: string;
-  content_notes: string[];
-  original_author?: string;
-}
+export type Details = ReviewDetails;
 
 /** One line of "Your changes" that is not saved yet. */
 export interface Entry {
@@ -122,9 +113,10 @@ export function moveChapter(list: Chapter[], i: number, to: number): Chapter[] |
 export function removeChapter(list: Chapter[], i: number): Chapter[] | null {
   return list.some((c, j) => j !== i && !c.front) ? list.filter((_, j) => j !== i) : null;
 }
+/** Opening pages are free and don't count towards the length, so they never join with story chapters. */
 export function joinChapter(list: Chapter[], i: number): Chapter[] | null {
   const [up, c] = [list[i - 1], list[i]];
-  if (!up || !c) return null;
+  if (!up || !c || up.front !== c.front) return null;
   return [...list.slice(0, i - 1), { ...up, blocks: [...up.blocks, ...c.blocks] }, ...list.slice(i + 1)];
 }
 /** Paragraph `at` and everything after it become a new chapter. */

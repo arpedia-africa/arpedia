@@ -19,6 +19,8 @@ describe('chapter changes', () => {
     expect(moveChapter(book, 0, -1)).toBeNull();
     expect(joinChapter(book, 2)![1]!.blocks).toHaveLength(5);
     expect(joinChapter(book, 0)).toBeNull();
+    // A story chapter never joins an opening page: its words would stop counting.
+    expect(joinChapter(book, 1)).toBeNull();
     const split = splitChapter(book, 1, 1, ' Half ')!;
     expect(split.map(c => [c.title, c.uid, c.blocks.length])).toEqual([['T', 't', 1], ['A', 'a', 1], ['Half', undefined, 2], ['B', 'b', 2]]);
     expect(splitChapter(book, 1, 0, 'x')).toBeNull();

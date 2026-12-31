@@ -49,7 +49,8 @@ begin
   if coalesce(v_meta ->> 'title', 'x') = '' or length(v_meta ->> 'title') > 200
      or length(v_meta ->> 'subtitle') > 200 or length(v_meta ->> 'description') > 5000
      or (v_meta ? 'genres' and (jsonb_typeof(v_meta -> 'genres') <> 'array'
-                                or jsonb_array_length(v_meta -> 'genres') not between 1 and 5))
+                                -- Going back may leave none, if the upload had none.
+                                or jsonb_array_length(v_meta -> 'genres') not between (case when p_restore then 0 else 1 end) and 5))
      or (v_meta ? 'content_notes' and (jsonb_typeof(v_meta -> 'content_notes') <> 'array'
                                        or jsonb_array_length(v_meta -> 'content_notes') > 10)) then
     raise exception 'Check the book details.' using errcode = 'invalid_parameter_value';
@@ -70,7 +71,7 @@ begin
       description = coalesce(v_meta ->> 'description', description),
       original_author = coalesce(nullif(v_meta ->> 'original_author', ''), original_author),
       genres = case when v_meta ? 'genres'
-                    then (select array_agg(g) from jsonb_array_elements_text(v_meta -> 'genres') g) else genres end
+                    then array(select jsonb_array_elements_text(v_meta -> 'genres')) else genres end
     where id = v_book.id;
   end if;
 
@@ -88,7 +89,17 @@ begin
   values (p_rev,
           jsonb_build_object('op', case when p_restore then 'review_restore' else 'review_edit' end,
                              'changes', to_jsonb(p_changes), 'meta', v_meta),
-          jsonb_build_object('restore_version', v_old.work_version, 'meta', v_old.meta),
+          -- `details`: what the page showed before this change (as reviewDetails in packages/convert).
+          jsonb_build_object('restore_version', v_old.work_version, 'meta', v_old.meta, 'details', jsonb_build_object(
+            'title', coalesce(v_old.meta ->> 'title', v_book.title),
+            'subtitle', coalesce(v_old.meta ->> 'subtitle', v_book.subtitle, ''),
+            'description', coalesce(v_old.meta ->> 'description', v_book.description, ''),
+            'genres', coalesce(v_old.meta -> 'genres', to_jsonb(v_book.genres), '[]'),
+            'age', coalesce(v_old.meta ->> 'age', v_old.age_rating, ''),
+            'content_notes', case when jsonb_typeof(v_old.meta -> 'content_notes') = 'array'
+              then v_old.meta -> 'content_notes' else coalesce(to_jsonb(v_old.content_notes), '[]') end)
+            || case when v_book.is_classic then jsonb_build_object('original_author',
+                 coalesce(v_old.meta ->> 'original_author', v_book.original_author, '')) else '{}' end),
           v_rev.work_version, v_actor);
   perform public._audit(v_actor, 'books', case when p_restore then 'book.review_restore' else 'book.review_edit' end,
     'book_revision', p_rev::text, v_book.title, left(array_to_string(p_changes, '; '), 500),
@@ -187,7 +198,9 @@ begin
     'same_file', coalesce((select jsonb_agg(jsonb_build_object('revision_id', x.id, 'title', o.title,
         'author', p.full_name, 'status', o.status) order by x.created_at)
       from (select distinct on (s.book_id) s.* from public.book_revisions s
+              join public.books sb on sb.id = s.book_id
              where s.source_sha256 = r.source_sha256 and s.book_id <> r.book_id
+               and sb.author_id is distinct from b.author_id
              order by s.book_id, s.revision_no desc) x
       join public.books o on o.id = x.book_id left join public.profiles p on p.id = o.author_id), '[]'),
     -- Paragraphs of 8 words or more, so greetings and "Chapter One" don't count.
@@ -249,9 +262,13 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_changes jsonb;
 begin
-  select jsonb_agg(c.v order by f.created_at, c.ord) into v_changes
-  from public.book_fixes f cross join lateral jsonb_array_elements(f.op -> 'changes') with ordinality c(v, ord)
-  where f.revision_id = new.id and f.undone_at is null and f.op ->> 'op' = 'review_edit';
+  -- Several saves of one chapter say the same line: once is enough.
+  select jsonb_agg(x.v order by x.first) into v_changes from (
+    select e.v, min(e.n) as first from (
+      select c.v, row_number() over (order by f.created_at, c.ord) as n
+      from public.book_fixes f cross join lateral jsonb_array_elements(f.op -> 'changes') with ordinality c(v, ord)
+      where f.revision_id = new.id and f.undone_at is null and f.op ->> 'op' = 'review_edit') e
+    group by e.v) x;
   if v_changes is not null and not (select is_classic from public.books where id = new.book_id) then
     perform public._notify('book_edited', jsonb_build_object('revision_id', new.id, 'book_id', new.book_id,
       'author_id', (select author_id from public.books where id = new.book_id), 'changes', v_changes));

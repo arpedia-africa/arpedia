@@ -53,6 +53,7 @@ export function ChapterEditor({
   const box = useRef<HTMLDivElement>(null);
   /** Each element's text when it was drawn, to tell what has been typed in since. */
   const drawn = useRef(new WeakMap<Node, { outer: string; block: Block }>());
+  const drawnById = useRef(new Map<string, { outer: string; block: Block }>());
   const caret = useRef<Node | null>(null);
   const [on, setOn] = useState<Record<string, boolean>>({});
 
@@ -67,6 +68,7 @@ export function ChapterEditor({
     if (b.id) el.dataset.p = b.id;
     if (b.locked) el.contentEditable = 'false';
     drawn.current.set(el, { outer: el.outerHTML, block: b });
+    if (b.id) drawnById.current.set(b.id, drawn.current.get(el)!);
     return el;
   };
   const first = useRef(chapter.blocks);
@@ -76,13 +78,19 @@ export function ChapterEditor({
   }, []);
 
   const read = (): Block[] => {
-    const seen = new Set<string>();
-    return tops(box.current!).map(el => {
+    const list = tops(box.current!);
+    // Pressing Enter copies a paragraph's id. The first one with words in it keeps the id: at the very
+    // start of a paragraph that is the second, because the new empty line comes before it.
+    const owner = new Map<string, Node>();
+    for (const el of list) {
+      const id = el instanceof HTMLElement ? el.dataset.p : undefined;
+      const held = id ? owner.get(id) : undefined;
+      if (id && (!held || (!held.textContent?.trim() && !!el.textContent?.trim()))) owner.set(id, el);
+    }
+    return list.map(el => {
       if (!(el instanceof HTMLElement)) return { html: `<p>${el.textContent!.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`, edited: true, locked: false };
-      // Splitting a paragraph copies its id: the first half keeps it.
-      const id = el.dataset.p && !seen.has(el.dataset.p) ? el.dataset.p : undefined;
-      if (id) seen.add(id);
-      const was = drawn.current.get(el);
+      const id = el.dataset.p && owner.get(el.dataset.p) === el ? el.dataset.p : undefined;
+      const was = (id && drawnById.current.get(id)) || drawn.current.get(el);
       const outer = el.outerHTML;
       if (was?.outer === outer && was.block.id === id) return was.block;
       const copy = el.cloneNode(true) as HTMLElement;
