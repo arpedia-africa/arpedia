@@ -40,6 +40,8 @@ const ALERTS: { kind: string; label: string }[] = [
   { kind: 'high_severity_reports', label: 'High-severity reports' },
   { kind: 'failed_payouts', label: 'Failed payouts' },
   { kind: 'copyright_claims', label: 'Copyright claims' },
+  { kind: 'new_applications', label: 'New author applications' },
+  { kind: 'new_books', label: 'New books and updates' },
   { kind: 'applications_waiting', label: 'Applications waiting too long' },
   { kind: 'system_health', label: 'System health' },
 ];
