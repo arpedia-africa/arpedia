@@ -31,7 +31,7 @@ Rule: orange text is never #F5931F on white. Text on orange is always `--on-org`
 - Display: Google Sans Flex 800 (screen titles, hero lines, book titles, big numerals), 600 for section heads. Letter-spacing -0.02em.
 - UI: Google Sans Flex 400/500/600/700 for everything you tap or read in lists.
 - Reading: Literata (book text, quotes, notes).
-- Scale (px): 11 · 12 · 13 · 14 · 15 · 17 · 20 · 24 · 28 · 34. Rank numerals 84.
+- Scale (px): 11 · 12 · 13 · 14 · 15 · 17 · 20 · 24 · 28 · 34. Rank numerals 68.
 
 ## App colour themes
 Readers pick a colour during onboarding (`s-theme`, after genres) or later in Settings → App colour (`s-theme-settings`). The picker shows rounded colour squares with the name and feel inside, plus two dots for the accent and the star gold.
@@ -62,7 +62,7 @@ Resting: grey surface (`--surface`), no border. On focus (tap or keyboard): whit
 
 ## Motifs
 - Hero band: full-width orange top section on main tabs and book pages, sunflower petal conic pattern bleeding off one corner.
-- Rank numerals: outlined Google Sans digits beside covers.
+- Rank numerals: outlined Google Sans digits on the bottom-left corner of 112px covers, all the same distance apart, with title and author below (owner's choice, 31 Dec).
 - Night pills: dark `--night` pills for live states, credits, current filters.
 
 ## Elevation and layers

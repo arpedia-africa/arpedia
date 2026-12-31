@@ -300,14 +300,15 @@ a.stat{cursor:pointer}
 .band > *{position:relative;z-index:1}
 .band .section__link{color:var(--on-org)}
 .band .section__sub{color:rgba(var(--on-org-rgb),.72)}
-.band .rank .n{color:var(--org);-webkit-text-stroke:2.5px var(--night)}
+.band--ranks::after{display:none}
+.band--ranks .rail{gap:16px;padding-left:20px;scroll-padding-left:20px}
 .band .section__head{margin-bottom:12px}
 .section__sub{font-size:12.5px;color:var(--ink-3)}
 .bk--author span{color:var(--org-ink);font-weight:600}
 .search-row{display:flex;gap:8px}
 .search-row .search{flex:1}
 .search-filter{width:48px;height:48px;border-radius:12px;border:0;background:var(--night);color:#fff;display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
-.rank-n{font-family:var(--f-d);font-weight:800;font-size:26px;color:var(--org-ink);min-width:22px;text-align:center;font-variant-numeric:tabular-nums}
+.rank-n{font-family:var(--f-d);font-weight:800;font-size:26px;color:var(--org-ink);min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
 .screen:has(> .body > .hero:first-child){background:var(--org)}
 .screen:has(> .body > .hero:first-child) > .body{background:var(--white)}
 .body > .hero:first-child{margin-top:0;padding-top:0}

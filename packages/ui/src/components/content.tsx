@@ -11,8 +11,17 @@ import { useTheme } from '../theme';
 import { avatarTones, covers, type AvatarTone, type CoverTone } from '../tokens';
 
 /* ─── Cover ──────────────────────────────────────────────────────────────── */
-export type CoverSize = 40 | 48 | 64 | 88 | 104 | 128 | 150;
-const coverH: Record<CoverSize, number> = { 40: 60, 48: 72, 64: 96, 88: 130, 104: 154, 128: 190, 150: 222 };
+export type CoverSize = 40 | 48 | 64 | 88 | 104 | 112 | 128 | 150;
+const coverH: Record<CoverSize, number> = {
+  40: 60,
+  48: 72,
+  64: 96,
+  88: 130,
+  104: 154,
+  112: 168,
+  128: 190,
+  150: 222,
+};
 
 /** CSS gradient angle (deg) → expo-linear-gradient start/end points. */
 function gradientPoints(deg: number) {
@@ -165,7 +174,7 @@ function CoverArt({ tone, w, h, s }: { tone: CoverTone; w: number; h: number; s:
 export interface CoverProps {
   title: string;
   author?: string;
-  /** Design width: 40 · 48 · 64 · 88 · 104 · 128 · 150 (2:3). */
+  /** Design width: 40 · 48 · 64 · 88 · 104 · 112 · 128 · 150 (2:3). */
   size?: CoverSize;
   /** Real cover image; without it a sample gradient cover is drawn. */
   uri?: string;
