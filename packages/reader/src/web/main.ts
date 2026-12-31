@@ -85,6 +85,7 @@ interface Renderer extends HTMLElement {
   setStyles(css: string | [string, string]): void;
   next(distance?: number): Promise<void>;
   prev(distance?: number): Promise<void>;
+  goTo(target: { index: number; anchor: () => number }): Promise<void>;
   nextSection(): Promise<void>;
   prevSection(): Promise<void>;
 }
@@ -549,16 +550,19 @@ const pull = makePull({
     if (!text) {
       text = readChapter(path);
       ahead.set(path, text);
-      // One that failed is read again next time.
+      // One that failed or was missing is read again next time.
       const mine = text;
-      void text.catch(() => ahead.get(path) === mine && ahead.delete(path));
+      const forget = () => void (ahead.get(path) === mine && ahead.delete(path));
+      text.then((t) => t === null && forget(), forget);
     }
     return text;
   },
-  dress: (doc, index) => {
+  dress: (doc, index, resized) => {
     dress(doc, index);
+    pictures.fill(doc, resized);
+  },
+  fit: (doc, index) => {
     if (gateFor(index)?.kind === 'chapter') fitPeek(doc);
-    pictures.fill(doc, () => {});
   },
   neighbour: (dir) => (dir > 0 && gateFor(currentIndex) ? null : besides(currentIndex, dir)),
   atEdge: (dir) => !!view?.renderer.scrolled && !settling && (dir > 0 ? atChapterEnd() : atChapterStart()),
@@ -586,7 +590,8 @@ const pull = makePull({
         there();
       };
       v.addEventListener('relocate', seen);
-      void (dir > 0 ? v.next() : v.prev()).finally(() => setTimeout(there, 1500));
+      // Straight to the chapter: on iPhone a page a little above its top makes `prev` only scroll.
+      void v.renderer.goTo({ index, anchor: () => (dir > 0 ? 0 : 1) }).finally(() => setTimeout(there, 1500));
     });
   },
   // At a gate the app decides (rule 55); past the last page there is nothing to open.

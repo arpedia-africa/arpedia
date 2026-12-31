@@ -25,6 +25,8 @@ interface Panel {
   box: HTMLElement;
   frame: HTMLIFrameElement;
   ready: boolean;
+  /** Taken away while it was still loading. */
+  gone: () => void;
 }
 
 export interface PullHost {
@@ -35,8 +37,10 @@ export interface PullHost {
   color(): string;
   /** A chapter's html, as foliate gets it. */
   html(index: number): Promise<string | null>;
-  /** Everything the page adds to a chapter before it shows. */
-  dress(doc: Document, index: number): void;
+  /** Everything the page adds to a chapter before it shows. `resized` runs when a late picture arrives. */
+  dress(doc: Document, index: number, resized: () => void): void;
+  /** Its fonts are in: whatever was measured against the screen is measured again. */
+  fit(doc: Document, index: number): void;
   /** The chapter that a pull this way would open. */
   neighbour(dir: Dir): number | null;
   atEdge(dir: Dir): boolean;
@@ -60,16 +64,21 @@ const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
 export function makePull(host: PullHost) {
   const panels = new Map<Dir, Panel>();
+  /** Chapters that could not be drawn: tried again with the next finger down, not on every scroll. */
+  const failed = new Set<number>();
   /** A chapter is gliding in: nothing else moves until it stands. */
   let crossing = false;
 
   function drop(dir: Dir) {
-    panels.get(dir)?.box.remove();
+    const p = panels.get(dir);
     panels.delete(dir);
+    p?.box.remove();
+    p?.gone();
   }
   function clear() {
     drop(1);
     drop(-1);
+    failed.clear();
   }
 
   /** Loads the neighbour that side, once. */
@@ -78,7 +87,7 @@ export function makePull(host: PullHost) {
     const old = panels.get(dir);
     if (old?.index === index) return;
     drop(dir);
-    if (index === null || crossing) return;
+    if (index === null || crossing || failed.has(index)) return;
     const box = document.createElement('div');
     box.style.cssText = `position:fixed;inset:0;overflow:hidden;visibility:hidden;pointer-events:none;background:${host.color()}`;
     const el = document.createElement('iframe');
@@ -90,10 +99,12 @@ export function makePull(host: PullHost) {
     el.style.cssText = `position:absolute;left:0;width:100%;height:100%;border:0;${dir > 0 ? 'top' : 'bottom'}:${MARGIN}px`;
     box.append(el);
     document.body.append(box);
-    const panel: Panel = { index, box, frame: el, ready: false };
+    const panel: Panel = { index, box, frame: el, ready: false, gone: () => {} };
     panels.set(dir, panel);
     void fill(dir, panel).catch(() => {
-      if (panels.get(dir) === panel) drop(dir);
+      if (panels.get(dir) !== panel) return;
+      failed.add(panel.index);
+      drop(dir);
     });
   }
 
@@ -110,13 +121,15 @@ export function makePull(host: PullHost) {
     const url = URL.createObjectURL(new Blob([styled], { type: 'application/xhtml+xml' }));
     await new Promise<void>((loaded) => {
       panel.frame.addEventListener('load', () => loaded(), { once: true });
+      panel.gone = loaded; // a frame off the page never loads
       panel.frame.src = url;
     });
     URL.revokeObjectURL(url);
+    if (panels.get(dir) !== panel) return;
     const doc = panel.frame.contentDocument;
     const now = host.doc();
     if (!doc?.body || doc.querySelector('parsererror')) throw new Error('unreadable');
-    if (!now || panels.get(dir) !== panel) return;
+    if (!now) return;
     // The same page: foliate's styles, and the sizes it put on the open chapter.
     for (const s of Array.from(now.head.querySelectorAll('style'))) doc.head.append(doc.importNode(s, true));
     doc.documentElement.style.cssText = now.documentElement.style.cssText;
@@ -125,11 +138,14 @@ export function makePull(host: PullHost) {
     for (const img of Array.from(doc.querySelectorAll<HTMLElement>('img, svg'))) {
       img.style.cssText += `;max-width:100%!important;max-height:${window.innerHeight - MARGIN * 2}px!important;object-fit:contain!important;box-sizing:border-box!important`;
     }
-    host.dress(doc, panel.index);
-    const size = () => (panel.frame.style.height = `${doc.documentElement.getBoundingClientRect().height}px`);
+    const size = () => {
+      panel.frame.style.height = `${doc.documentElement.getBoundingClientRect().height}px`;
+    };
+    host.dress(doc, panel.index, size);
     size();
     await doc.fonts.ready;
     if (panels.get(dir) !== panel) return;
+    host.fit(doc, panel.index);
     size();
     panel.ready = true;
   }
@@ -212,6 +228,7 @@ export function makePull(host: PullHost) {
       'touchstart',
       (e) => {
         if (dir !== null) return cancel();
+        failed.clear();
         const t = e.touches[0];
         if (!t || crossing || e.touches.length > 1) return void (start = null);
         start = { x: t.screenX, y: t.screenY, fresh: host.atEdge(1) };

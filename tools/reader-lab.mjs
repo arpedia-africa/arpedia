@@ -20,21 +20,23 @@ const tmp = mkdtempSync(join(tmpdir(), 'reader-lab-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const args = process.argv.slice(2);
 
-// Every part has a browser of its own, so they run side by side.
-const PARTS = ['pictures', 'pages', 'scroll', 'chapters', 'paid'];
-if (!args.length) {
-  const codes = await Promise.all(
-    PARTS.map(
-      (p) =>
-        new Promise((done) =>
-          execFile(process.execPath, [import.meta.filename, '--part', p], (e, stdout, stderr) => {
-            console.log(`── ${p}\n${stdout}${stderr}`.trimEnd());
-            done(e ? 1 : 0);
-          }),
-        ),
-    ),
+// Every part has a browser of its own; three run side by side, more slow each other down.
+const PARTS = ['chapters', 'paid', 'pictures', 'pages', 'scroll'];
+const run = (p) =>
+  new Promise((done) =>
+    execFile(process.execPath, [import.meta.filename, '--part', p], (e, stdout, stderr) => {
+      console.log(`── ${p}\n${stdout}${stderr}`.trimEnd());
+      done(e ? 1 : 0);
+    }),
   );
-  const bad = codes.filter(Boolean).length;
+if (!args.length) {
+  const queue = [...PARTS];
+  let bad = 0;
+  await Promise.all(
+    [1, 2, 3].map(async () => {
+      for (let p; (p = queue.shift());) bad += await run(p);
+    }),
+  );
   console.log(bad ? `${bad} of ${PARTS.length} parts failed` : 'all parts passed');
   process.exit(bad ? 1 : 0);
 }
@@ -173,7 +175,9 @@ const native = (o) => `(() => {
       let p = m.payload.path;
       const c = /^c(\\d+)\\.full/.exec(p);
       if (c && lab.access[manifest.chapters[c[1]].chapter_uid] === 'locked') p = manifest.chapters[c[1]].free_file ?? p;
-      const answer = () => lab.send({ type: 'resource.response', reply_to: m.id, payload: files[p] ? { bytes_b64: files[p] } : { error: 'missing' } });
+      (lab.asked ??= []).push(p);
+      // o.lost: this chapter is not on the phone and there is no connection.
+      const answer = () => o.lost && p.startsWith(o.lost) ? lab.send({ type: 'resource.response', reply_to: m.id, payload: { error: 'offline' } }) : lab.send({ type: 'resource.response', reply_to: m.id, payload: files[p] ? { bytes_b64: files[p] } : { error: 'missing' } });
       // o.hold: pictures come over a weak connection, only once the lab lets them.
       if (o.hold && p.startsWith('img/')) lab.held.push(answer);
       else answer();
@@ -216,21 +220,43 @@ const server = createServer((_q, r) => {
 await new Promise((r) => server.once('listening', r));
 const url = `http://127.0.0.1:${server.address().port}/`;
 
-const port = 9300 + Math.floor(Math.random() * 500);
+// Chrome picks a free port itself (parts run side by side) and writes it in its profile.
+const profile = join(tmp, 'p');
 const chrome = spawn(
   CHROME,
   [
     '--headless=new',
     '--hide-scrollbars',
-    `--remote-debugging-port=${port}`,
-    `--user-data-dir=${join(tmp, 'p')}`,
+    '--remote-debugging-port=0',
+    '--no-first-run',
+    '--no-proxy-server',
+    '--disable-background-networking',
+    `--user-data-dir=${profile}`,
     'about:blank',
   ],
   { stdio: 'ignore' },
 );
+/** Closes the browser itself: on Windows the process started above has already handed over to another. */
+async function quit() {
+  const said = join(profile, 'DevToolsActivePort');
+  if (existsSync(said)) {
+    const [port, path] = readFileSync(said, 'utf8').split('\n');
+    await new Promise((done) => {
+      const b = new WebSocket(`ws://127.0.0.1:${port}${path}`);
+      b.addEventListener('open', () => b.send('{"id":1,"method":"Browser.close"}'));
+      b.addEventListener('close', done);
+      b.addEventListener('error', done);
+      setTimeout(done, 5000);
+    });
+  }
+  chrome.kill();
+}
 let page;
 for (let i = 0; i < 100 && !page; i++) {
   await sleep(150);
+  const said = join(profile, 'DevToolsActivePort');
+  if (!existsSync(said)) continue;
+  const port = readFileSync(said, 'utf8').split('\n')[0];
   page = await fetch(`http://127.0.0.1:${port}/json/list`)
     .then((r) => r.json())
     .then((l) => l.find((t) => t.type === 'page'))
@@ -248,10 +274,25 @@ ws.addEventListener('message', (e) => {
     thrown.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
 });
 const cdp = (method, params = {}) =>
-  new Promise((r) => {
-    waiting.set(++id, r);
-    ws.send(JSON.stringify({ id, method, params }));
+  new Promise((r, stuck) => {
+    const mine = ++id;
+    const late = setTimeout(
+      () => stuck(new Error(`no answer in 15 s: ${method} ${JSON.stringify(params).slice(0, 200)}`)),
+      15000,
+    );
+    waiting.set(mine, (m) => {
+      clearTimeout(late);
+      waiting.delete(mine);
+      r(m);
+    });
+    ws.send(JSON.stringify({ id: mine, method, params }));
   });
+// A part that breaks off still closes its browser.
+process.on('uncaughtException', async (e) => {
+  console.log(`FAIL ${e.stack}`);
+  await quit();
+  process.exit(1);
+});
 const js = async (expression) => {
   const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
   if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description);
@@ -312,8 +353,8 @@ const at = () => js('window.__arp.page');
 
 // ─── Timing ─────────────────────────────────────────────────────────────────
 async function close(code) {
+  await quit();
   ws.close();
-  chrome.kill();
   server.close();
   await sleep(300);
   try {
@@ -728,6 +769,36 @@ if (part === 'chapters') {
     (await at()).index === 1 && (await pulled()).page === 0,
     JSON.stringify(await pulled()),
   );
+  // The next chapter can't be read: asked for once, not on every move, and again with a new finger.
+  await openBook({ settings: { layout: 'scroll' }, lost: 'c1.' });
+  const asked = () => js("window.__lab.asked.filter((p) => p.startsWith('c1.')).length");
+  for (const px of [160, 140, 120, 100, 80, 60]) await nearEnd(px);
+  const once = await asked();
+  await touch('touchStart', 200, 300);
+  await touch('touchEnd');
+  await nearEnd(50);
+  ok(
+    'scroll: a next chapter that fails to load is not asked for over and over',
+    once === 1 && (await asked()) === 2,
+    JSON.stringify([once, await asked()]),
+  );
+  // Pictures that come after a waiting chapter was drawn: it grows with them.
+  await openBook({ settings: { layout: 'scroll' }, start: { chapter_uid: uid[1] }, hold: true });
+  await nearEnd(60);
+  const waiting2 = () =>
+    js(
+      `(() => { const f = [...document.querySelectorAll('body > div iframe')].find((x) => x.contentDocument?.images.length); return f ? [f.getBoundingClientRect().height, f.contentDocument.documentElement.getBoundingClientRect().height].map(Math.round) : null; })()`,
+    );
+  const small = await waiting2();
+  await js('window.__lab.arrive()');
+  await sleep(400);
+  const grown = await waiting2();
+  ok(
+    'scroll: a waiting chapter grows with its late pictures',
+    !!small && !!grown && grown[0] > small[0] && grown[0] === grown[1],
+    JSON.stringify({ small, grown }),
+  );
+  await openBook({ settings: { layout: 'scroll' }, start: { chapter_uid: uid[1] } });
   // A quick flick a little above the end runs to it and rests.
   await nearEnd(300);
   await draw(
