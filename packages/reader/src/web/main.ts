@@ -18,6 +18,7 @@ import {
   BRIDGE_VERSION,
   HIGHLIGHT_COLORS,
   parseFromNative,
+  READER_THEMES,
   type DrawAnnotation,
   type Gate,
   type GateRoom,
@@ -29,6 +30,7 @@ import {
 } from '../protocol';
 import type { Rect } from '../placement';
 import { makePictures } from './pictures';
+import { makePull, type Dir } from './pull';
 import { bookCss, UI_FONT } from './styles';
 import { HANDLE_ROOM, holdAndDraw, type Drawer } from './draw';
 
@@ -77,7 +79,9 @@ interface Renderer extends HTMLElement {
   size: number;
   atEnd: boolean;
   scrolled: boolean;
+  containerPosition: number;
   getContents(): { index: number; doc: Document; overlayer?: Overlayer }[];
+  render(): void;
   setStyles(css: string | [string, string]): void;
   next(distance?: number): Promise<void>;
   prev(distance?: number): Promise<void>;
@@ -125,15 +129,20 @@ function scrub(text: string, path: string): string {
 const pictures = makePictures(requestFile);
 /** The chapter file foliate is about to show. Search reads chapters too, and needs no pictures. */
 let showing: string | null = null;
+/** Chapters read for a pull (pull.ts), by file: foliate takes the same text when it opens one. */
+const ahead = new Map<string, Promise<string | null>>();
+
+async function readChapter(path: string): Promise<string | null> {
+  const bytes = await requestFile(path);
+  return bytes ? pictures.place(scrub(decoder.decode(bytes), path), path) : null;
+}
 
 const loader = {
   loadText: async (path: string) => {
     if (OPTIONAL.test(path)) return null;
-    const show = path === showing;
+    if (path === showing) return ahead.get(path) ?? readChapter(path);
     const bytes = await requestFile(path);
-    if (!bytes) return null;
-    const text = scrub(decoder.decode(bytes), path);
-    return show ? pictures.place(text, path) : text;
+    return bytes ? scrub(decoder.decode(bytes), path) : null;
   },
   loadBlob: async (path: string) => {
     const bytes = await requestFile(path);
@@ -195,12 +204,13 @@ const atChapterEnd = () => {
 const atChapterStart = () => {
   const r = view?.renderer;
   if (!r) return false;
-  return r.scrolled ? r.start <= 0 : r.page <= 1;
+  // Not `start`: on iPhone the page can stand a little above its top, and `start` drops the sign.
+  return r.scrolled ? r.containerPosition <= 0 : r.page <= 1;
 };
-/** The next chapter foliate may open from here (gates close the ones after them). */
-const nextChapter = () => {
-  for (let i = currentIndex + 1; book && i < book.sections.length; i++)
-    if (book.sections[i]!.linear !== 'no') return chapterAt(i);
+/** The section foliate opens after or before `index` (gates close the ones after them). */
+const besides = (index: number, dir: Dir): number | null => {
+  for (let i = index + dir; book && i >= 0 && i < book.sections.length; i += dir)
+    if (book.sections[i]!.linear !== 'no') return i;
   return null;
 };
 
@@ -369,6 +379,7 @@ function onRelocate(loc: { cfi: string; range: Range }) {
   };
   lastRelocate = detail;
   post({ type: 'relocate', payload: detail });
+  readyNeighbours();
 }
 
 // ─── Forward moves at a gate (rules 51–55) ───────────────────────────────────
@@ -385,6 +396,15 @@ function onScroll() {
   // The card at a gate appears at the end of the chapter and goes at once when the text moves.
   if (r.scrolled && view.lastLocation && !!atGateNow() !== !!lastRelocate?.at_gate)
     onRelocate(view.lastLocation);
+  readyNeighbours();
+}
+
+/** While scrolling, the chapter beside the end the reader is near waits there (rule 22). */
+function readyNeighbours() {
+  const r = view?.renderer;
+  if (!r?.scrolled || settling || pull.crossing) return;
+  if (r.viewSize - r.end < r.size * 2) pull.prepare(1);
+  if (r.start < r.size) pull.prepare(-1);
 }
 
 async function forward() {
@@ -420,7 +440,8 @@ async function forward() {
 const fontFaces = () =>
   (document.head.querySelector('style')?.textContent ?? '').replace(/html,body\{[\s\S]*$/, '');
 
-function decorate(doc: Document, index: number) {
+/** What a chapter wears on screen: fonts, its label, room for the app's card, the divider after it. */
+function dress(doc: Document, index: number) {
   // Fonts declared on the page don't reach blob: section documents; give each its own copy.
   if (!doc.getElementById('arp-fonts')) {
     const st = doc.createElement('style');
@@ -448,20 +469,20 @@ function decorate(doc: Document, index: number) {
     doc.body.append(g);
   }
   divide(doc, index, gate, room);
+}
+
+function decorate(doc: Document, index: number) {
+  dress(doc, index);
   // The same section is decorated again when access or the card heights change: listen once.
   if (!drawers.has(doc)) {
     watchSelection(doc);
     watchTaps(doc);
-    watchPull(doc);
+    pull.watch(doc);
   }
   reanchor(doc, index);
 }
 
 // ─── Scroll: on to the next chapter (rule 22) ────────────────────────────────
-/** How far past the end a finger must pull, in px. Longer where it spends credits (rule 54). */
-const PULL = 56;
-const PULL_BACK = 80;
-const PULL_PAID = 120;
 const SCROLL_STEP = 160;
 
 /**
@@ -473,66 +494,104 @@ function divide(doc: Document, index: number, gate: Gate | null, room: number) {
   if (settings?.layout !== 'scroll' || !manifest) return;
   // At a gate with a card, the card says it all.
   if (gate && room > 0) return;
-  const to = gate ? chapterAt(index) : nextChapter();
+  const after = gate ? index : besides(index, 1);
+  const to = after === null ? null : chapterAt(after);
   if (!to) return;
   const n = manifest.chapters.filter((x) => x.kind === 'chapter' && x.ord <= to.ord).length;
   const d = doc.createElement('div');
-  d.setAttribute('data-arp-next', to.kind === 'chapter' ? `Chapter ${n}` : 'Next');
-  d.setAttribute(
-    'data-note',
-    gate
-      ? `Keep scrolling to unlock · ${to.price_credits} ${to.price_credits === 1 ? 'credit' : 'credits'}`
-      : 'Keep scrolling',
-  );
+  const name = to.kind === 'chapter' ? `Chapter ${n}` : null;
+  d.setAttribute('data-arp-next', gate ? (name ?? 'This chapter') : name ? `Next: ${name}` : 'Next');
+  if (gate)
+    d.setAttribute('data-price', `${to.price_credits} ${to.price_credits === 1 ? 'credit' : 'credits'}`);
   const title = doc.createElement('i');
   title.setAttribute('data-title', to.title);
-  d.append(title);
+  d.append(title, doc.createElement('u')); // what to do next
+  tellPull(d, 0);
   doc.body.append(d);
 }
 
-/**
- * Pulling past either end of a chapter while scrolling opens the next one, or the end of the last. The
- * pull has to start there: a scroll that only reaches the end stops, so its last lines are seen.
- */
-function watchPull(doc: Document) {
-  let from: { y: number; end: boolean; start: boolean } | null = null;
-  let pulled = 0;
-  const divider = () => doc.querySelector<HTMLElement>('[data-arp-next]');
-  const need = () => (pulled > 0 ? PULL_BACK : atGateNow() ? PULL_PAID : PULL);
-  const reset = () => {
-    from = null;
-    pulled = 0;
-    divider()?.removeAttribute('data-arp-ready');
-  };
-  doc.addEventListener(
-    'touchstart',
-    (e) => {
-      reset();
-      const y = e.touches[0]?.screenY;
-      if (!view?.renderer.scrolled || y == null || e.touches.length > 1) return;
-      from = { y, end: atChapterEnd(), start: atChapterStart() };
-    },
-    { passive: true },
+/** The divider's words for a pull this far along (0 to 1); a price is always in them (rule 54). */
+function tellPull(d: HTMLElement, done: number) {
+  const price = d.getAttribute('data-price');
+  d.querySelector('u')?.setAttribute(
+    'data-note',
+    done >= 1
+      ? `Let go to ${price ? `unlock for ${price}` : 'open'}`
+      : price
+        ? `${done > 0 ? 'Keep pulling' : 'Pull up again'} to unlock for ${price}`
+        : 'Keep pulling',
   );
-  doc.addEventListener(
-    'touchmove',
-    (e) => {
-      const y = e.touches[0]?.screenY;
-      if (!from || y == null) return;
-      const d = y - from.y;
-      pulled = (d < 0 && from.end) || (d > 0 && from.start) ? d : 0;
-      divider()?.toggleAttribute('data-arp-ready', pulled < 0 && -pulled >= need());
-    },
-    { passive: true },
-  );
-  doc.addEventListener('touchend', () => {
-    const go = pulled !== 0 && Math.abs(pulled) >= need() ? Math.sign(pulled) : 0;
-    reset();
-    if (go < 0 && atChapterEnd()) void forward();
-    else if (go > 0 && atChapterStart()) void view?.prev();
-  });
-  doc.addEventListener('touchcancel', reset);
+  d.style.setProperty('--pulled', `${Math.round(done * 100)}%`);
 }
+
+/** The page's own pull takes the place of the phone's bounce or glow at the ends. */
+function stillEdges(r: Renderer) {
+  const st = document.createElement('style');
+  st.textContent = 'foliate-paginator::part(container){overscroll-behavior:none}';
+  r.getRootNode().appendChild(st);
+}
+
+/** Chapters waiting out of sight are put away, with their text and any pictures only they use. */
+function forgetNeighbours() {
+  pull.clear();
+  const open = book?.sections[currentIndex]?.id;
+  for (const path of ahead.keys()) if (path !== open) pictures.release(path);
+  ahead.clear();
+}
+
+const pull = makePull({
+  page: () => view,
+  doc: () => view?.renderer.getContents()[0]?.doc ?? null,
+  color: () => READER_THEMES[settings?.theme ?? 'light'].page,
+  html: (index) => {
+    const path = book!.sections[index]!.id;
+    let text = ahead.get(path);
+    if (!text) {
+      text = readChapter(path);
+      ahead.set(path, text);
+      // One that failed is read again next time.
+      const mine = text;
+      void text.catch(() => ahead.get(path) === mine && ahead.delete(path));
+    }
+    return text;
+  },
+  dress: (doc, index) => {
+    dress(doc, index);
+    if (gateFor(index)?.kind === 'chapter') fitPeek(doc);
+    pictures.fill(doc, () => {});
+  },
+  neighbour: (dir) => (dir > 0 && gateFor(currentIndex) ? null : besides(currentIndex, dir)),
+  atEdge: (dir) => !!view?.renderer.scrolled && !settling && (dir > 0 ? atChapterEnd() : atChapterStart()),
+  gate: (dir) => {
+    const g = dir > 0 ? gateFor(currentIndex) : null;
+    if (!g) return null;
+    return (g.kind === 'preview' ? gateRoom.preview : gateRoom.chapter) > 0 ? 'card' : 'price';
+  },
+  progress: (done) => {
+    const d = view?.renderer.getContents()[0]?.doc.querySelector<HTMLElement>('[data-arp-next]');
+    if (d) tellPull(d, done);
+  },
+  onStart: () => drawer?.clear(),
+  landed: () => {
+    forgetNeighbours();
+    readyNeighbours();
+  },
+  open: async (dir, index) => {
+    const v = view;
+    if (!v) return;
+    await new Promise<void>((there) => {
+      const seen = () => {
+        if (currentIndex !== index) return;
+        v.removeEventListener('relocate', seen);
+        there();
+      };
+      v.addEventListener('relocate', seen);
+      void (dir > 0 ? v.next() : v.prev()).finally(() => setTimeout(there, 1500));
+    });
+  },
+  // At a gate the app decides (rule 55); past the last page there is nothing to open.
+  ask: (dir) => void (dir > 0 && forward()),
+});
 
 // ─── Selection (rules 28–31): hold and draw (draw.ts) ────────────────────────
 let drawer: Drawer | null = null;
@@ -925,6 +984,7 @@ function drawMarkers() {
 // ─── Styles ──────────────────────────────────────────────────────────────────
 function applySettings(s: ReaderSettings) {
   settings = s;
+  forgetNeighbours();
   if (!view) return;
   const r = view.renderer;
   const W = window.innerWidth;
@@ -958,6 +1018,8 @@ function mount(): FoliateView {
     const { doc, index } = (e as CustomEvent).detail as { doc: Document; index: number };
     drawer?.clear();
     currentIndex = index;
+    // The one that glided in stays until this chapter is painted (pull.ts clears it).
+    if (!pull.crossing) forgetNeighbours();
     applyGates();
     decorate(doc, index);
     // A late picture moves the text below it: the markers beside it follow.
@@ -1051,6 +1113,8 @@ async function open(p: Extract<NativeToWeb, { type: 'open' }>['payload']) {
     settling = true;
     await view.open(book);
     view.renderer.addEventListener('scroll', onScroll);
+    stillEdges(view.renderer);
+    skipEmptyPage(view.renderer);
     applySettings(p.settings);
     post({
       type: 'opened',
@@ -1072,6 +1136,17 @@ async function open(p: Extract<NativeToWeb, { type: 'open' }>['payload']) {
 
 /** Hold position reports until the book stands at its target, then report that place once. */
 let settling = false;
+/**
+ * foliate lays out again whenever its size changes, even while a chapter is still loading and its page
+ * is empty, and throws. Loading ends with a layout of its own, so that one is skipped.
+ */
+function skipEmptyPage(r: Renderer) {
+  const render = r.render.bind(r);
+  r.render = () => {
+    if (r.getContents().every((c) => c.doc?.body)) render();
+  };
+}
+
 async function settled(go: () => Promise<unknown>) {
   settling = true;
   try {
@@ -1088,12 +1163,15 @@ function reopen(): Promise<void> {
   reopened = (async () => {
     if (!book || !settings) return;
     drawer?.clear();
+    forgetNeighbours();
     settling = true;
     for (const s of book.sections) s.unload?.();
     view?.close();
     view = mount();
     await view.open(book);
     view.renderer.addEventListener('scroll', onScroll);
+    stillEdges(view.renderer);
+    skipEmptyPage(view.renderer);
     applySettings(settings);
     await settled(() => startAt(at));
   })().catch((e) => {
@@ -1203,6 +1281,7 @@ async function onMessage(raw: unknown) {
     }
     case 'access.update':
       access = m.payload.access;
+      forgetNeighbours(); // read again with the new access
       if (m.payload.gate_room) gateRoom = m.payload.gate_room;
       applyGates();
       if (m.payload.reload_section) await reopen();
@@ -1261,6 +1340,10 @@ window.addEventListener('error', (e) =>
   get page() {
     const r = view?.renderer;
     return r ? { page: r.page, pages: r.pages, atEnd: r.atEnd, index: currentIndex } : null;
+  },
+  /** A chapter is gliding in, or the page back to rest. */
+  get crossing() {
+    return pull.crossing;
   },
   get doc() {
     return view?.renderer.getContents()[0]?.doc;

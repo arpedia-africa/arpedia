@@ -1,10 +1,11 @@
 // Drives the built reader page (packages/reader/dist) in desktop Chrome with real touch events and a
 // sealed test book, playing the app's half of the bridge. Checks the gestures (flow 04 rules 20, 22,
 // 28–31, 54) without a phone:
-//   node tools/reader-lab.mjs                 all checks, screenshots in .shots/reader-lab/
+//   node tools/reader-lab.mjs                 all checks at once, screenshots in .shots/reader-lab/
+//   node tools/reader-lab.mjs --part <name>   one part: pictures, pages, scroll, chapters, paid
 //   node tools/reader-lab.mjs --time [html]   time from page start to the first page of text
 import { build } from 'esbuild';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -18,6 +19,27 @@ mkdirSync(out, { recursive: true });
 const tmp = mkdtempSync(join(tmpdir(), 'reader-lab-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const args = process.argv.slice(2);
+
+// Every part has a browser of its own, so they run side by side.
+const PARTS = ['pictures', 'pages', 'scroll', 'chapters', 'paid'];
+if (!args.length) {
+  const codes = await Promise.all(
+    PARTS.map(
+      (p) =>
+        new Promise((done) =>
+          execFile(process.execPath, [import.meta.filename, '--part', p], (e, stdout, stderr) => {
+            console.log(`── ${p}\n${stdout}${stderr}`.trimEnd());
+            done(e ? 1 : 0);
+          }),
+        ),
+    ),
+  );
+  const bad = codes.filter(Boolean).length;
+  console.log(bad ? `${bad} of ${PARTS.length} parts failed` : 'all parts passed');
+  process.exit(bad ? 1 : 0);
+}
+const part = args[0] === '--part' ? args[1] : null;
+if (part && !PARTS.includes(part)) throw new Error(`no part ${part}: ${PARTS.join(', ')}`);
 
 // ─── The book: sealed and opened again with the pipeline's own code ─────────
 await build({
@@ -137,8 +159,9 @@ const native = (o) => `(() => {
   const files = ${JSON.stringify(files)};
   const manifest = ${JSON.stringify(sealed.manifest)};
   const o = ${JSON.stringify(o)};
-  const lab = (window.__lab = { log: [], t0: performance.now(), ready: null, charge: 0, access: o.access });
+  const lab = (window.__lab = { log: [], held: [], t0: performance.now(), ready: null, charge: 0, access: o.access });
   lab.send = (m) => window.postMessage(JSON.stringify({ v: 1, ...m }), '*');
+  lab.arrive = () => { o.hold = false; lab.held.splice(0).forEach((f) => f()); };
   lab.last = (t) => [...lab.log].reverse().find((m) => m.type === t);
   lab.count = (t) => lab.log.filter((m) => m.type === t).length;
   window.ReactNativeWebView = { postMessage(raw) {
@@ -151,8 +174,8 @@ const native = (o) => `(() => {
       const c = /^c(\\d+)\\.full/.exec(p);
       if (c && lab.access[manifest.chapters[c[1]].chapter_uid] === 'locked') p = manifest.chapters[c[1]].free_file ?? p;
       const answer = () => lab.send({ type: 'resource.response', reply_to: m.id, payload: files[p] ? { bytes_b64: files[p] } : { error: 'missing' } });
-      // o.slow: pictures come over a weak connection, this many ms each.
-      if (o.slow && p.startsWith('img/')) setTimeout(answer, o.slow);
+      // o.hold: pictures come over a weak connection, only once the lab lets them.
+      if (o.hold && p.startsWith('img/')) lab.held.push(answer);
       else answer();
     }
     if (m.type === 'relocate') lab.ready ??= performance.now() - lab.t0;
@@ -259,10 +282,16 @@ async function openBook(o = {}) {
   await sleep(350);
 }
 const touch = (type, x, y) =>
-  cdp('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  cdp('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+/** Chrome drops a touch that a busy page answers too slowly, so the finger waits until it is idle. */
+const idle = () =>
+  js(
+    `new Promise((r) => requestIdleCallback(() => requestAnimationFrame(() => requestIdleCallback(() => r(true), { timeout: 2000 })), { timeout: 2000 }))`,
+  );
 /** Finger down, an optional hold, along the points, up. */
 async function draw(points, { hold = 0, step = 12, gap = 12, rest = 0 } = {}) {
   let [x, y] = points[0];
+  await idle();
   await touch('touchStart', x, y);
   if (hold) await sleep(hold);
   for (const [tx, ty] of points.slice(1)) {
@@ -317,22 +346,25 @@ const ok = (name, pass, detail = '') => {
   console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${pass || !detail ? '' : `\n     ${detail}`}`);
 };
 // Pictures never hold up the text (rule 2).
-for (const layout of ['pages', 'scroll']) {
+for (const layout of part === 'pictures' ? ['pages', 'scroll'] : []) {
   const start = { chapter_uid: uid[2] };
   const imgs = () =>
     js(`(() => {
       const d = window.__arp.doc;
       return [...d.images].map((i) => i.naturalWidth);
     })()`);
-  await openBook({ start, slow: 3000, settings: { layout } });
-  const ms = await js('window.__lab.ready');
-  ok(`${layout}: text shows before slow pictures`, ms < 2000, `${ms} ms`);
+  await openBook({ start, hold: true, settings: { layout } });
+  ok(
+    `${layout}: text shows before slow pictures`,
+    await js('window.__lab.ready !== null && window.__lab.held.length > 0'),
+  );
   ok(
     `${layout}: their places are empty`,
     JSON.stringify(await imgs()) === '[1,1]',
     JSON.stringify(await imgs()),
   );
   const place = await last('relocate');
+  await js('window.__lab.arrive()');
   await until(`[...window.__arp.doc.images].every((i) => i.naturalWidth === 300)`, 5000).catch(() => {});
   ok(
     `${layout}: then the pictures appear`,
@@ -354,7 +386,7 @@ for (const layout of ['pages', 'scroll']) {
   const below =
     sealed.manifest.chapters[2].paragraphs?.[9]?.id ??
     (await js(`window.__arp.doc.querySelectorAll('p')[8].id`));
-  await openBook({ start: { ...start, para_id: below }, slow: 1500, settings: { layout } });
+  await openBook({ start: { ...start, para_id: below }, hold: true, settings: { layout } });
   const seen = () =>
     js(`(() => {
       const d = window.__arp.doc;
@@ -364,6 +396,7 @@ for (const layout of ['pages', 'scroll']) {
       return { x: Math.round(q.left + f.left), y: Math.round(q.top + f.top) };
     })()`);
   const was = await seen();
+  await js('window.__lab.arrive()');
   await until(`[...window.__arp.doc.images].every((i) => i.naturalWidth === 300)`, 5000);
   await sleep(300);
   const is = await seen();
@@ -383,7 +416,7 @@ for (const layout of ['pages', 'scroll']) {
 
 const whole = (t) => /^\S[\s\S]*\S$/.test(t);
 
-for (const layout of ['pages', 'scroll']) {
+for (const layout of ['pages', 'scroll'].filter((l) => l === part)) {
   await openBook({ settings: { layout } });
   await shot(`${layout}-1-open`);
   const start = await at();
@@ -520,101 +553,264 @@ for (const layout of ['pages', 'scroll']) {
 }
 
 // ─── The 1,000-character limit ──────────────────────────────────────────────
-await openBook({
-  settings: { layout: 'pages', font_size: 14, line_spacing: 1.35 },
-  start: { chapter_uid: uid[1] },
-});
-await draw(
-  [
-    [40, 90],
-    [330, 620],
-  ],
-  { hold: 480 },
-);
-const long = await js(
-  `(() => { const p = window.__lab.last('selection').payload; return { clipped: p.clipped, rects: p.rects.length, last: p.rects.at(-1).y }; })()`,
-);
-ok(
-  'a passage stops at 1,000 characters and says so',
-  long.clipped === true && long.rects > 8,
-  JSON.stringify(long),
-);
+if (part === 'pages') {
+  await openBook({
+    settings: { layout: 'pages', font_size: 14, line_spacing: 1.35 },
+    start: { chapter_uid: uid[1] },
+  });
+  await draw(
+    [
+      [40, 90],
+      [330, 620],
+    ],
+    { hold: 480 },
+  );
+  const long = await js(
+    `(() => { const p = window.__lab.last('selection').payload; return { clipped: p.clipped, rects: p.rects.length, last: p.rects.at(-1).y }; })()`,
+  );
+  ok(
+    'a passage stops at 1,000 characters and says so',
+    long.clipped === true && long.rects > 8,
+    JSON.stringify(long),
+  );
+}
 
 // ─── Scrolling from chapter to chapter ──────────────────────────────────────
+/** Drags to the end of the chapter, never far enough past it to pull the next one in. */
 const toEnd = async () => {
   for (let i = 0; i < 40; i++) {
+    const left = await js(
+      `(() => { const r = document.querySelector('foliate-view').renderer; return r.viewSize - r.end; })()`,
+    );
+    if (left <= 2) return true;
     await draw(
       [
         [200, 560],
-        [200, 90],
+        [200, 560 - Math.min(470, left + 50)],
       ],
-      { step: 60, gap: 8 },
+      { step: 40, gap: 8 },
     );
-    if (
-      await js(
-        `(() => { const r = document.querySelector('foliate-view').renderer; return r.viewSize - r.end <= 2; })()`,
-      )
-    )
-      return true;
   }
   return false;
 };
-await openBook({ settings: { layout: 'scroll' } });
-ok('scroll: reaches the end of a chapter', await toEnd());
-const first = await at();
-ok('scroll: arriving at the end does not jump on by itself', first.index === 0, JSON.stringify(first));
-await shot('scroll-3-divider');
-await draw([
-  [200, 400],
-  [200, 370],
-]);
-ok('scroll: a small pull stays', (await at()).index === 0);
-await draw([
-  [200, 500],
-  [200, 380],
-]);
-await sleep(500);
-ok('scroll: pulling on opens the next chapter', (await at()).index === 1, JSON.stringify(await at()));
-await shot('scroll-4-next');
-await draw([
-  [200, 200],
-  [200, 330],
-]);
-await sleep(500);
-const backAt = await js(
-  `(() => { const r = document.querySelector('foliate-view').renderer; return [window.__arp.page.index, r.viewSize - r.end]; })()`,
-);
-ok(
-  'scroll: pulling down at the top goes back to the end of the chapter before',
-  backAt[0] === 0 && backAt[1] <= 60,
-  JSON.stringify(backAt),
-);
+/** Finger down and along, without lifting. */
+async function press(points, { step = 12, gap = 12 } = {}) {
+  let [x, y] = points[0];
+  await idle();
+  await touch('touchStart', x, y);
+  await along([x, y], points.slice(1), { step, gap });
+}
+async function along([x, y], points, { step = 12, gap = 12 } = {}) {
+  for (const [tx, ty] of points) {
+    const n = Math.max(1, Math.ceil(Math.hypot(tx - x, ty - y) / step));
+    for (let i = 1; i <= n; i++) {
+      await touch('touchMove', x + ((tx - x) * i) / n, y + ((ty - y) * i) / n);
+      await sleep(gap);
+    }
+    [x, y] = [tx, ty];
+  }
+}
+/** Finger up, and the page comes to rest. */
+const lift = async () => {
+  await touch('touchEnd');
+  await sleep(60);
+  await until('!window.__arp.crossing', 4000);
+  await sleep(100);
+};
+/** The page, and the neighbour showing beside it: where they stand and what they hold. */
+const pulled = () =>
+  js(`(() => {
+    const page = document.querySelector('foliate-view');
+    const box = [...document.body.children].find((e) => e.querySelector?.('iframe') && getComputedStyle(e).visibility === 'visible' && e.id !== 'book');
+    const f = box?.querySelector('iframe');
+    const d = f?.contentDocument;
+    return {
+      page: Math.round(page.getBoundingClientRect().top),
+      box: box ? Math.round(box.getBoundingClientRect().top) : null,
+      in: d ? { title: d.querySelector('h1')?.textContent, h1: Math.round(d.querySelector('h1').getBoundingClientRect().top + f.offsetTop), height: Math.round(d.documentElement.getBoundingClientRect().height) } : null,
+    };
+  })()`);
+const landed = () =>
+  js(`(() => {
+    const d = window.__arp.doc, f = d.defaultView.frameElement.getBoundingClientRect();
+    return { title: d.querySelector('h1')?.textContent, h1: Math.round(d.querySelector('h1').getBoundingClientRect().top + f.top), height: Math.round(d.documentElement.getBoundingClientRect().height), frames: document.querySelectorAll('body > div iframe').length };
+  })()`);
+const nearEnd = async (px) => {
+  await js(
+    `(() => { const r = document.querySelector('foliate-view').renderer; r.containerPosition = r.viewSize - r.size - ${px}; })()`,
+  );
+  await sleep(500);
+};
 
-// ─── A paid chapter ─────────────────────────────────────────────────────────
-await openBook({ settings: { layout: 'scroll' }, start: { chapter_uid: uid[2] } });
-await toEnd();
-await draw([
-  [200, 500],
-  [200, 380],
-]);
-await sleep(600);
-ok('scroll: the paid chapter shows its gate', (await at()).index === 3, JSON.stringify(await at()));
-await shot('scroll-5-paid');
-for (const d of [20, 60, 100])
+if (part === 'chapters') {
+  await openBook({ settings: { layout: 'scroll' } });
+  ok('scroll: reaches the end of a chapter', await toEnd());
+  const first = await at();
+  ok('scroll: arriving at the end does not jump on by itself', first.index === 0, JSON.stringify(first));
+  await shot('scroll-3-divider');
+  await draw([
+    [200, 400],
+    [200, 370],
+  ]);
+  ok('scroll: a small pull stays', (await at()).index === 0);
   await draw([
     [200, 500],
-    [200, 500 - d],
+    [200, 380],
   ]);
-ok('scroll: small pulls at the gate ask for nothing', (await js('window.__lab.charge')) === 0);
-await draw([
-  [200, 560],
-  [200, 400],
-]);
-ok(
-  'scroll: a long pull at the gate asks once',
-  (await js('window.__lab.charge')) === 1,
-  String(await js('window.__lab.charge')),
-);
+  await sleep(500);
+  ok('scroll: pulling on opens the next chapter', (await at()).index === 1, JSON.stringify(await at()));
+  await shot('scroll-4-next');
+  await draw([
+    [200, 200],
+    [200, 330],
+  ]);
+  await sleep(500);
+  const backAt = await js(
+    `(() => { const r = document.querySelector('foliate-view').renderer; return [window.__arp.page.index, r.viewSize - r.end]; })()`,
+  );
+  ok(
+    'scroll: pulling down at the top goes back to the end of the chapter before',
+    backAt[0] === 0 && backAt[1] <= 60,
+    JSON.stringify(backAt),
+  );
+
+  // ─── One movement across, and the picture under the finger ──────────────────
+  await openBook({ settings: { layout: 'scroll' } });
+  await nearEnd(120);
+  await press([
+    [200, 560],
+    [200, 300],
+  ]);
+  const mid = await pulled();
+  await shot('scroll-6-pulling');
+  ok(
+    'scroll: the next chapter rises under one long drag, slower than the finger',
+    mid.page < -30 && mid.page > -70 && mid.box === mid.page + H && mid.in?.title === 'Market day',
+    JSON.stringify(mid),
+  );
+  await lift();
+  let now = await landed();
+  ok(
+    'scroll: the same drag opens it, with every line where it was drawn',
+    now.title === 'Market day' && now.h1 === mid.in.h1 && now.height === mid.in.height,
+    JSON.stringify({ mid: mid.in, now }),
+  );
+  await shot('scroll-7-landed');
+  await press([
+    [200, 200],
+    [200, 330],
+  ]);
+  const up = await pulled();
+  await shot('scroll-8-pulling-back');
+  ok(
+    'scroll: pulling down draws in the end of the chapter before',
+    up.page > 25 && up.box === up.page - H && up.in?.title === 'The river',
+    JSON.stringify(up),
+  );
+  await along([200, 330], [[200, 215]]);
+  await lift();
+  now = await landed();
+  ok(
+    'scroll: turning back before letting go changes nothing',
+    now.title === 'Market day' && (await pulled()).page === 0 && (await pulled()).box === null,
+    JSON.stringify({ now, after: await pulled() }),
+  );
+  await nearEnd(0);
+  await draw(
+    [
+      [200, 500],
+      [200, 420],
+    ],
+    { gap: 8 },
+  );
+  ok(
+    'scroll: letting go early settles back',
+    (await at()).index === 1 && (await pulled()).page === 0,
+    JSON.stringify(await pulled()),
+  );
+  // A quick flick a little above the end runs to it and rests.
+  await nearEnd(300);
+  await draw(
+    [
+      [200, 560],
+      [200, 330],
+    ],
+    { step: 60, gap: 8 },
+  );
+  await sleep(900);
+  ok('scroll: a flick rests at the end', (await at()).index === 1, JSON.stringify(await at()));
+}
+
+if (part === 'paid') {
+  // The end of a preview, with Pay as you read on: only a pull that starts there may ask.
+  await openBook({
+    settings: { layout: 'scroll' },
+    access: Object.fromEntries(uid.map((u, i) => [u, i === 0 ? 'partial' : 'locked'])),
+  });
+  await nearEnd(120);
+  await draw(
+    [
+      [200, 600],
+      [200, 60],
+    ],
+    { step: 20 },
+  );
+  ok(
+    'scroll: a drag that ran into the price asks for nothing',
+    (await js('window.__lab.charge')) === 0,
+    String(await js('window.__lab.charge')),
+  );
+  await draw([
+    [200, 560],
+    [200, 400],
+  ]);
+  ok(
+    'scroll: a new pull there asks once',
+    (await js('window.__lab.charge')) === 1,
+    String(await js('window.__lab.charge')),
+  );
+
+  // Swipe layout: no neighbour is ever loaded.
+  await openBook({ settings: { layout: 'pages' } });
+  ok('pages: nothing waits beside the page', (await landed()).frames === 0);
+
+  // ─── A paid chapter ─────────────────────────────────────────────────────────
+  await openBook({ settings: { layout: 'scroll' }, start: { chapter_uid: uid[2] } });
+  await toEnd();
+  await draw([
+    [200, 500],
+    [200, 380],
+  ]);
+  await sleep(600);
+  ok('scroll: the paid chapter shows its gate', (await at()).index === 3, JSON.stringify(await at()));
+  await shot('scroll-5-paid');
+  for (const d of [20, 60, 100])
+    await draw([
+      [200, 500],
+      [200, 500 - d],
+    ]);
+  ok('scroll: small pulls at the gate ask for nothing', (await js('window.__lab.charge')) === 0);
+  await press([
+    [200, 560],
+    [200, 425],
+  ]);
+  await shot('scroll-9-price');
+  await touch('touchCancel');
+  await sleep(500);
+  ok(
+    'scroll: a pull that is interrupted asks for nothing',
+    (await js('window.__lab.charge')) === 0 && (await pulled()).page === 0,
+  );
+  await draw([
+    [200, 560],
+    [200, 400],
+  ]);
+  ok(
+    'scroll: a long pull at the gate asks once',
+    (await js('window.__lab.charge')) === 1,
+    String(await js('window.__lab.charge')),
+  );
+}
 
 ok('no errors on the page', thrown.length === 0 && (await count('error')) === 0, thrown.join('\n'));
 console.log(failed ? `${failed} failed` : 'all passed');
