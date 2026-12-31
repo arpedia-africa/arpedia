@@ -10,6 +10,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { crc32, deflateSync } from 'node:zlib';
 
 const root = resolve(import.meta.dirname, '..');
 const out = join(root, '.shots/reader-lab');
@@ -41,6 +42,30 @@ const BOOK = '12000000-0000-4000-9000-0000000000a1';
 let seed = 7;
 const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
 let before = 0;
+/** A plain grey picture, w × h. */
+const png = (w, h) => {
+  const part = (type, data) => {
+    const b = Buffer.concat([Buffer.from(type), data]);
+    const n = Buffer.alloc(4);
+    const crc = Buffer.alloc(4);
+    n.writeUInt32BE(data.length);
+    crc.writeUInt32BE(crc32(b));
+    return Buffer.concat([n, b, crc]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w, 0);
+  head.writeUInt32BE(h, 4);
+  head[8] = 8; // 8-bit grey
+  const rows = Buffer.concat(
+    Array.from({ length: h }, () => Buffer.concat([Buffer.from([0]), Buffer.alloc(w, 160)])),
+  );
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    part('IHDR', head),
+    part('IDAT', deflateSync(rows)),
+    part('IEND', Buffer.alloc(0)),
+  ]);
+};
 const chapters = ['The river', 'Market day', 'What the drums said', 'Home'].map((title, i) => {
   const blocks = Array.from({ length: 14 }, (_, p) => {
     const n = 30 + pick(60);
@@ -49,6 +74,18 @@ const chapters = ['The river', 'Market day', 'What the drums said', 'Home'].map(
       p === 2 ? `<p>${text.replace(/(\S+) (\S+)/, '<em>$1</em> <strong>$2</strong>')}</p>` : `<p>${text}</p>`;
     return { html, text, words: n };
   });
+  // Two pictures early in the third chapter.
+  if (i === 2)
+    for (const [n, at] of [
+      [1, 1],
+      [2, 3],
+    ])
+      blocks.splice(at, 0, {
+        html: `<figure><img src="pic${n}.png" alt=""/></figure>`,
+        text: '',
+        words: 0,
+        images: [{ path: `pic${n}.png` }],
+      });
   const words = blocks.reduce((a, b) => a + b.words, 0);
   const c = {
     title,
@@ -72,7 +109,7 @@ const sealed = await lib.sealBook({
   revisionId: REV,
   title: 'The river',
   chapters,
-  images: {},
+  images: { 'pic1.png': new Uint8Array(png(300, 200)), 'pic2.png': new Uint8Array(png(300, 120)) },
   preview: { chapter: 0, paragraph: 2, words: 150, percent: 10, freeThrough: -1 },
   price: 4,
   pages: 12,
@@ -113,7 +150,10 @@ const native = (o) => `(() => {
       let p = m.payload.path;
       const c = /^c(\\d+)\\.full/.exec(p);
       if (c && lab.access[manifest.chapters[c[1]].chapter_uid] === 'locked') p = manifest.chapters[c[1]].free_file ?? p;
-      lab.send({ type: 'resource.response', reply_to: m.id, payload: files[p] ? { bytes_b64: files[p] } : { error: 'missing' } });
+      const answer = () => lab.send({ type: 'resource.response', reply_to: m.id, payload: files[p] ? { bytes_b64: files[p] } : { error: 'missing' } });
+      // o.slow: pictures come over a weak connection, this many ms each.
+      if (o.slow && p.startsWith('img/')) setTimeout(answer, o.slow);
+      else answer();
     }
     if (m.type === 'relocate') lab.ready ??= performance.now() - lab.t0;
     if (m.type === 'advance.request') {
@@ -276,6 +316,71 @@ const ok = (name, pass, detail = '') => {
   if (!pass) failed++;
   console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${pass || !detail ? '' : `\n     ${detail}`}`);
 };
+// Pictures never hold up the text (rule 2).
+for (const layout of ['pages', 'scroll']) {
+  const start = { chapter_uid: uid[2] };
+  const imgs = () =>
+    js(`(() => {
+      const d = window.__arp.doc;
+      return [...d.images].map((i) => i.naturalWidth);
+    })()`);
+  await openBook({ start, slow: 3000, settings: { layout } });
+  const ms = await js('window.__lab.ready');
+  ok(`${layout}: text shows before slow pictures`, ms < 2000, `${ms} ms`);
+  ok(
+    `${layout}: their places are empty`,
+    JSON.stringify(await imgs()) === '[1,1]',
+    JSON.stringify(await imgs()),
+  );
+  const place = await last('relocate');
+  await until(`[...window.__arp.doc.images].every((i) => i.naturalWidth === 300)`, 5000).catch(() => {});
+  ok(
+    `${layout}: then the pictures appear`,
+    JSON.stringify(await imgs()) === '[300,300]',
+    JSON.stringify(await imgs()),
+  );
+  await sleep(300);
+  await shot(`${layout}-0-pictures`);
+  const now = await last('relocate');
+  // A place is a range: the page still starts where it did, and ends sooner now that pictures take room.
+  const from = (l) => l.cfi.split(',').slice(0, 2).join();
+  ok(
+    `${layout}: and the place stays`,
+    now.para_id === place.para_id && from(now) === from(place),
+    `${place.cfi} → ${now.cfi}`,
+  );
+
+  // Coming back to text below pictures that arrive late: it stays on screen.
+  const below =
+    sealed.manifest.chapters[2].paragraphs?.[9]?.id ??
+    (await js(`window.__arp.doc.querySelectorAll('p')[8].id`));
+  await openBook({ start: { ...start, para_id: below }, slow: 1500, settings: { layout } });
+  const seen = () =>
+    js(`(() => {
+      const d = window.__arp.doc;
+      const p = d.getElementById(${JSON.stringify(below)});
+      const f = d.defaultView.frameElement.getBoundingClientRect();
+      const q = [...p.getClientRects()][0];
+      return { x: Math.round(q.left + f.left), y: Math.round(q.top + f.top) };
+    })()`);
+  const was = await seen();
+  await until(`[...window.__arp.doc.images].every((i) => i.naturalWidth === 300)`, 5000);
+  await sleep(300);
+  const is = await seen();
+  const inView = (q) => q.x >= 0 && q.x < 390 && q.y >= 0 && q.y < 844;
+  ok(
+    `${layout}: text below late pictures stays on screen`,
+    inView(was) && inView(is),
+    JSON.stringify({ below, was, is }),
+  );
+  await openBook({ start, settings: { layout } });
+  ok(
+    `${layout}: pictures on the phone are there from the start`,
+    JSON.stringify(await imgs()) === '[300,300]',
+    JSON.stringify(await imgs()),
+  );
+}
+
 const whole = (t) => /^\S[\s\S]*\S$/.test(t);
 
 for (const layout of ['pages', 'scroll']) {

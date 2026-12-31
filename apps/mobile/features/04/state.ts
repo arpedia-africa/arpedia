@@ -13,6 +13,7 @@ import {
   type ReaderTheme,
 } from '@arpedia/reader';
 import { supabase } from '@/lib/supabase';
+import { within } from './worker';
 
 export interface ReaderChapterState {
   chapter_uid: string;
@@ -75,10 +76,12 @@ export interface ReaderState {
 
 export const readerKey = (id: string) => ['reader-state', id] as const;
 
-export async function fetchReaderState(id: string): Promise<ReaderState> {
-  const { data, error } = await supabase.rpc('get_reader_state', { p_book: id });
-  if (error) throw error;
-  return data as unknown as ReaderState;
+export function fetchReaderState(id: string): Promise<ReaderState> {
+  return within(15_000, async (signal) => {
+    const { data, error } = await supabase.rpc('get_reader_state', { p_book: id }).abortSignal(signal);
+    if (error) throw error;
+    return data as unknown as ReaderState;
+  });
 }
 
 export function useReaderState(id: string) {

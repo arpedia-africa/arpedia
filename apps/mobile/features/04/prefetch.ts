@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { onlineManager, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { BookFiles } from './bookfiles';
 import { savedDeviceId } from './crypto';
-import { fetchReaderState, readerKey } from './state';
+import { fetchReaderState, readerKey, type ReaderState } from './state';
 
 const AGAIN_MS = 10 * 60_000;
 const warmed = new Map<string, number>();
@@ -27,6 +27,32 @@ async function warmBook(qc: QueryClient, bookId: string) {
   } catch {
     warmed.delete(bookId); // opening the book fetches everything itself
   }
+}
+
+// ─── Read was tapped ─────────────────────────────────────────────────────────
+/** Openings started by a tap, until the reader picks them up. */
+const tapped = new Map<string, { at: number; files: BookFiles }>();
+const TAP_MS = 10_000;
+
+/**
+ * Call as Read is tapped: asks for the links and keys while the reader screen is still coming up.
+ * This is an opening like any other (it may register the phone and records the licence), so never
+ * call it ahead of a tap; `useWarmBooks` is for that.
+ */
+export function startOpening(qc: QueryClient, bookId: string) {
+  const st = qc.getQueryData<ReaderState>(readerKey(bookId));
+  if (!st || !onlineManager.isOnline()) return; // the reader asks for everything itself
+  const files = new BookFiles(bookId, st.revision.id, st.owns_book || st.is_author);
+  const at = st.position?.chapter_uid ?? st.chapters[0]?.chapter_uid;
+  files.open(at ? [at] : []);
+  tapped.set(bookId, { at: Date.now(), files });
+}
+
+/** The opening a tap started, once. */
+export function takeOpening(bookId: string, revisionId: string): BookFiles | null {
+  const t = tapped.get(bookId);
+  tapped.delete(bookId);
+  return t && t.files.revisionId === revisionId && Date.now() - t.at < TAP_MS ? t.files : null;
 }
 
 /** Fetch these books' first files a moment after the screen settles, one book at a time. */
