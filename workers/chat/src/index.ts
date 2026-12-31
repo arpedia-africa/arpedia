@@ -104,11 +104,15 @@ export default {
         }
         case 'delete': {
           await toDo('flush', { method: 'POST' });
-          const r = await asUser<{ group_id: string; message_id: string }>('delete_message', {
+          const r = await asUser<{
+            group_id: string;
+            message_id: string;
+            state?: 'deleted' | 'removed';
+          }>('delete_message', {
             p_message: action.message_id,
             p_group: groupId,
           });
-          await relay({ type: 'state', message_id: r.message_id, state: 'deleted' });
+          await relay({ type: 'state', message_id: r.message_id, state: r.state ?? 'deleted' });
           return json({ ok: true });
         }
         case 'pin':
