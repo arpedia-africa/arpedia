@@ -32,8 +32,8 @@ export interface FanoutMsg {
 export interface FanoutData {
   /** Template variables ({{group_name}}, {{sender}}, {{preview}}, {{author}}, {{book_title}}…). */
   vars?: Record<string, string | number>;
-  /** Where a tap opens: {kind: book | author | room | group | post | screen, id?, screen?}. */
-  target?: { kind: string; id?: string; screen?: string };
+  /** Where a tap opens: {kind: book | author | room | group | post | screen | web, id?, screen?, url?}. */
+  target?: { kind: string; id?: string; screen?: string; url?: string };
   group_id?: string;
   /** Sender, author or other person the push is about (blocks, author batching, feed avatar). */
   actor_id?: string;
@@ -199,18 +199,20 @@ export async function fanOut(
     collapse: c.collapse,
     ...(d.campaign_id ? { campaign_id: d.campaign_id } : {}),
   };
-  const feed = isCampaign
-    ? undefined
-    : {
-        kind: type.key,
-        category: FEED[type.category],
-        title: c.title,
-        body: c.body,
-        target_type: c.target.kind,
-        target_id: c.target.id ?? c.target.screen ?? null,
-        actor_id: d.actor_id ?? null,
-        book_id: d.book_id ?? null,
-      };
+  // Staff alerts open the admin console: they have the bell there, so no item in the app's own list.
+  const feed =
+    isCampaign || c.target.kind === 'web'
+      ? undefined
+      : {
+          kind: type.key,
+          category: FEED[type.category],
+          title: c.title,
+          body: c.body,
+          target_type: c.target.kind,
+          target_id: c.target.id ?? c.target.screen ?? null,
+          actor_id: d.actor_id ?? null,
+          book_id: d.book_id ?? null,
+        };
 
   for (let ids of chunks([...new Set(msg.user_ids)], CAMPAIGN_CHUNK)) {
     if (key && retry) {

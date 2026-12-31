@@ -21,11 +21,11 @@ import { useSession } from '../../../features/01/session';
 import {
   Bubble,
   ChatSkeleton,
-  ComPin,
   ComposerNote,
   DayMarker,
   type BubbleView,
 } from '../../../features/06/ChatViews';
+import { PinnedBar } from '../../../features/06/Pinned';
 import {
   OptionList,
   ReactionRow,
@@ -66,7 +66,7 @@ function reactionLine(r: ChatMessage['reactions']): string | undefined {
 /**
  * s-author-community (rules 18–21): the author's public group chat. Chat runs as flow 06
  * (history, socket, sends, actions); this screen adds the host intro, "Messages here are free"
- * and the author's pinned post on top.
+ * and what is pinned on top.
  */
 export default function AuthorCommunity() {
   const { id: gid } = useLocalSearchParams<{ id: string }>();
@@ -121,15 +121,6 @@ export default function AuthorCommunity() {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [wait]);
-
-  // Rule 19: the author's newest pinned message sits on top of the chat.
-  const pinned = useMemo(
-    () =>
-      [...list]
-        .reverse()
-        .find((m) => m.pinned && m.state === 'visible' && (m.sender_id === authorId || m.sender_is_author)),
-    [list, authorId],
-  );
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
@@ -216,10 +207,26 @@ export default function AuthorCommunity() {
     setAtBottom(true);
   };
 
-  const run = (x: Parameters<typeof action.mutate>[0]) =>
-    action.mutate(x, { onError: () => toast({ message: "That didn't work. Try again." }) });
+  const run = (x: Parameters<typeof action.mutate>[0], done?: string) =>
+    action.mutate(x, {
+      onSuccess: () => done && toast({ message: done }),
+      onError: (e) =>
+        toast({
+          message: /pin_limit/.test(String((e as Error).message))
+            ? 'You can pin up to 3 messages. Unpin one first.'
+            : "That didn't work. Try again.",
+        }),
+    });
 
   const canModerate = g?.role === 'owner' || g?.role === 'moderator';
+  // The owner's own messages stay the owner's to remove (delete_message).
+  const canRemove = canModerate && (g?.role === 'owner' || selected?.sender_id !== g?.owner_id);
+  /** Scrolls to a message that is on the page. */
+  const jumpTo = (id: string) => {
+    const index = items.findIndex((x) => x.key === id);
+    if (index >= 0) listRef.current?.scrollToIndex({ index, viewPosition: 0.3 });
+    return index >= 0;
+  };
   const actions: OptionItem[] = selected
     ? [
         { key: 'reply', title: 'Reply', onPress: () => (setReplyTo(selected), setSelected(null)) },
@@ -229,7 +236,10 @@ export default function AuthorCommunity() {
                 key: 'pin',
                 title: selected.pinned ? 'Unpin' : 'Pin',
                 onPress: () => {
-                  run({ type: selected.pinned ? 'unpin' : 'pin', message_id: selected.id });
+                  run(
+                    { type: selected.pinned ? 'unpin' : 'pin', message_id: selected.id },
+                    selected.pinned ? 'Unpinned' : 'Pinned',
+                  );
                   setSelected(null);
                 },
               },
@@ -244,14 +254,17 @@ export default function AuthorCommunity() {
             toast({ message: 'Copied' });
           },
         },
-        ...(selected.sender_id === me || canModerate
+        ...(selected.sender_id === me || canRemove
           ? [
               {
                 key: 'delete',
                 title: selected.sender_id === me ? 'Delete' : 'Remove message',
                 danger: true,
                 onPress: () => {
-                  run({ type: 'delete', message_id: selected.id });
+                  run(
+                    { type: 'delete', message_id: selected.id },
+                    selected.sender_id === me ? undefined : 'Message removed',
+                  );
                   setSelected(null);
                 },
               },
@@ -357,16 +370,12 @@ export default function AuthorCommunity() {
               </Text>
             </View>
           ) : null}
-          {pinned ? (
-            <ComPin
-              title={(pinned.body ?? pinned.quote?.text ?? '').replace(/\s+/g, ' ')}
-              note={`Pinned by ${pinned.sender_name}`}
-              onPress={() => {
-                const i = items.findIndex((x) => x.key === pinned.id);
-                if (i >= 0) listRef.current?.scrollToIndex({ index: i, viewPosition: 0.3 });
-              }}
-            />
-          ) : null}
+          <PinnedBar
+            pins={g?.pinned}
+            onJump={jumpTo}
+            onUnpin={canModerate ? (id) => run({ type: 'unpin', message_id: id }, 'Unpinned') : undefined}
+            offline={!online}
+          />
           <FlatList
             ref={listRef}
             data={history.isPending ? [] : items}
@@ -374,7 +383,11 @@ export default function AuthorCommunity() {
             ListHeaderComponent={intro}
             contentContainerStyle={{ gap: s(10), paddingBottom: s(14), paddingHorizontal: s(12) }}
             onContentSizeChange={() => atBottom && listRef.current?.scrollToEnd({ animated: false })}
-            onScrollToIndexFailed={() => listRef.current?.scrollToEnd({ animated: true })}
+            onScrollToIndexFailed={(e) => {
+              // Not drawn yet: go near it, then to it.
+              listRef.current?.scrollToOffset({ offset: e.averageItemLength * e.index, animated: false });
+              setTimeout(() => listRef.current?.scrollToIndex({ index: e.index, viewPosition: 0.3 }), 120);
+            }}
             onScroll={(e) => {
               const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
               setAtBottom(contentOffset.y + layoutMeasurement.height >= contentSize.height - s(40));

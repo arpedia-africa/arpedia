@@ -48,7 +48,8 @@ export default function Studio() {
   const go = (to: StudioGo) => {
     switch (to) {
       case 'reader':
-        return router.replace('/home');
+        // Back to the reader's own profile, where the Studio is opened from.
+        return router.dismissTo('/profile');
       case 'books':
         return router.push(STUDIO_BOOKS);
       case 'earnings':
