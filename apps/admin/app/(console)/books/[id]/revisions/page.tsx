@@ -529,6 +529,11 @@ export default async function RevisionsPage({ params }: { params: Promise<{ id: 
             </Link>
           </div>
           <span className="grow"></span>
+          {selected.status === 'ready_for_review' && (
+            <Link className="btn btn-g" href={`/books/${selected.id}/review?tab=chapters`}>
+              Chapters and details
+            </Link>
+          )}
           <Link className="btn btn-g" href={`/books/${selected.id}/revisions/sendback`}>
             Send back
           </Link>

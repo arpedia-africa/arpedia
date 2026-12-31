@@ -27,6 +27,81 @@ export interface AuthorCopy {
   html: Record<string, string>;
 }
 
+/** The details staff can change here. `original_author` is there for classics only. */
+export interface Details {
+  title: string;
+  subtitle: string;
+  description: string;
+  genres: string[];
+  age: string;
+  content_notes: string[];
+  original_author?: string;
+}
+
+/** One line of "Your changes" that is not saved yet. */
+export interface Entry {
+  text: string;
+  /** Changes in a row to the same thing (typing in one chapter, the details) are one line and one undo. */
+  group?: string;
+}
+interface Snap {
+  chapters: Chapter[];
+  details: Details;
+  log: Entry[];
+  open: string;
+}
+export interface Desk extends Snap {
+  hist: Snap[];
+  /** Goes up when the chapter on screen must be drawn again; typing never does that. */
+  epoch: number;
+}
+
+export const newDesk = (chapters: Chapter[], details: Details, open: string): Desk => ({
+  chapters,
+  details,
+  open,
+  log: [],
+  hist: [],
+  epoch: 0,
+});
+
+/** One change made, with the state before it kept for Undo. */
+export function change(d: Desk, entry: Entry, next: Partial<Pick<Snap, 'chapters' | 'details' | 'open'>>): Desk {
+  const typing = entry.group !== undefined;
+  const same = typing && d.log.at(-1)?.group === entry.group;
+  const { hist, epoch, ...snap } = d;
+  return {
+    ...snap,
+    ...next,
+    log: [...(same ? d.log.slice(0, -1) : d.log), entry],
+    hist: same ? hist : [...hist, snap],
+    epoch: typing ? epoch : epoch + 1,
+  };
+}
+export function undo(d: Desk): Desk {
+  const last = d.hist.at(-1);
+  return last ? { ...last, hist: d.hist.slice(0, -1), epoch: d.epoch + 1 } : d;
+}
+
+const DETAIL_NAMES: Record<keyof Details, string> = {
+  title: 'title',
+  subtitle: 'subtitle',
+  description: 'description',
+  genres: 'genres',
+  age: 'age rating',
+  content_notes: 'content notes',
+  original_author: 'original author',
+};
+/** Only the details that differ. */
+export function detailChanges(was: Details, now: Details): Partial<Details> {
+  const keys = (Object.keys(DETAIL_NAMES) as (keyof Details)[]).filter(
+    k => JSON.stringify(was[k] ?? '') !== JSON.stringify(now[k] ?? ''),
+  );
+  return Object.fromEntries(keys.map(k => [k, now[k]]));
+}
+export const detailText = (changed: Partial<Details>) =>
+  `Changed the ${(Object.keys(changed) as (keyof Details)[]).map(k => DETAIL_NAMES[k]).join(', ')}`;
+
 export const SCENE_BREAK = '<div class="scene-break"></div>';
 export const plain = (html: string) =>
   html
@@ -99,7 +174,7 @@ export function compareChapter(chapter: Chapter, all: Chapter[], saved: Map<stri
     if (old === b.html) out.push({ kind: 'same', html: b.html });
     else {
       if (old !== null) out.push({ kind: 'del', html: old });
-      out.push({ kind: 'ins', html: b.html });
+      if (b.locked || plain(b.html)) out.push({ kind: 'ins', html: b.html });
     }
     if (b.id) cut(b.id);
   }

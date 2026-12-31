@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import type { ReviewChapter } from '@arpedia/convert';
 import { api } from '@/lib/api';
 import { serverSupabase } from '@/lib/supabase/server';
+import type { Details } from './edit';
 
 /** Opening Quick review puts the book on this staff member (unless someone else is active on it). */
 export async function claimReview(revisionId: string) {
@@ -53,25 +54,17 @@ export async function reject(revisionId: string, reason: string): Promise<{ ok: 
   return { ok: true };
 }
 
-export interface DetailsInput {
-  title: string;
-  subtitle: string;
-  description: string;
-  genres: string[];
-  age?: string;
-  content_notes: string[];
-  original_author?: string;
-}
 
 /**
  * Save staff changes to a book in review (rule 35a). The Worker checks the book again and packs it; it
- * can't be approved until that is done. `chapters` is null when only the details changed.
+ * can't be approved until that is done. `chapters` is null when only the details changed, and `meta`
+ * holds only the details that changed.
  */
 export async function saveReview(
   revisionId: string,
   expectedVersion: number,
   chapters: ReviewChapter[] | null,
-  meta: DetailsInput,
+  meta: Partial<Details>,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const r = await api('/v1/books/review/save', {
     revision_id: revisionId,
@@ -89,6 +82,17 @@ export async function restoreAuthorVersion(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const r = await api('/v1/books/review/save', { revision_id: revisionId, expected_version: expectedVersion, restore: true });
   return r.ok ? { ok: true } : { ok: false, error: r.error };
+}
+
+/** Whether the last save is packed, so the page can offer Approve again. Null when it can't be told. */
+export async function isPacked(revisionId: string): Promise<boolean | null> {
+  const supabase = await serverSupabase();
+  const { data } = await supabase
+    .from('book_revisions')
+    .select('status, generation, sealed_generation')
+    .eq('id', revisionId)
+    .maybeSingle();
+  return data ? data.status !== 'ready_for_review' || data.generation === data.sealed_generation : null;
 }
 
 /** A short-lived link to the file exactly as it was uploaded. */

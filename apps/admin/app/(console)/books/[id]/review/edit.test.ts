@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareChapter, joinChapter, moveChapter, removeChapter, splitChapter, toSend, wordsIn, type AuthorCopy, type Chapter } from './edit';
+import { change, compareChapter, detailChanges, detailText, joinChapter, moveChapter, newDesk, removeChapter, splitChapter, toSend, undo, wordsIn, type AuthorCopy, type Chapter } from './edit';
 
 const ch = (uid: string, n: number, front = false): Chapter => ({
   key: uid,
@@ -51,5 +51,26 @@ describe('compareChapter', () => {
     const a: AuthorCopy = { chapters: author.chapters.map(c => (c.uid === 'b' ? { ...c, ids: ['bx', 'b0', 'b1'] } : c)), html: { a1: '<p>theirs</p>', bx: '<p>first</p>' } };
     expect(lines(book, 1, a)).toEqual(['same a 0', 'del theirs', 'ins a 1', 'same a 2']);
     expect(lines(book, 2, a)).toEqual(['del first', 'same b 0', 'same b 1']);
+  });
+});
+
+describe('unsaved changes', () => {
+  const details = { title: 'T', subtitle: '', description: '', genres: ['Fiction'], age: 'Everyone', content_notes: [] };
+  it('keeps typing in one chapter as one change, and undoes one change at a time', () => {
+    const start = newDesk(book, details, 'a');
+    const moved = change(start, { text: 'Moved' }, { chapters: moveChapter(book, 2, 1)! });
+    const once = change(moved, { text: 'Edited', group: 'text/a' }, { chapters: book });
+    const twice = change(once, { text: 'Edited', group: 'text/a' }, { chapters: book.slice(0, 2) });
+    expect(twice.log.map(l => l.text)).toEqual(['Moved', 'Edited']);
+    expect(twice.epoch).toBe(moved.epoch);
+    const back = undo(twice);
+    expect(back.chapters.map(c => c.key)).toEqual(['t', 'b', 'a']);
+    expect(undo(back)).toMatchObject({ chapters: book, log: [], hist: [] });
+    expect(undo(start)).toBe(start);
+  });
+  it('names the details that changed', () => {
+    const changed = detailChanges(details, { ...details, subtitle: 'S', content_notes: ['War'] });
+    expect(changed).toEqual({ subtitle: 'S', content_notes: ['War'] });
+    expect(detailText(changed)).toBe('Changed the subtitle, content notes');
   });
 });

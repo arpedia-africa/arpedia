@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { Icon } from '@/components/icon';
 import { useToast } from '@/components/toast';
-import { claimReview, publish } from './actions';
+import { claimReview, originalFile, publish } from './actions';
 
 /** Opening Quick review claims the book; the header then shows who is on it. */
 export function Claim({ revisionId, unassigned }: { revisionId: string; unassigned: boolean }) {
@@ -19,6 +19,31 @@ export function Claim({ revisionId, unassigned }: { revisionId: string; unassign
     });
   }, [revisionId, unassigned, router]);
   return null;
+}
+
+/** Download original: the file exactly as it was uploaded. */
+export function Download({ revisionId }: { revisionId: string }) {
+  const [toast, show] = useToast();
+  const [pending, start] = useTransition();
+  return (
+    <>
+      <button
+        className="btn btn-g sm"
+        type="button"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const r = await originalFile(revisionId).catch(() => null);
+            if (!r?.ok) return show(r?.error ?? 'The original file could not be opened. Try again.');
+            window.location.assign(r.url);
+          })
+        }
+      >
+        {pending ? 'Opening…' : 'Download original'}
+      </button>
+      {toast}
+    </>
+  );
 }
 
 /** Tomorrow at 08:00 Lagos time, as a datetime-local value (Lagos is UTC+1, no daylight saving). */

@@ -170,7 +170,7 @@ describe('plan', () => {
     const p = plan({ kind: 'book_edited', book_id: BOOK, author_id: AUTHOR, changes }, L);
     expect(p.mail).toEqual([]);
     expect(p.push).toHaveLength(1);
-    expect(p.push[0]).toMatchObject({ user_ids: [AUTHOR], data: { target: { kind: 'screen', screen: 'studio' } } });
+    expect(p.push[0]).toMatchObject({ user_ids: [AUTHOR], data: { target: { kind: 'book', id: BOOK } } });
     expect(p.push[0]!.data.vars!.body).toContain(
       'Before publishing: Renamed “A” to “B”; Moved “C”; Edited the text of “B” and 1 more.',
     );

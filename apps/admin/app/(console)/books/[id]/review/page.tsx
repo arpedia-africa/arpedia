@@ -4,16 +4,22 @@ import { Icon } from '@/components/icon';
 import { serverSupabase } from '@/lib/supabase/server';
 import { BookCover } from '../../cover';
 import { hasCover } from '../../cover-src';
-import { FILE_TYPE, dayMonth as day, queuePosition, waited } from '../../shared';
+import { FILE_TYPE, clock, date, dayMonth as day, queuePosition, waited } from '../../shared';
 import { previewAccess, previewBook, spotStarts, type SpotStart } from '@arpedia/convert';
 import type { ChapterAccess } from '@arpedia/core';
+import { api } from '@/lib/api';
 import type { SpotBook } from '@/lib/reader-host';
 import { loadImages, loadWorkCopy, type Work } from '../../work';
-import { Claim, ReviewDecide } from './client';
+import { Claim } from './client';
+import { toAuthorCopy, toChapters } from './copy';
+import { ReviewDesk } from './desk';
+import type { Details } from './edit';
+import { OriginPanel, type Origin } from './origin';
 import { SpotBookProvider, SpotReader } from './reader';
 
 const n0 = (n: number) => n.toLocaleString('en-NG');
 const WORDS_PER_PAGE = 250;
+const LANGUAGE: Record<string, string> = { en: 'English', pcm: 'Nigerian Pidgin', yo: 'Yoruba', ig: 'Igbo', ha: 'Hausa' };
 
 /** The eight automated checks in plain names (rule 35), each with the flag kinds that fail it. */
 const CHECKS: { name: string; keys: string[] }[] = [
@@ -92,24 +98,45 @@ function spotPages(
   ];
 }
 
-/** Quick review (s-book-preview): the system has checked everything; staff spot-check (rule 35). */
-export default async function ReviewPage({ params }: { params: Promise<{ id: string }> }) {
+/** Content notes as a list; older uploads kept one string. */
+const notesOf = (v: unknown): string[] =>
+  Array.isArray(v) ? v.map(String) : typeof v === 'string' ? v.split(',').map(n => n.trim()).filter(Boolean) : [];
+
+/** The names saved inside the file, read by the api Worker the first time a book is opened here. */
+const readFile = async (revisionId: string) => {
+  const r = await api<{ details: Origin['file_details'] }>('/v1/books/review/file-details', { revision_id: revisionId });
+  return r.ok ? r.data.details : null;
+};
+
+/**
+ * Review (s-book-preview): the system has checked everything; staff spot-check it, see where it came
+ * from and may arrange and edit it before they decide (rules 35 to 35c). The Approve, Reject and Send
+ * back windows draw this page behind them, without `searchParams`.
+ */
+export default async function ReviewPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<{ tab?: string; c?: string }>;
+}) {
   const { id } = await params;
+  const { tab, c: chapterNo } = (await searchParams) ?? {};
   const supabase = await serverSupabase();
-  const [{ data: rev }, { data: flags }, { data: chapters }, anchors, queue] = await Promise.all([
+  const [{ data: rev }, { data: flags }, { data: chapters }, anchors, queue, { data: origin }, { data: fixes }, { data: genreRows }] = await Promise.all([
     supabase
       .from('book_revisions')
       .select(
         `id, status, source_type, words, pages, price_credits, readiness, routed_at, chapters_confirmed_at,
          preview_percent, preview_cut_para_id, preview_cut_chapter_uid, base_revision_id, meta, assigned_to, screening,
-         cover_key, cover_sha256,
+         cover_key, cover_sha256, generation, sealed_generation, last_activity_at, language, age_rating, content_notes,
          assignee:profiles!book_revisions_assigned_to_fkey(full_name),
-         book:books!book_revisions_book_id_fkey(id, title, genres, is_free, is_classic, original_author,
+         book:books!book_revisions_book_id_fkey(id, title, subtitle, description, genres, is_free, is_classic, original_author,
            author:profiles!books_author_id_fkey(full_name))`,
       )
       .eq('id', id)
       .maybeSingle(),
-    supabase.from('book_flags').select('check_key, message').eq('revision_id', id).eq('status', 'open'),
+    supabase.from('book_flags').select('check_key, message, blocking').eq('revision_id', id).eq('status', 'open'),
     supabase
       .from('chapters')
       .select('chapter_uid, ord, kind, title, words_before')
@@ -117,26 +144,34 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
       .order('ord'),
     supabase.from('paragraph_anchors').select('para_id', { count: 'exact', head: true }).eq('revision_id', id),
     queuePosition(supabase, id),
+    supabase.rpc('admin_book_origin', { p_rev: id }),
+    supabase
+      .from('book_fixes')
+      .select('id, op, inverse, created_at, staff:profiles!book_fixes_staff_id_fkey(full_name)')
+      .eq('revision_id', id)
+      .eq('op->>op', 'review_edit')
+      .is('undone_at', null)
+      .order('created_at'),
+    supabase.from('books').select('genres').in('status', ['live', 'scheduled']).limit(500),
   ]);
   if (!rev) notFound();
   if (rev.status === 'needs_fixes') redirect(`/books/${id}/fix`);
   if (rev.status !== 'ready_for_review') redirect('/books');
 
-  const copy = await loadWorkCopy(id);
+  const from = origin as unknown as Origin | null;
+  const [copy, fileDetails] = await Promise.all([
+    loadWorkCopy(id),
+    from && !from.file_details && from.source_type !== 'pdf' ? readFile(id) : (from?.file_details ?? null),
+  ]);
   const work = copy?.work ?? null;
   const open = flags ?? [];
   const title = rev.book?.title ?? '';
-  const meta = (rev.meta ?? {}) as {
-    description?: string;
-    content_notes?: string;
-    age?: string;
-    language?: string;
-    original_author?: string;
-  };
+  const meta = (rev.meta ?? {}) as Record<string, unknown>;
+  const said = (k: string) => (typeof meta[k] === 'string' ? (meta[k] as string) : undefined);
   const classic = !!rev.book?.is_classic;
   const free = classic || !!rev.book?.is_free;
   // A classic shows who wrote it; its new name arrives with the revision.
-  const author = (classic && (meta.original_author || rev.book?.original_author)) || (rev.book?.author?.full_name ?? '');
+  const author = (classic && (said('original_author') || rev.book?.original_author)) || (rev.book?.author?.full_name ?? '');
   const chs = (chapters ?? []) as Chapter[];
   const numbered = chs.filter(c => c.kind === 'chapter').length;
   const cutCh = chs.find(c => c.chapter_uid === rev.preview_cut_chapter_uid);
@@ -200,6 +235,22 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
     : null;
   const naira = (rev.price_credits ?? 0) * 3;
 
+  // What the author sent: the copy from before the first staff change that still counts.
+  const edits = fixes ?? [];
+  const first = (edits[0]?.inverse as { restore_version?: number } | undefined)?.restore_version;
+  const sent = copy && first !== undefined ? await copy.earlier(first) : work;
+  const genres = rev.book?.genres ?? [];
+  const details: Details = {
+    title: said('title') ?? title,
+    subtitle: said('subtitle') ?? rev.book?.subtitle ?? '',
+    description: said('description') ?? rev.book?.description ?? '',
+    genres: Array.isArray(meta.genres) ? (meta.genres as string[]) : genres,
+    age: said('age') ?? rev.age_rating ?? '',
+    content_notes: notesOf(meta.content_notes ?? rev.content_notes),
+    ...(classic ? { original_author: said('original_author') ?? rev.book?.original_author ?? '' } : {}),
+  };
+  const language = said('language') ?? rev.language;
+
   return (
     <section className="screen enter">
       <Claim revisionId={id} unassigned={!rev.assigned_to} />
@@ -207,7 +258,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         <div className="crumbs">
           <Link href="/books">Books</Link>
           <Icon name="chev" size="s" />
-          <span>Quick review</span>
+          <span>Review</span>
         </div>
         <div className="ph__row">
           <BookCover bookId={rev.book?.id ?? id} cover={rev} size="x56" title={title} />
@@ -223,8 +274,46 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
           </div>
         </div>
       </div>
-      <div className="page">
-        <div className="stack s16">
+      <ReviewDesk
+        key={copy?.version ?? 'none'}
+        revisionId={id}
+        bookId={rev.book?.id ?? id}
+        version={copy?.version ?? 0}
+        packing={rev.generation !== rev.sealed_generation}
+        packingSince={rev.last_activity_at}
+        blocked={open.some(f => f.blocking)}
+        update={!!rev.base_revision_id}
+        classic={classic}
+        hasCover={hasCover(rev)}
+        chapters={copy ? toChapters(copy.work, copy.imagesUrl) : null}
+        author={copy && sent ? toAuthorCopy(sent, copy.work, copy.imagesUrl) : null}
+        details={details}
+        genres={[...new Set([...(genreRows ?? []).flatMap(b => b.genres ?? []), ...details.genres])].sort()}
+        facts={[
+          [
+            'Length',
+            `${n0(rev.words ?? 0)} words → ${n0(rev.pages ?? 0)} pages → ${free ? 'Free to read' : `${n0(rev.price_credits ?? 0)} credits (₦${n0(naira)})`}`,
+          ],
+          ...(language ? ([['Language', LANGUAGE[language] ?? language]] as [string, string][]) : []),
+        ]}
+        edits={[...edits].reverse().map(f => ({
+          id: f.id,
+          who: f.staff?.full_name ?? 'Staff',
+          when: `${date(f.created_at)}, ${clock(f.created_at)}`,
+          changes: ((f.op as { changes?: string[] } | null)?.changes ?? []).map(String),
+        }))}
+        initialTab={tab}
+        initialChapter={Number(chapterNo) || 0}
+        queue={queue}
+      >
+          {from && (
+            <OriginPanel
+              revisionId={id}
+              origin={{ ...from, file_details: fileDetails }}
+              classic={classic}
+              originalAuthor={classic ? details.original_author || null : null}
+            />
+          )}
           <details className="fold">
             <summary>
               <span
@@ -342,66 +431,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               )}
             </div>
           </div>
-          <div className="panel">
-            <div className="panel__head">
-              <h2>Book details</h2>
-            </div>
-            <div className="panel__body">
-              <dl className="kv tight">
-                <dt>Title</dt>
-                <dd>{title}</dd>
-                <dt>Author</dt>
-                <dd>{author}</dd>
-                <dt>Genre</dt>
-                <dd>{(rev.book?.genres ?? []).join(', ')}</dd>
-                <dt>Cover</dt>
-                <dd>
-                  {hasCover(rev) ? 'Uploaded' : 'None yet'}
-                  {rev.book && (
-                    <>
-                      {' · '}
-                      <Link className="link" href={`/books/${rev.book.id}/edit?cover=1`}>
-                        {hasCover(rev) ? 'Replace cover' : 'Add cover'}
-                      </Link>
-                    </>
-                  )}
-                </dd>
-                <dt>Length</dt>
-                <dd>
-                  {`${n0(rev.words ?? 0)} words → ${n0(rev.pages ?? 0)} pages → `}
-                  <b>{free ? 'Free to read' : `${n0(rev.price_credits ?? 0)} credits`}</b>
-                  {free ? '' : ` (₦${n0(naira)})`}
-                </dd>
-                {meta.description && (
-                  <>
-                    <dt>Description</dt>
-                    <dd>{meta.description}</dd>
-                  </>
-                )}
-                {meta.content_notes && (
-                  <>
-                    <dt>Content notes</dt>
-                    <dd>{meta.content_notes}</dd>
-                  </>
-                )}
-                {meta.age && (
-                  <>
-                    <dt>Age</dt>
-                    <dd>{meta.age}</dd>
-                  </>
-                )}
-                {meta.language && (
-                  <>
-                    <dt>Language</dt>
-                    <dd>{meta.language}</dd>
-                  </>
-                )}
-              </dl>
-            </div>
-          </div>
-        </div>
-      </div>
-      <ReviewDecide revisionId={id} position={queue.position} total={queue.total} skipHref={queue.skipHref} />
+      </ReviewDesk>
     </section>
   );
 }
