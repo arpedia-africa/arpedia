@@ -57,7 +57,10 @@ account.post('/readers/:id/password-reset', async (c) => {
   const id = c.req.param('id');
   const { data: email, error } = await userDb(c).rpc('staff_send_password_reset', { p_user: id });
   if (error) return rpcError(c, error);
-  const { error: sendError } = await serviceDb(c.env).auth.resetPasswordForEmail(email);
+  const { error: sendError } = await serviceDb(c.env).auth.resetPasswordForEmail(email, {
+    // Opens New password in the app; without it the link goes to the project's Site URL.
+    redirectTo: 'arpedia://reset-password',
+  });
   if (sendError && sendError.status !== 429) throw new Error(`reset email failed: ${sendError.message}`);
   return c.json({ email });
 });

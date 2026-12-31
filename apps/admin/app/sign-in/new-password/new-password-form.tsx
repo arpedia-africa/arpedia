@@ -6,11 +6,12 @@ import { STAFF_PASSWORD_MIN } from '@/lib/staff-rules';
 import { setNewPassword, type NewPasswordState } from '../reset/actions';
 
 /** New password: the s-signin password field, with the staff rule shown before typing. */
-export function NewPasswordForm() {
+export function NewPasswordForm({ token }: { token: string }) {
   const [state, action, pending] = useActionState<NewPasswordState, FormData>(setNewPassword, {});
   const [show, setShow] = useState(false);
   return (
     <form className="auth__card" action={action} noValidate>
+      <input type="hidden" name="token" value={token} />
       <div className="stack s4">
         <h2>New password</h2>
         <p className="muted">After this, you'll enter a code from your authenticator app as usual.</p>
