@@ -33,7 +33,7 @@ export interface Push {
   user_ids: string[];
   data: {
     vars: Record<string, string>;
-    target?: { kind: string; id?: string; screen?: string };
+    target?: { kind: string; id?: string; screen?: string; url?: string };
     actor_id?: string;
     book_id?: string;
   };
@@ -62,11 +62,19 @@ const firstLine = (v: unknown) => str(v).split('\n')[0]!.slice(0, 140);
 
 /** The switches on My account (flow 16 rule 40). */
 export type StaffAlertKind =
-  'high_severity_reports' | 'failed_payouts' | 'copyright_claims' | 'applications_waiting' | 'system_health';
+  | 'high_severity_reports'
+  | 'failed_payouts'
+  | 'copyright_claims'
+  | 'new_applications'
+  | 'new_books'
+  | 'applications_waiting'
+  | 'system_health';
 
 /** Staff notices go to everyone holding the role (Super admins always), minus their switched-off alerts. */
 const STAFF_ROLE: Record<string, string> = {
+  application_received: 'publisher',
   application_sla: 'publisher',
+  book_arrived: 'publisher',
   staff_alert: 'moderator',
   finance_alert: 'finance',
   payout_alert: 'finance',
@@ -135,8 +143,11 @@ export function moreUsers(l: Lookup): string[] {
   return [...out].filter((u) => !l.users[u]);
 }
 
-/** What one notice turns into. Unknown kinds turn into nothing (and are acked). */
-export function plan(n: Notice, l: Lookup): Plan {
+/**
+ * What one notice turns into. Unknown kinds turn into nothing (and are acked).
+ * `admin` is the console's address (ADMIN_URL), for staff alerts that link to the thing to act on.
+ */
+export function plan(n: Notice, l: Lookup, admin?: string): Plan {
   const push: Push[] = [];
   const mail: Mail[] = [];
   const to = recipientOf(n, l);
@@ -175,6 +186,23 @@ export function plan(n: Notice, l: Lookup): Plan {
       if (pref && l.staff_off?.[u]?.includes(pref)) continue;
       mail.push({ key: 'staff_alert', user_id: u, vars: { subject, message } });
     }
+  };
+  /** New work for Publishers and Super admins: email and phone, both opening the page to act on. */
+  const newWork = (title: string, message: string, path: string, pref: StaffAlertKind, by: string | null) => {
+    const url = admin ? `${admin.replace(/\/+$/, '')}${path}` : null;
+    const who = (l.staff.publisher ?? []).filter((u) => u !== by && !l.staff_off?.[u]?.includes(pref));
+    if (!who.length) return;
+    for (const u of who)
+      mail.push({
+        key: 'staff_alert',
+        user_id: u,
+        vars: { subject: title, message: url ? `${message}\n${url}` : message },
+      });
+    push.push({
+      type: 'staff_alert',
+      user_ids: who,
+      data: { vars: { title, body: message }, ...(url ? { target: { kind: 'web', url } } : {}) },
+    });
   };
   const studio = { kind: 'screen', screen: 'studio' };
   const earnings = { kind: 'screen', screen: 'earnings' };
@@ -295,9 +323,18 @@ export function plan(n: Notice, l: Lookup): Plan {
       break;
 
     // ─── author_notify ───
-    case 'application_received':
+    case 'application_received': {
       notice('We got your author application', 'We’ll let you know when we’ve looked at it', studio);
+      const name = l.users[str(n.user_id)]?.name ?? 'Someone';
+      newWork(
+        n.resend ? `${name} answered about their application` : `New author application: ${name}`,
+        n.resend ? 'They sent the details we asked for.' : 'They want to publish on Arpedia.',
+        id(n.application_id) ? `/applications/${str(n.application_id)}` : '/applications',
+        'new_applications',
+        id(n.user_id),
+      );
       break;
+    }
     case 'application_approved':
       typed('author_approved', {}, studio);
       email('author_approved');
@@ -323,6 +360,25 @@ export function plan(n: Notice, l: Lookup): Plan {
       break;
 
     // ─── book_notify ───
+    case 'book_arrived': {
+      const b = str(n.book_id);
+      const [state, path] =
+        n.status === 'ready_for_review'
+          ? ['It is ready for review.', `/books/${b}/${n.update ? 'revisions' : 'review'}`]
+          : n.status === 'needs_fixes'
+            ? ['It needs fixes before review.', `/books/${b}/fix`]
+            : ['It is waiting for the conversion desk.', '/books/processing'];
+      const author = l.books[b]?.author_id ?? null;
+      const name = author ? l.users[author]?.name : null;
+      newWork(
+        `${n.update ? 'Book update' : 'New book'}: ${l.books[b]?.title ?? 'Untitled'}`,
+        name ? `From ${name}. ${state}` : state,
+        path!,
+        'new_books',
+        author,
+      );
+      break;
+    }
     case 'sent_back':
       typed(
         'changes_requested',
@@ -584,6 +640,9 @@ async function lookup(db: Db, n: ReturnType<typeof needs>): Promise<Lookup> {
   return l;
 }
 
+/** Long enough for the email service's per-second limit to pass. */
+const RETRY_MS = 1200;
+
 /**
  * Deliver a batch. Returns, per notice, whether everything it planned was handed over (pushes
  * enqueued, emails sent or skipped for a missing address). A failure leaves that notice to retry.
@@ -606,7 +665,7 @@ export async function deliverNotices(
   const out: boolean[] = [];
   for (const n of notices) {
     try {
-      const p = plan(n, l);
+      const p = plan(n, l, env.ADMIN_URL);
       for (const x of p.push) {
         const { error } = await db.rpc('enqueue_push', {
           p_type: x.type,
@@ -625,7 +684,15 @@ export async function deliverNotices(
         }
         if (m.key === 'sanction_notice')
           m.vars.appeal_url = await appealLink(env, db, m.user_id, m.appeal_action);
-        await sendMail(env, db, m.key, u.email, { first_name: u.first_name, ...m.vars }, m.user_id);
+        const send = () =>
+          sendMail(env, db, m.key, u.email!, { first_name: u.first_name, ...m.vars }, m.user_id);
+        // New work also went to phones and the bell. One staff address that fails must not send the
+        // whole notice again, to the author and to everyone else: that one is tried twice, then left.
+        if (m.key === 'staff_alert' && p.push.some((x) => x.type === 'staff_alert'))
+          await send()
+            .catch(() => new Promise((r) => setTimeout(r, RETRY_MS)).then(send))
+            .catch((e) => console.error('[notify] staff alert email', n.kind, e));
+        else await send();
       }
       if (n.kind === 'renewal_reminder') await reminderSent(db, n);
       out.push(true);

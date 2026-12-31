@@ -6777,6 +6777,9 @@ isOneToOne: false
 "_send_back":
 { Args: { "p_actor": string,"p_issues": Json,"p_note": string,"p_rev": string,"p_source": Database["public"]['Enums']["send_back_source"] }; Returns: string
                            },
+"_sent_by_author":
+{ Args: { "p_author": string,"r": Omit<Database["public"]['Tables']["book_revisions"]['Row'], Database["public"]['Tables']["book_revisions"]['ComputedFields']> }; Returns: boolean
+                           },
 "_set_author_follow":
 { Args: { "p_author": string,"p_follow": boolean }; Returns: Json
                            },

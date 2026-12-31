@@ -1,6 +1,13 @@
 /** s-staff-alerts: one alert from get_staff_alerts(). */
 export interface StaffAlert {
-  kind: 'high_severity_reports' | 'failed_payouts' | 'copyright_claims' | 'applications_waiting' | 'system_health';
+  kind:
+    | 'high_severity_reports'
+    | 'failed_payouts'
+    | 'copyright_claims'
+    | 'new_applications'
+    | 'new_books'
+    | 'applications_waiting'
+    | 'system_health';
   at: string;
   tone: 'err' | 'org';
   href: string;
