@@ -119,3 +119,59 @@ if (r.status !== 423) fail(`wrong password 5 returned ${r.status}, not the locko
 r = await signIn('a-long-staff-password');
 if (r.status !== 423) fail(`sixth try after 5 wrong passwords returned ${r.status}`);
 console.log('ok  staff sign-in: the 5th wrong password locks the email; failures only counted by the Worker');
+
+// Password reset (rule 7), for staff with an authenticator on.
+const post = async (path, body) => {
+  const res = await fetch(`${api}/v1/staff-password-reset${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json().catch(() => null) };
+};
+const tokenOf = (link) => new URL(link).searchParams.get('token');
+const authCall = (path, method, body, bearer) =>
+  fetch(`${env.API_URL}/auth/v1/${path}`, {
+    method,
+    headers: {
+      apikey: env.ANON_KEY,
+      'Content-Type': 'application/json',
+      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+
+for (const other of ['nobody@example.com', 'ngozi@example.com']) {
+  const no = await post('', { email: other });
+  if (no.status !== 200 || no.body.link) fail(`reset for ${other} ${JSON.stringify(no)}`);
+}
+console.log('ok  reset sends no staff link to an unknown email or a reader');
+
+// Why the Worker saves the password: Auth refuses a session that came from a reset link alone.
+const kemi = await post('', { email: 'kemi@arpedia.africa' });
+if (!kemi.body?.link) fail(`reset request returned ${JSON.stringify(kemi)}`);
+const recovered = await (
+  await authCall('verify', 'POST', { type: 'recovery', token_hash: tokenOf(kemi.body.link) })
+).json();
+if (!recovered.access_token) fail(`recovery token refused ${JSON.stringify(recovered)}`);
+const direct = await authCall('user', 'PUT', { password: 'another-long-password' }, recovered.access_token);
+if (direct.ok) fail('a reset link alone changed the password in Auth despite two-step');
+console.log(`ok  Auth itself refuses the change without two-step (${(await direct.json()).error_code})`);
+
+const staffEmail = 'chinedu@arpedia.africa';
+const before = await passwordSession(env, staffEmail);
+const asked = await post('', { email: staffEmail });
+if (!asked.body?.link?.includes('/sign-in/new-password?token=')) fail(`reset link ${JSON.stringify(asked)}`);
+if ((await post('', { email: staffEmail })).body.link) fail('a second reset link within a minute');
+const token_hash = tokenOf(asked.body.link);
+if ((await post('/complete', { token_hash, password: 'short' })).status !== 400) fail('short reset password');
+const done = await post('/complete', { token_hash, password: 'a-new-staff-password' });
+if (done.status !== 200 || !done.body.access_token) fail(`reset returned ${JSON.stringify(done)}`);
+const after = (await rpc(done.body, 'get_staff_context')).body;
+if (!after?.mfa_enrolled || after.mfa_ok) fail(`context after reset ${JSON.stringify(after)}`);
+if ((await post('/complete', { token_hash, password: 'a-third-staff-password' })).status !== 410)
+  fail('a reset link worked twice');
+if ((await authCall('token?grant_type=refresh_token', 'POST', { refresh_token: before.refresh_token })).ok)
+  fail('an older session survived the reset');
+await passwordSession(env, staffEmail, 'a-new-staff-password');
+console.log('ok  reset works once, ends older sessions, and still owes the two-step code');

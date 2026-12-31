@@ -5,6 +5,7 @@ import health from './00/health';
 import covers from './03/covers';
 import avatars from './01/avatars';
 import staffInvites from './01/staff-invites';
+import staffPasswordReset from './01/staff-password-reset';
 import staffSignIn from './01/staff-sign-in';
 import rooms from './07/rooms';
 import account from './10/account';
@@ -29,6 +30,7 @@ export const routes: [path: string, router: Hono<AppEnv>][] = [
   ['/v1/avatars', avatars],
   ['/v1/staff-invites', staffInvites],
   ['/v1/staff-sign-in', staffSignIn],
+  ['/v1/staff-password-reset', staffPasswordReset],
   // Spec check 01-3: readers sign in through the same lockout.
   ['/v1/sign-in', staffSignIn],
   ['/v1/covers', covers],

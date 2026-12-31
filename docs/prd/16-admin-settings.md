@@ -128,6 +128,8 @@ Staff can sign in safely, see only what their role allows, and run the platform'
 | `write_audit(area, action, object, before, after, reason)` | as listed | audit id | Called inside staff RPCs; takes IP, device and request id from request context |
 | `invite_staff(email, name, role)` | strings | invite id | Super admin; valid email; no active duplicate |
 | `accept_invite(token, password)` Cloudflare Worker | token | session | Token valid, unused, unexpired; then forces TOTP enrolment |
+| `POST /v1/staff-password-reset` Cloudflare Worker | email | none | Same reply for every email; emails active staff only, one a minute; the link opens `/sign-in/new-password` in any browser |
+| `POST /v1/staff-password-reset/complete` Cloudflare Worker | link token, password | session without two-step | Active staff; link unused and under 30 minutes old; 12+ characters; ends every other session |
 | `change_staff_role`, `reset_staff_mfa`, `set_staff_status` | user, value | row | Super admin; at-least-2-Super-admins rule; cannot target self for disable |
 | `verify_stepup(scope, code)` | scope, 6-digit code | step-up id | Valid TOTP or backup code; 5-minute life; single use |
 | `request_approval`, `decide_approval` | kind, payload / id, decision | request row | Approver is a different person with the right role |
