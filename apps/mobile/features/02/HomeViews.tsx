@@ -12,7 +12,6 @@ import {
   Hero,
   Icon,
   IconButton,
-  Petals,
   Pill,
   Press,
   Section,
@@ -134,15 +133,20 @@ export function HomeHero({
 }
 
 /* ─── Shelves ────────────────────────────────────────────────────────────── */
-/** `.rail`: sideways shelf, gap 12, padding 0 16 6. */
-export function Rail({ children, label }: { children: ReactNode; label: string }) {
+/** `.rail`: sideways shelf, gap 12, padding 0 16 6 (`.band--ranks .rail`: gap 16, 20 on the left). */
+export function Rail({ children, label, ranks }: { children: ReactNode; label: string; ranks?: boolean }) {
   const { s } = useTheme();
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityLabel={label}
-      contentContainerStyle={{ gap: s(12), paddingHorizontal: s(16), paddingBottom: s(6) }}
+      contentContainerStyle={{
+        gap: s(ranks ? 16 : 12),
+        paddingLeft: s(ranks ? 20 : 16),
+        paddingRight: s(16),
+        paddingBottom: s(6),
+      }}
     >
       {children}
     </ScrollView>
@@ -190,42 +194,67 @@ export function AuthorTile({ author, onPress }: { author: AuthorCard; onPress?: 
   );
 }
 
-/** `.band .rank`: big outlined rank number behind an 88px cover. */
+/** `.rank`: 112px cover with the outlined rank number on its bottom corner, title and author below. */
 export function RankTile({ book, onPress }: { book: RankCard; onPress?: () => void }) {
-  const { c, s } = useTheme();
-  const fs = s(96);
+  const { c, s, name } = useTheme();
   const label = String(book.rank);
-  // As wide as its digits (1 is far narrower than 0); line-height .76 sets the box height.
-  const em = meanAdvance(fontFamily('display', 800), label) ?? 0.6;
-  const w = Math.ceil(label.length * fs * em + s(3));
-  const h = Math.round(fs * 0.76);
+  const family = fontFamily('display', 800);
+  // `.rank .n`: 68px digits, a 7px outline painted under the fill, 7px left of the cover. The box
+  // leaves room for the outline; the digits stand 4px below the cover's bottom edge.
+  const fs = s(68);
+  const edge = s(4);
+  const em = meanAdvance(family, label) ?? 0.6;
+  const w = Math.ceil(label.length * fs * em + edge * 2);
+  const h = Math.ceil(fs * 0.76 + edge * 2);
+  const digits = {
+    x: edge,
+    y: h - edge,
+    fontFamily: family,
+    fontSize: fs,
+    letterSpacing: -fs * 0.05,
+  };
   return (
     <Press
       onPress={onPress}
       pressScale={motion.press.cover}
       accessibilityRole="button"
       accessibilityLabel={`Number ${book.rank}, ${book.title} by ${book.author}`}
-      style={{ flexDirection: 'row', alignItems: 'flex-end' }}
+      style={{ width: s(112) }}
     >
-      <Svg width={w} height={h} style={{ marginRight: -s(6) }}>
-        <SvgText
-          x={s(1.5)}
-          y={h * 0.97}
-          fontFamily={fontFamily('display', 800)}
-          fontSize={fs}
-          fill={c.org}
-          stroke={c.night}
-          strokeWidth={s(2.5)}
+      <View>
+        <Cover title={book.title} author={book.author} size={112} tone={book.tone} uri={book.uri} />
+        {/* Above the cover's shadow (elevation 6 on Android). */}
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', left: -s(7) - edge, bottom: -s(4) - edge, zIndex: 2, elevation: 7 }}
         >
-          {label}
-        </SvgText>
-      </Svg>
-      <Cover title={book.title} author={book.author} size={88} tone={book.tone} uri={book.uri} />
+          <Svg width={w} height={h}>
+            <SvgText {...digits} fill={c.night} stroke={c.night} strokeWidth={s(7)}>
+              {label}
+            </SvgText>
+            <SvgText {...digits} fill={name === 'sunflower' ? c.org : c.onOrg}>
+              {label}
+            </SvgText>
+          </Svg>
+        </View>
+      </View>
+      <Text
+        size={13.5}
+        weight={600}
+        color="onOrg"
+        numberOfLines={2}
+        style={{ marginTop: s(22), lineHeight: s(13.5) * 1.28 }}
+      >
+        {book.title}
+      </Text>
+      <Text size={12} color={rgba(c.onOrgRgb, 0.76)} ellipsis style={{ marginTop: s(2) }}>
+        {book.author}
+      </Text>
     </Press>
   );
 }
 
-/** `.band`: the Top 10 shelf on the main colour with petals at the bottom-left. */
+/** `.band.band--ranks`: the Top 10 shelf on the main colour. */
 export function Top10Band({
   title,
   books,
@@ -248,7 +277,6 @@ export function Top10Band({
         paddingBottom: s(22),
       }}
     >
-      <Petals size={s(280)} style={{ left: s(-120), bottom: s(-140) }} />
       <View
         style={{
           flexDirection: 'row',
@@ -276,7 +304,7 @@ export function Top10Band({
           </Press>
         ) : null}
       </View>
-      <Rail label={title}>
+      <Rail label={title} ranks>
         {books.map((b) => (
           <RankTile key={b.id} book={b} onPress={() => onBook?.(b.id)} />
         ))}

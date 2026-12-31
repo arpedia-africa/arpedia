@@ -210,7 +210,7 @@ p{margin:0}
 .cv.c3::before{content:"";position:absolute;left:22%;top:8%;width:56%;height:52%;background:linear-gradient(135deg,transparent 45%,#111 46% 54%,transparent 55%),linear-gradient(45deg,transparent 45%,#111 46% 54%,transparent 55%)}
 .cv.c7::before{content:"";position:absolute;inset:12% 12% auto;height:34%;border-radius:50% 50% 0 0;border:1.5px solid rgba(255,255,255,.45);border-bottom:0}
 .cv.c8::before{content:"";position:absolute;left:0;right:0;top:18%;height:30%;background:repeating-linear-gradient(45deg,rgba(255,255,255,.14) 0 4px,transparent 4px 10px)}
-.cv.x40{width:40px;height:60px}.cv.x48{width:48px;height:72px}.cv.x64{width:64px;height:96px}.cv.x88{width:88px;height:130px}.cv.x104{width:104px;height:154px}.cv.x128{width:128px;height:190px}.cv.x150{width:150px;height:222px}
+.cv.x40{width:40px;height:60px}.cv.x48{width:48px;height:72px}.cv.x64{width:64px;height:96px}.cv.x88{width:88px;height:130px}.cv.x104{width:104px;height:154px}.cv.x112{width:112px;height:168px}.cv.x128{width:128px;height:190px}.cv.x150{width:150px;height:222px}
 .cv.x40 b,.cv.x48 b{font-size:7.5px}.cv.x40 small,.cv.x48 small{display:none}
 .cv.x150 b{font-size:17px}.cv.x128 b{font-size:15px}
 .rail{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:0 16px 6px}
@@ -218,9 +218,12 @@ p{margin:0}
 .bk{display:flex;flex-direction:column;gap:6px;width:104px;flex:0 0 auto;text-decoration:none;color:inherit;cursor:pointer}
 .bk b{font-size:13px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .bk span{font-size:12px;color:var(--ink-3)}
-.rank{display:flex;align-items:flex-end;flex:0 0 auto;text-decoration:none;cursor:pointer}
-.rank .n{font-family:var(--f-d);font-weight:800;font-size:96px;line-height:.76;color:var(--white);-webkit-text-stroke:2.5px var(--acc);margin-right:-6px;position:relative;z-index:0}
-.rank .cv{z-index:1}
+.rank{display:block;flex:0 0 112px;width:112px;color:inherit;text-decoration:none;cursor:pointer}
+.rank__pic{position:relative;display:block}
+.rank .n{position:absolute;left:-7px;bottom:-15px;z-index:2;font-family:var(--f-d);font-weight:800;font-size:68px;line-height:1;letter-spacing:-.05em;font-variant-numeric:tabular-nums;color:var(--org);paint-order:stroke fill;-webkit-text-stroke:7px var(--night)}
+[data-theme=palm] .rank .n,[data-theme=plum] .rank .n,[data-theme=night] .rank .n{color:var(--on-org)}
+.rank__t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:22px;font-size:13.5px;font-weight:600;line-height:1.28}
+.rank__a{display:block;margin-top:2px;font-size:12px;opacity:.76;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* sheets */
 .backdrop{position:absolute;inset:0;background:rgba(17,24,39,.45);cursor:pointer;animation:fade .2s var(--ease)}
@@ -631,14 +634,15 @@ a.stat{cursor:pointer}
 .band > *{position:relative;z-index:1}
 .band .section__link{color:var(--on-org)}
 .band .section__sub{color:rgba(var(--on-org-rgb),.72)}
-.band .rank .n{color:var(--org);-webkit-text-stroke:2.5px var(--night)}
+.band--ranks::after{display:none}
+.band--ranks .rail{gap:16px;padding-left:20px;scroll-padding-left:20px}
 .band .section__head{margin-bottom:12px}
 .section__sub{font-size:12.5px;color:var(--ink-3)}
 .bk--author span{color:var(--org-ink);font-weight:600}
 .search-row{display:flex;gap:8px}
 .search-row .search{flex:1}
 .search-filter{width:48px;height:48px;border-radius:12px;border:0;background:var(--night);color:#fff;display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
-.rank-n{font-family:var(--f-d);font-weight:800;font-size:26px;color:var(--org-ink);min-width:22px;text-align:center;font-variant-numeric:tabular-nums}
+.rank-n{font-family:var(--f-d);font-weight:800;font-size:26px;color:var(--org-ink);min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
 .screen:has(> .body > .hero:first-child){background:var(--org)}
 .screen:has(> .body > .hero:first-child) > .body{background:var(--white)}
 .body > .hero:first-child{margin-top:0;padding-top:0}
@@ -1109,9 +1113,9 @@ a.stat{cursor:pointer}
     <div class="section"><div class="section__head"><div class="v2"><h2 class="section__title">Trending this week</h2></div><a class="section__link" data-go="see-all">See all</a></div><div class="rail"><a class="bk bk--author" data-go="book"><div class="cv c1 x104"><b>Harmattan Letters</b><small>Ifeoma Nwachukwu</small></div><b>Harmattan Letters</b><span>Ifeoma Nwachukwu</span></a><a class="bk bk--author" data-go="book"><div class="cv c3 x104"><b>The Alignment</b><small>Adaeze Rosemary Possible</small></div><b>The Alignment</b><span>Adaeze Rosemary Possible</span></a><a class="bk bk--author" data-go="book"><div class="cv c2 x104"><b>Still Waters, Lagos</b><small>Chioma Okafor</small></div><b>Still Waters, Lagos</b><span>Chioma Okafor</span></a><a class="bk bk--author" data-go="book"><div class="cv c4 x104"><b>Seven Bridges to Jos</b><small>Musa Danladi</small></div><b>Seven Bridges to Jos</b><span>Musa Danladi</span></a></div></div>
     <div class="section"><div class="section__head"><div class="v2"><h2 class="section__title">Arpedia authors</h2></div></div><div class="rail"><a class="avatar-tile" data-go="author"><span class="av m">IN</span><span>Ifeoma N.</span></a><a class="avatar-tile" data-go="author"><span class="av r">AP</span><span>Adaeze R. P.</span></a><a class="avatar-tile" data-go="author"><span class="av o">MD</span><span>Musa D.</span></a><a class="avatar-tile" data-go="author"><span class="av k">KO</span><span>Kemi O.</span></a><a class="avatar-tile" data-go="author"><span class="av t">CO</span><span>Chioma O.</span></a></div></div>
     <div class="section"><div class="section__head"><div class="v2"><h2 class="section__title">New arrivals</h2></div><a class="section__link" data-go="see-all">See all</a></div><div class="rail"><a class="bk bk--author" data-go="book"><div class="cv c6 x104"><b>A House Called Grace</b><small>Kemi Ogunleye</small></div><b>A House Called Grace</b><span>Kemi Ogunleye</span></a><a class="bk bk--author" data-go="book"><div class="cv c5 x104"><b>Ruth of Ibadan</b><small>Tolu Adebayo</small></div><b>Ruth of Ibadan</b><span>Tolu Adebayo</span></a><a class="bk bk--author" data-go="book"><div class="cv c7 x104"><b>Psalms for the Danfo</b><small>Emeka Obi</small></div><b>Psalms for the Danfo</b><span>Emeka Obi</span></a><a class="bk bk--author" data-go="book"><div class="cv c8 x104"><b>Bread on Water</b><small>Halima Bello</small></div><b>Bread on Water</b><span>Halima Bello</span></a></div></div>
-    <div class="band">
+    <div class="band band--ranks">
       <div class="section__head"><div class="v2"><h2 class="section__title">Top 10 books</h2><p class="section__sub">Most read on Arpedia this week</p></div><a class="section__link" data-go="see-all">See all</a></div>
-      <div class="rail"><a class="rank" data-go="book"><span class="n">1</span><div class="cv c3 x88"><b>The Alignment</b><small>Adaeze Rosemary Possible</small></div></a><a class="rank" data-go="book"><span class="n">2</span><div class="cv c1 x88"><b>Harmattan Letters</b><small>Ifeoma Nwachukwu</small></div></a><a class="rank" data-go="book"><span class="n">3</span><div class="cv c2 x88"><b>Still Waters, Lagos</b><small>Chioma Okafor</small></div></a><a class="rank" data-go="book"><span class="n">4</span><div class="cv c4 x88"><b>Seven Bridges to Jos</b><small>Musa Danladi</small></div></a><a class="rank" data-go="book"><span class="n">5</span><div class="cv c5 x88"><b>Ruth of Ibadan</b><small>Tolu Adebayo</small></div></a></div>
+      <div class="rail"><a class="rank" data-go="book"><span class="rank__pic"><span class="cv c3 x112"><b>The Alignment</b><small>Adaeze Rosemary Possible</small></span><span class="n">1</span></span><b class="rank__t">The Alignment</b><span class="rank__a">Adaeze Rosemary Possible</span></a><a class="rank" data-go="book"><span class="rank__pic"><span class="cv c1 x112"><b>Harmattan Letters</b><small>Ifeoma Nwachukwu</small></span><span class="n">2</span></span><b class="rank__t">Harmattan Letters</b><span class="rank__a">Ifeoma Nwachukwu</span></a><a class="rank" data-go="book"><span class="rank__pic"><span class="cv c2 x112"><b>Still Waters, Lagos</b><small>Chioma Okafor</small></span><span class="n">3</span></span><b class="rank__t">Still Waters, Lagos</b><span class="rank__a">Chioma Okafor</span></a><a class="rank" data-go="book"><span class="rank__pic"><span class="cv c4 x112"><b>Seven Bridges to Jos</b><small>Musa Danladi</small></span><span class="n">4</span></span><b class="rank__t">Seven Bridges to Jos</b><span class="rank__a">Musa Danladi</span></a><a class="rank" data-go="book"><span class="rank__pic"><span class="cv c5 x112"><b>Ruth of Ibadan</b><small>Tolu Adebayo</small></span><span class="n">5</span></span><b class="rank__t">Ruth of Ibadan</b><span class="rank__a">Tolu Adebayo</span></a></div>
     </div>
     <div class="section"><div class="section__head"><div class="v2"><h2 class="section__title">Recommended for you</h2><p class="section__sub">Because you picked Fiction and Nigerian books</p></div><a class="section__link" data-go="explore">See all</a></div><div class="rail"><a class="bk bk--author" data-go="book"><div class="cv c7 x104"><b>Psalms for the Danfo</b><small>Emeka Obi</small></div><b>Psalms for the Danfo</b><span>Emeka Obi</span></a><a class="bk bk--author" data-go="book"><div class="cv c6 x104"><b>A House Called Grace</b><small>Kemi Ogunleye</small></div><b>A House Called Grace</b><span>Kemi Ogunleye</span></a><a class="bk bk--author" data-go="book"><div class="cv c8 x104"><b>Bread on Water</b><small>Halima Bello</small></div><b>Bread on Water</b><span>Halima Bello</span></a><a class="bk bk--author" data-go="book"><div class="cv c5 x104"><b>Ruth of Ibadan</b><small>Tolu Adebayo</small></div><b>Ruth of Ibadan</b><span>Tolu Adebayo</span></a></div></div>
     <div class="section body-end">
@@ -3279,7 +3283,7 @@ a.bk-stat{cursor:pointer}
         <div class="demo" style="padding:0;overflow:hidden">
           <div class="band" style="margin:0;padding:20px;width:100%;min-height:120px"><span class="disp" style="font-size:24px;max-width:220px;display:block">Hero band with sunflower petals</span></div>
         </div>
-        <div class="demo" style="margin-top:10px"><a class="rank"><span class="n">1</span><div class="cv c3 x64"><b>The Alignment</b></div></a><span style="font-size:13px;color:var(--ink-2);max-width:40ch">Rank numerals: outlined display digits, used only for real rankings.</span></div>
+        <div class="demo" style="margin-top:10px"><a class="rank"><span class="rank__pic"><span class="cv c3 x112"><b>The Alignment</b></span><span class="n">1</span></span></a><span style="font-size:13px;color:var(--ink-2);max-width:40ch">Rank numerals: outlined display digits on the bottom corner of the cover, used only for real rankings.</span></div>
       </div>
 
       <div><h3>Screen structure</h3>
