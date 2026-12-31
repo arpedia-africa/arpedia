@@ -31,9 +31,10 @@ appId: com.arpedia.reader
 # ─── Join a community from Discover and post in it ──────────────────────────
 - tapOn: 'Community'
 - extendedWaitUntil:
-    visible: 'Discover communities'
+    visible: 'Find or start a group'
     timeout: 30000
-- tapOn: 'Discover communities'
+- tapOn: 'Find or start a group'
+- tapOn: 'Find a group.*'
 - extendedWaitUntil:
     visible: 'Faith & Books'
     timeout: 15000

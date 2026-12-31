@@ -50,8 +50,9 @@ export interface HomeData {
 
 export const homeKey = ['home'] as const;
 
-export function useHome() {
+export function useHome(enabled = true) {
   const q = useQuery({
+    enabled,
     queryKey: homeKey,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_home', {});
@@ -65,11 +66,12 @@ export function useHome() {
   });
   const { refetch } = q;
   useEffect(() => {
+    if (!enabled) return;
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') void refetch();
     });
     return () => sub.remove();
-  }, [refetch]);
+  }, [refetch, enabled]);
   return q;
 }
 

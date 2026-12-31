@@ -52,7 +52,7 @@ Readers read one book together. They create a room, invite friends with an 8-cha
 23. A removed or left member loses access; their past messages stay unless deleted by them.
 24. Progress updates reach the header within 15 seconds of the reader turning a page, but only while the reader has the room's book open and the device is online. Offline progress appears after sync.
 
-**Read together card (inbox)** is specified in flow 6 rule 6; its numbers come from the user's active rooms: members who read in the last 24 hours.
+**Reading together (Community)** is specified in flow 6 rule 6; each room's places come from `get_room`. `get_read_together` stays for apps already installed.
 
 ## States and edge cases
 - **Empty:** no rooms: "Read a book with friends" with Create room and Join with code. Chat with no messages: "Say hello. Everyone's progress is above." Annotations with nothing shared (after finishing): "Nobody has shared a highlight yet." Members tab always has at least the host.

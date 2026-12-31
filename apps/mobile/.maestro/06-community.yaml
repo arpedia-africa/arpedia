@@ -1,5 +1,5 @@
-# Flow 06: log in as the seeded reader, open Community (All, Unread, Groups), join Faith & Books
-# from Discover, open Grace Readers, send a message, react to Chioma's message, report it with
+# Flow 06: log in as the seeded reader, open Community, join Faith & Books from Discover
+# (Find or start a group), open Grace Readers, send a message, react to Chioma's message, report it with
 # Also block, then Blocked people: Unblock, Undo (blocked again), Unblock (left unblocked for the
 # next width). Later widths find Faith & Books joined and the message already reported.
 # Needs the local stack (Supabase + api Worker + chat Worker) behind the app, freshly reset
@@ -30,7 +30,7 @@ appId: com.arpedia.reader
     text: 'Don.t allow'
     optional: true
 
-# s-community (All)
+# s-community
 - extendedWaitUntil:
     visible: 'Community'
     timeout: 30000
@@ -38,22 +38,16 @@ appId: com.arpedia.reader
 - extendedWaitUntil:
     visible: 'Grace Readers'
     timeout: 30000
-- assertVisible: 'Read together'
+- assertVisible: 'Your groups'
 - takeScreenshot: com-${WIDTH}-all
 
-# s-dms (Unread)
-- tapOn: 'Unread.*'
-- assertVisible: 'Mark all read'
-- takeScreenshot: com-${WIDTH}-unread
-
-# s-community-groups
-- tapOn: 'Groups'
-- assertVisible: 'Grace Readers'
-- takeScreenshot: com-${WIDTH}-groups
-- tapOn: 'All.*'
-
-# s-discover: search needs 2+ characters
-- tapOn: 'Discover communities'
+# s-community-start, then s-discover
+- tapOn: 'Find or start a group'
+- extendedWaitUntil:
+    visible: 'Join with a code'
+    timeout: 10000
+- takeScreenshot: com-${WIDTH}-start
+- tapOn: 'Find a group.*'
 - extendedWaitUntil:
     visible: 'Faith & Books'
     timeout: 15000

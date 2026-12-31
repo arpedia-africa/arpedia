@@ -188,7 +188,7 @@ const moveWords = (m: Movement) =>
         ? 'same as last week'
         : 'new this week';
 
-/** `.rank-n`: display 800, 26px, brand ink, centred in at least 22px. */
+/** `.rank-n`: display 800, 26px, brand ink, centred in 34px so 10 lines up with 1 to 9. */
 function RankNumber({ rank }: { rank: number }) {
   const { s } = useTheme();
   return (
@@ -200,7 +200,7 @@ function RankNumber({ rank }: { rank: number }) {
       tabular
       oneLine
       center
-      style={{ minWidth: s(22), lineHeight: s(26) * 1.45 }}
+      style={{ width: s(34), lineHeight: s(26) * 1.45 }}
     >
       {String(rank)}
     </Text>
@@ -268,7 +268,7 @@ export function RowsSkeleton({ rows = 6, rank }: { rows?: number; rank?: boolean
             borderTopColor: c.line,
           }}
         >
-          {rank ? <Skeleton width={s(22)} height={s(26)} radius={s(6)} /> : null}
+          {rank ? <Skeleton width={s(34)} height={s(26)} radius={s(6)} /> : null}
           <Skeleton width={s(48)} height={s(72)} radius={s(6)} />
           <View style={{ flex: 1, gap: s(6) }}>
             <Skeleton width="70%" height={s(14)} radius={s(4)} />
