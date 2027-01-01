@@ -1,6 +1,7 @@
 // The api Worker's reader routes (/v1/reader, flow 04 Server): devices, keys, downloads.
 // The caller's Supabase JWT goes along; the Worker decides with it.
 import * as Device from 'expo-device';
+import { timedFetch } from '@/lib/network';
 import { supabase } from '@/lib/supabase';
 import { markMaintenance } from '../16/config';
 import { devicePublicKey, saveDeviceId, savedDeviceId } from './crypto';
@@ -46,7 +47,7 @@ async function ask<T>(path: string, body: unknown, signal: AbortSignal): Promise
   if (!token) throw new WorkerError('signed_out', 401);
   let res: Response;
   try {
-    res = await fetch(`${API}/v1/reader${path}`, {
+    res = await timedFetch(`${API}/v1/reader${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify(body),

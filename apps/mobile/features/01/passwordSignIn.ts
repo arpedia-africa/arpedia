@@ -1,3 +1,4 @@
+import { timedFetch } from '@/lib/network';
 import { supabase } from '@/lib/supabase';
 import { AccountBlocked, AccountDeleted } from './session';
 
@@ -19,7 +20,7 @@ export async function signInWithPassword(email: string, password: string): Promi
   if (!api) return supabase.auth.signInWithPassword({ email, password });
   let res: Response;
   try {
-    res = await fetch(`${api}/v1/sign-in`, {
+    res = await timedFetch(`${api}/v1/sign-in`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),

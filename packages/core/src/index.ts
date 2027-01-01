@@ -33,3 +33,4 @@ export * from './claimAnswer';
 export * from './multipart';
 export * from './verifySteps';
 export * from './keyring';
+export * from './network';

@@ -272,3 +272,8 @@ Each entry has a date, what happened, and the **lesson** (what a reader should c
 ### 31 Dec: released staff alerts, group fixes and month-end earnings
 - **Order: staging, chat Worker, api Worker, three migrations, admin console.** The new database tests ran on staging inside transactions that roll back. The old versions of the replaced functions were saved first, so going back is one file.
 - **The merge missed one line of generated types.** GitHub's checks had been blocked when the pull request was opened and caught it on `main` as soon as they ran again. **Lesson:** when checks can't run, run every one of their steps by hand, not only the tests.
+
+### 1 Jan: a banner for bad internet, not only no internet
+- **The app only knew "connected" or "not connected".** A phone with finished data, or one bar of signal, counts as connected, so a reader saw loading shapes and no reason. The banner now also says when nothing gets through, and when the internet is slow.
+- **Slow is measured, not guessed.** The signal type (3G, 4G) says little about what gets through, so the app times its own small requests. One late answer may be our server; two with no quick one between them is the internet. Time in the background doesn't count.
+- **A warning that can stay all day must not cover the screen all day.** The slow message leaves after 8 seconds and waits 3 minutes before coming back.

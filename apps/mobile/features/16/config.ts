@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as Application from 'expo-application';
 import { focusManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { timedFetch } from '@/lib/network';
 import { queryClient } from '@/lib/query';
 import { supabase } from '@/lib/supabase';
 
@@ -55,7 +56,7 @@ export function useAppConfig() {
     queryFn: async (): Promise<AppConfig> => {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
-      const res = await fetch(`${api}/v1/app-config?v=${appVersion}&platform=${Platform.OS}`, {
+      const res = await timedFetch(`${api}/v1/app-config?v=${appVersion}&platform=${Platform.OS}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) throw new Error(`app-config ${res.status}`);

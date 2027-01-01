@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import type { Database } from '@arpedia/core';
+import { timedFetch } from './network';
 
 // SecureStore values are capped at ~2 KB; a Supabase session is larger, so store it in chunks.
 const CHUNK = 1800;
@@ -37,4 +38,5 @@ export const supabase = createClient<Database>(url || 'http://localhost', anonKe
     persistSession: true,
     detectSessionInUrl: false,
   },
+  global: { fetch: timedFetch },
 });
