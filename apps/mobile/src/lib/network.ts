@@ -13,6 +13,8 @@ export const useNetNotice = () => useNet(netNotice);
 const SETTLE_MS = 3_000;
 
 let late: Late = [];
+/** Since when the phone has said that nothing gets through; null while it says things do. */
+let unreachableSince: number | null = null;
 let lastShown: number | null = null;
 let hide: ReturnType<typeof setTimeout> | undefined;
 let settle: ReturnType<typeof setTimeout> | undefined;
@@ -23,25 +25,44 @@ AppState.addEventListener('change', (st) => {
   if (st === 'active') awakeSince = Date.now();
 });
 
-NetInfo.addEventListener((st) => {
-  const connected = st.isConnected !== false;
+const stopSettle = () => {
   clearTimeout(settle);
-  if (!connected) {
-    late = [];
+  settle = undefined;
+};
+
+NetInfo.addEventListener((st) => {
+  if (st.isConnected === false) {
+    stopSettle();
     clearTimeout(hide);
-    useNet.setState({ connected, noInternet: false, slow: false });
-  } else if (st.isInternetReachable === false) {
-    useNet.setState({ connected });
-    settle = setTimeout(() => useNet.setState({ noInternet: true }), SETTLE_MS);
-  } else {
-    useNet.setState({ connected, noInternet: false });
+    unreachableSince = null;
+    late = [];
+    lastShown = null;
+    useNet.setState({ connected: false, noInternet: false, slow: false });
+    return;
   }
+  useNet.setState({ connected: true });
+  if (st.isInternetReachable) {
+    stopSettle();
+    unreachableSince = null;
+    useNet.setState({ noInternet: false });
+  } else if (st.isInternetReachable === false && unreachableSince === null) {
+    unreachableSince = Date.now();
+    late = [];
+    lastShown = null;
+    settle = setTimeout(() => {
+      settle = undefined;
+      useNet.setState({ noInternet: true });
+    }, SETTLE_MS);
+  }
+  // Null: the phone is still checking, so what it said before stands.
 });
 
-function onLate() {
-  if (!useNet.getState().connected) return;
+function onLate(what: string) {
+  const { connected, noInternet } = useNet.getState();
+  // Already known to be worse than slow.
+  if (!connected || noInternet || settle) return;
   const now = Date.now();
-  late = addLate(late, now);
+  late = addLate(late, what, now);
   if (!showSlow(late, now, lastShown)) return;
   lastShown = now;
   useNet.setState({ slow: true });
@@ -49,12 +70,19 @@ function onLate() {
   hide = setTimeout(() => useNet.setState({ slow: false }), SLOW_SHOW_MS);
 }
 
-// A slow notice already showing stays its full time: one that flashes can't be read.
-function onQuick() {
+function onQuick(started: number) {
+  // A slow notice already showing stays its full time: one that flashes can't be read.
   late = [];
-  clearTimeout(settle);
+  // Asked after the phone said "no internet" and answered: the phone is wrong (some VPNs). An answer
+  // to an earlier request was only already on its way.
+  if (unreachableSince === null || started < unreachableSince) return;
+  stopSettle();
   useNet.setState({ noInternet: false });
 }
+
+/** Which request this is, without its question: a retry of one slow request isn't a second one. */
+const nameOf = (input: RequestInfo | URL) =>
+  (typeof input === 'string' ? input : 'url' in input ? input.url : String(input)).split('?')[0]!;
 
 /**
  * `fetch` that also tells the banner how the internet is doing. For small requests only: a book,
@@ -66,16 +94,16 @@ export const timedFetch: typeof fetch = async (input, init) => {
   const timer = setTimeout(() => {
     if (awakeSince > started || AppState.currentState !== 'active') return;
     counted = true;
-    onLate();
+    onLate(nameOf(input));
   }, LATE_MS);
   try {
     const res = await fetch(input, init);
-    if (Date.now() - started < QUICK_MS) onQuick();
+    if (Date.now() - started < QUICK_MS) onQuick(started);
     return res;
   } catch (e) {
     // Stopped by the app itself (the reader left the screen): says nothing about the internet.
     if (!counted && !init?.signal?.aborted && awakeSince <= started && AppState.currentState === 'active')
-      onLate();
+      onLate(nameOf(input));
     throw e;
   } finally {
     clearTimeout(timer);
