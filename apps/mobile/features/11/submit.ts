@@ -426,7 +426,9 @@ export async function discardArrangement(rev: string) {
     );
 }
 
-export const submitRevision = (rev: string) => call<{ status: string }>('/submit', { revision_id: rev });
+/** The Submit button is off until the author ticks "I own the rights to this book", so that is sent too. */
+export const submitRevision = (rev: string) =>
+  call<{ status: string }>('/submit', { revision_id: rev, rights_confirmed: true });
 
 /**
  * Rule 21: the first page, a middle page and the preview-end page, from the working copy the Worker's

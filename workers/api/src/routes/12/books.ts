@@ -13,6 +13,7 @@ import { countsPayload, loadWork, phoneCountsKey, runStage, type WorkCopy } from
 import desk from './desk';
 import { rpcError, signedUrl, userDb } from './http';
 import multipart, { objectSha256 } from './multipart';
+import review from './review';
 import staff from './staff';
 import staffEdit from './staff-edit';
 import { verifyUpload } from './tokens';
@@ -66,6 +67,7 @@ books.route('/', staff);
 books.route('/desk', desk);
 books.route('/staff-edit', staffEdit);
 books.route('/arrange', arrange);
+books.route('/review', review);
 
 const UploadBody = z.object({
   book_id: z.uuid().optional(),
@@ -268,10 +270,21 @@ books.post('/confirm', async (c) => {
 });
 
 books.post('/submit', async (c) => {
-  const body = z.object({ revision_id: z.uuid() }).safeParse(await c.req.json().catch(() => null));
+  const body = z
+    // `rights_confirmed`: the author ticked "I own the rights to this book" (app builds from 6 on).
+    .object({ revision_id: z.uuid(), rights_confirmed: z.boolean().optional() })
+    .safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: 'invalid_request' }, 400);
   const { data, error } = await userDb(c).rpc('submit_revision', { p_rev: body.data.revision_id });
   if (error) return rpcError(c, error);
+  if (body.data.rights_confirmed) {
+    // The book is sent either way; the review page says when this record is missing.
+    const { error: re } = await serviceDb(c.env).rpc('record_rights', {
+      p_rev: body.data.revision_id,
+      p_actor: c.var.user.sub,
+    });
+    if (re) console.error('[submit] rights', re.message);
+  }
   const res = data as { status: string; generation: number };
   c.executionCtx.waitUntil(
     runStage(c.env, { revision_id: body.data.revision_id, stage: 'seal', generation: res.generation }),

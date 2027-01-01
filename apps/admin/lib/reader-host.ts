@@ -37,10 +37,22 @@ export const FRAME_SRC =
       '</script>',
   );
 
+/**
+ * Chrome gives a blob: page made inside an opaque origin an origin of its own, so foliate could not
+ * reach the chapter it had just loaded and the phones stayed on plain text. A `srcdoc` page keeps its
+ * maker's origin, so chapter frames are filled that way instead.
+ */
+const SECTION_FRAMES =
+  'var made=new Map,make=URL.createObjectURL.bind(URL),drop=URL.revokeObjectURL.bind(URL),' +
+  'src=Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype,"src");' +
+  'URL.createObjectURL=function(b){var u=make(b);if(b instanceof Blob&&/html/.test(b.type))made.set(u,b);return u};' +
+  'URL.revokeObjectURL=function(u){made.delete(u);drop(u)};' +
+  'Object.defineProperty(HTMLIFrameElement.prototype,"src",{configurable:true,enumerable:true,get:src.get,' +
+  'set:function(u){var f=this,b=made.get(u);if(b)b.text().then(function(t){f.srcdoc=t});else src.set.call(f,u)}});';
+
 /** The bundle with a bridge in place of React Native's: its posts go to the console page. */
 export function frameHtml(readerHtml: string): string {
-  const shim =
-    '<script>window.ReactNativeWebView={postMessage:function(s){parent.postMessage(s,"*")}}</script>';
+  const shim = `<script>window.ReactNativeWebView={postMessage:function(s){parent.postMessage(s,"*")}};${SECTION_FRAMES}</script>`;
   return readerHtml.replace('<head>', `<head>${shim}`);
 }
 

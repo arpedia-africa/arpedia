@@ -126,6 +126,14 @@ export function applyEdits(work: WorkCopy, edits: ChapterEdit[]): WorkCopy {
   // Someone arranged the chapters by hand, so the file's own contents list no longer says how many
   // there should be.
   const arranged = edits.some((e) => e.op !== 'rename');
+  return repack(work, ch, a, arranged);
+}
+
+/**
+ * A working copy from edited chapters and their anchors: anything over 20 pages is split into parts
+ * again and everything is recounted and priced. The first part keeps the chapter's uid.
+ */
+export function repack(work: WorkCopy, ch: WorkChapter[], a: BookAnchors, arranged: boolean): WorkCopy {
   const out: WorkCopy = {
     ...work,
     ...(arranged ? { tocChapters: null } : {}),

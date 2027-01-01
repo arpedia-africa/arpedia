@@ -20,20 +20,35 @@ export async function loadWork(revisionId: string): Promise<Work | null> {
   return (await loadWorkCopy(revisionId))?.work ?? null;
 }
 
+export interface LoadedCopy {
+  work: WorkCopy;
+  version: number;
+  imagesUrl: string;
+  /** An earlier version of the same copy, such as the author's before staff edits. */
+  earlier: (version: number) => Promise<WorkCopy | null>;
+}
+
 /**
  * The whole working copy (packages/convert `WorkCopy`), with the link its images are under, for
  * the reader preview (rule 19). Null when it cannot be loaded.
  */
 export async function loadWorkCopy(
   revisionId: string,
-): Promise<{ work: WorkCopy; imagesUrl: string } | null> {
-  const link = await api<{ book_url: string; images_url: string }>('/v1/books/preview-url', {
+): Promise<LoadedCopy | null> {
+  const link = await api<{ book_url: string; images_url: string; work_version: number }>('/v1/books/preview-url', {
     revision_id: revisionId,
   });
   if (!link.ok) return null;
-  const res = await fetch(link.data.book_url, { cache: 'no-store' }).catch(() => null);
-  const work = res?.ok ? ((await res.json().catch(() => null)) as WorkCopy | null) : null;
-  return work ? { work, imagesUrl: link.data.images_url } : null;
+  const { book_url, images_url, work_version } = link.data;
+  const work = await fetchCopy(book_url);
+  // The link opens every version of this revision's copy, so an earlier one needs no second link.
+  const earlier = (v: number) => fetchCopy(book_url.replace(/v\d+\/book\.json$/, `v${v}/book.json`));
+  return work ? { work, version: work_version, imagesUrl: images_url, earlier } : null;
+}
+
+async function fetchCopy(url: string): Promise<WorkCopy | null> {
+  const res = await fetch(url, { cache: 'no-store' }).catch(() => null);
+  return res?.ok ? ((await res.json().catch(() => null)) as WorkCopy | null) : null;
 }
 
 /** Image bytes (base64) by path in the book, up to `budget` bytes in all; the rest show blank. */

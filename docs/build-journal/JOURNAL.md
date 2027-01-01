@@ -137,6 +137,13 @@ Each entry has a date, what happened, and the **lesson** (what a reader should c
 
 ---
 
+### 31 Dec: staff can see where a book came from, and edit it before it goes live
+- **Asked for three times in one sentence:** "review it with provenance, arrange and edit it". The owner chose the design from a page they could try, and a comment on it ("the whole chapter, and an editor") turned a one-paragraph fix box into a full text editor.
+- **The browser sends ids, not a book.** The editor sends the chapters as a list of paragraph ids, with text only for the ones that were rewritten. The Worker builds the next copy from the stored one, cleans what was typed like any upload, and works out by itself what changed. Highlights survive because rewritten paragraphs keep their ids.
+- **Let the browser own the text.** The editor is drawn once and then only read. Drawing it again on every key press is what makes cursors jump. Chrome leaves hard spaces behind while typing; they are turned back into normal ones, or lines would stop wrapping in the reader.
+- **A fallback hid a broken preview.** Running the whole page in today's Chrome showed that the "This is what readers see" phones were not using the reader: Chrome now gives a page made inside a sandboxed frame an origin of its own, so the reader could not open its chapters and plain text stayed in its place. **Lesson:** a silent fallback needs something that says it was used.
+- **Following one notice to the end found two mistakes.** The author's "We made changes" notice was merged into another one sent in the same minute, because both opened the Studio. And authors had been told "New chapters are live" when their upload was only ready to check. **Lesson:** read the message a person receives, not only the call that sends it.
+
 ## 4. Lessons so far (for the guide)
 
 1. **Specs and prototypes first.** Builders are only as good as the spec they read in one go.

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { Icon } from '@/components/icon';
 import { useToast } from '@/components/toast';
-import { claimReview, publish } from './actions';
+import { claimReview, originalFile, publish } from './actions';
 
 /** Opening Quick review claims the book; the header then shows who is on it. */
 export function Claim({ revisionId, unassigned }: { revisionId: string; unassigned: boolean }) {
@@ -21,54 +21,28 @@ export function Claim({ revisionId, unassigned }: { revisionId: string; unassign
   return null;
 }
 
-/** The decision bar: queue position, Reject (rule 39), Send back, Approve, Skip (J). */
-export function ReviewDecide({
-  revisionId,
-  position,
-  total,
-  skipHref,
-}: {
-  revisionId: string;
-  position: number;
-  total: number;
-  skipHref: string;
-}) {
-  const router = useRouter();
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (e.key !== 'j' || e.metaKey || e.ctrlKey || e.altKey || t.closest('input,textarea,select,[contenteditable]')) return;
-      router.push(skipHref);
-    };
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, [router, skipHref]);
+/** Download original: the file exactly as it was uploaded. */
+export function Download({ revisionId }: { revisionId: string }) {
+  const [toast, show] = useToast();
+  const [pending, start] = useTransition();
   return (
-    <div className="decide">
-      <div className="decide__q">
-        Book{' '}
-        <b>
-          {position} of {total}
-        </b>{' '}
-        in Needs you ·{' '}
-        <Link className="link" href="/books">
-          Back to queue
-        </Link>
-      </div>
-      <span className="grow"></span>
-      <Link className="btn btn-g" href={`/books/${revisionId}/reject`}>
-        Reject
-      </Link>
-      <Link className="btn btn-g" href={`/books/${revisionId}/sendback`}>
-        Send back
-      </Link>
-      <Link className="btn btn-p" href={`/books/${revisionId}/approve`}>
-        Approve
-      </Link>
-      <Link className="btn btn-q sm" href={skipHref}>
-        Skip <span className="kbd">J</span>
-      </Link>
-    </div>
+    <>
+      <button
+        className="btn btn-g sm"
+        type="button"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const r = await originalFile(revisionId).catch(() => null);
+            if (!r?.ok) return show(r?.error ?? 'The original file could not be opened. Try again.');
+            window.location.assign(r.url);
+          })
+        }
+      >
+        {pending ? 'Opening…' : 'Download original'}
+      </button>
+      {toast}
+    </>
   );
 }
 
