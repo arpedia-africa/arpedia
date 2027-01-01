@@ -59,7 +59,10 @@ Build the base every flow stands on, so later flows only add their own tables an
     - **Android** keeps the v25 package **`com.arpedia.reader`**, so it ships as an update. **iOS** is a new app, **`africa.arpedia.reader`**, in the partner's Apple team.
     - **Start from the v25 fastlane setup** in `C:\Users\PC\projects\Arpedia\mobile`: `fastlane/Fastfile` (iOS lanes `prebuild`, `beta`, `upload`, `release`), `android/fastlane/Fastfile` (lane `build`) and the `Gemfile`. Adapt them to `expo prebuild` and the new names. Signing env vars are `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_PASSWORD`, not v25's reuse of `MATCH_PASSWORD`. iOS uses `match` with the partner team (`APPLE_TEAM_ID`) and our `arpedia-africa/certificates` repo.
 11. **Providers:** ThemeProvider, TanStack Query (with persistence), Supabase client (session in secure storage), Sentry, PostHog (feature flags).
-12. Route groups ready for flows, and an offline banner.
+12. Route groups ready for flows, and a network banner over every screen (not the reader, which has its own messages). It shows one of these, worst first:
+    - **No connection:** "You're offline. Books on your phone still open." Stays until the connection is back. Credits shows its own offline message instead.
+    - **Connected, but nothing gets through** (finished data, Wi-Fi with no internet), for 3 seconds: "No internet right now. Check your data or Wi-Fi." Stays until the internet is back.
+    - **Slow:** two different small requests within 30 seconds each take over 5 seconds or fail, with no quick answer (under 2 seconds) between them: "Slow internet. Books on your phone still open." Shows for 8 seconds, then not again for 3 minutes. Uploads and book downloads don't count.
 
 ### `apps/admin`
 13. Next.js (App Router) on Vercel (team Arpedia, preview deploy per PR). **No component library.** The admin uses the admin prototype's own CSS verbatim (`admin/src/00-head.html`, `00b-components.html`, `00c-motion.html` → `apps/admin/app/prototype.css`). Components render the **same markup and class names** as the prototype screens (`node tools/screen.mjs --admin <id>`). TanStack Table only for data and sorting logic, rendered with the prototype's `.tbl` markup. Shell with the 10-section sidebar from the admin prototype, top bar and command palette.
